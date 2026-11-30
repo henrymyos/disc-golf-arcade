@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { postScore, postMiniResult, postRoundResult, readBoardChoice, writeBoardChoice, BOARD_NAME_KEY, type BoardChoice } from "../lib/leaderboard/post";
-import { writeScore, userIdFromToken, cleanName, RESERVED_NAME_ERROR, type AdminLike } from "../lib/leaderboard/server-core";
+import { writeScore, userIdFromToken, cleanName, boardLimit, RESERVED_NAME_ERROR, type AdminLike } from "../lib/leaderboard/server-core";
 
 const guest = (choice: BoardChoice | null) => ({ signedIn: false, accountName: "", choice, getToken: vi.fn(async () => null) });
 const okSend = () => vi.fn(async (name: string) => ({ ok: true, name }));
@@ -166,5 +166,18 @@ describe("cleanName", () => {
     expect(cleanName("x".repeat(30))).toHaveLength(16);
     expect(cleanName("   ")).toBe("Anon");
     expect(cleanName("shit putter")).toBe("**** putter");
+  });
+});
+
+describe("boardLimit (public board reads)", () => {
+  it("clamps the client's row count to 1..25", () => {
+    expect(boardLimit(10)).toBe(10);
+    expect(boardLimit(1e9)).toBe(25);
+    expect(boardLimit(-5)).toBe(1);
+    expect(boardLimit(7.9)).toBe(7);
+  });
+  it("falls back when the count isn't a number", () => {
+    expect(boardLimit(NaN)).toBe(15);
+    expect(boardLimit("999", 10)).toBe(10);
   });
 });

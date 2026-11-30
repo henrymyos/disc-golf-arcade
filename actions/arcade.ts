@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { ArcadeScore } from "@/lib/arcade-types";
 import { isValidCourse } from "@/lib/boards";
-import { writeScore, userIdFromToken, isMissingColumn, type AdminLike } from "@/lib/leaderboard/server-core";
+import { writeScore, userIdFromToken, isMissingColumn, boardLimit, type AdminLike } from "@/lib/leaderboard/server-core";
 import { loadProTour, proTourCourseBySeed } from "@/lib/discgolf/engine";
 import { weeklyStop, weekOpenForPosts, weeklyCardError } from "@/lib/discgolf/weekly";
 
@@ -102,7 +102,7 @@ export async function getMiniLeaderboard(kind: string, limit = 15): Promise<Arca
     .eq("course", kind)
     .order("strokes", { ascending: true }) // lowest encoded first = highest score first
     .order("created_at", { ascending: true })
-    .limit(limit);
+    .limit(boardLimit(limit));
   if (error) {
     console.error("getMiniLeaderboard failed:", error.code, error.message);
     return [];
@@ -132,7 +132,7 @@ export async function submitWeeklyScore(name: string, week: number, scores: numb
 
 export async function getWeeklyLeaderboard(week: number, limit = 10): Promise<ArcadeScore[]> {
   if (!Number.isInteger(week) || week < 0 || week > 1e6) return [];
-  return readBoard(weeklyStop(week).key, Math.min(limit, 25));
+  return readBoard(weeklyStop(week).key, boardLimit(limit, 10));
 }
 
 async function readBoard(course: string, limit: number): Promise<ArcadeScore[]> {
@@ -152,6 +152,7 @@ async function readBoard(course: string, limit: number): Promise<ArcadeScore[]> 
 
 export async function getArcadeLeaderboard(course = "glendoveer", limit = 15): Promise<ArcadeScore[]> {
   if (!isValidCourse(course)) return [];
+  limit = boardLimit(limit);
   const admin = createAdminClient();
   let { data, error } = await admin
     .from("arcade_scores")

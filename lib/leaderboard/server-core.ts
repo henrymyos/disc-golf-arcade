@@ -10,6 +10,14 @@
 export const RESERVED_NAME_ERROR = "That name belongs to a signed-in player.";
 export const GENERIC_SAVE_ERROR = "Couldn't save the score — please try again.";
 
+// Board reads are public server actions, so the row count the client asks for
+// is clamped: a whole integer from 1 to 25 (the largest board the UI shows).
+export const MAX_BOARD_ROWS = 25;
+export function boardLimit(limit: unknown, fallback = 15): number {
+  const n = typeof limit === "number" && Number.isFinite(limit) ? Math.trunc(limit) : fallback;
+  return Math.min(Math.max(n, 1), MAX_BOARD_ROWS);
+}
+
 type DbError = { code?: string; message?: string } | null;
 type DbResult<T = unknown> = { data?: T | null; error: DbError };
 // The slice of the Supabase admin client these helpers touch.
