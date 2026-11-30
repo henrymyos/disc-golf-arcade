@@ -12,7 +12,7 @@
     "verify": "(test -d scripts/verify/node_modules || npm --prefix scripts/verify ci --no-audit --no-fund) && node scripts/verify/verify.mjs"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.119.2",
+    "@supabase/supabase-js": "^2.120.0",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.1.1",
     "next": "16.4.6",
