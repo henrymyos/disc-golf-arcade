@@ -1,7 +1,7 @@
 "use server";
 
-import { headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { rateLimited, clientKey } from "@/lib/rate-limit";
 import type { ArcadeScore } from "@/lib/arcade-types";
 import { isValidCourse } from "@/lib/boards";
 import { writeScore, userIdFromToken, isMissingColumn, boardLimit, type AdminLike } from "@/lib/leaderboard/server-core";
@@ -14,38 +14,6 @@ import { weeklyStop, weekOpenForPosts, weeklyCardError } from "@/lib/discgolf/we
 const MIN_STROKES = 9;
 const MAX_STROKES = 250;
 
-
-// Best-effort in-memory rate limit. Fluid Compute reuses warm instances, so a
-// per-instance sliding window meaningfully throttles a single flooder even
-// though it isn't globally authoritative. The DB upsert (one row per name)
-// bounds the damage regardless.
-const WINDOW_MS = 60_000;
-const MAX_PER_WINDOW = 10;
-const hits = new Map<string, number[]>();
-function rateLimited(key: string): boolean {
-  const now = Date.now();
-  const recent = (hits.get(key) ?? []).filter((t) => now - t < WINDOW_MS);
-  if (recent.length >= MAX_PER_WINDOW) {
-    hits.set(key, recent);
-    return true;
-  }
-  recent.push(now);
-  hits.set(key, recent);
-  if (hits.size > 5000) {
-    for (const [k, v] of hits) if (v.every((t) => now - t >= WINDOW_MS)) hits.delete(k);
-  }
-  return false;
-}
-
-async function clientKey(): Promise<string> {
-  try {
-    const h = await headers();
-    const fwd = h.get("x-forwarded-for") ?? "";
-    return fwd.split(",")[0].trim() || h.get("x-real-ip") || "unknown";
-  } catch {
-    return "unknown";
-  }
-}
 
 // Returns a result object instead of throwing: thrown server-action errors get
 // masked in production builds, which turns real problems into cryptic red text.
