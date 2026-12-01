@@ -63,7 +63,7 @@ export function LobbyPanel({ lobby, players, hostLeft, error, courses, onPickCou
   const courseLabel = lobby.isHost ? lobby.courseLabel : host?.courseLabel ?? lobby.courseLabel;
   return (
     <div className="absolute inset-0 z-30 overflow-y-auto bg-[#0f1117]/95 backdrop-blur-sm px-4 pt-[max(env(safe-area-inset-top),1rem)] pb-[max(env(safe-area-inset-bottom),1rem)] flex items-start justify-center rounded-lg">
-      <div className="w-full max-w-xs space-y-6 my-auto text-left">
+      <div className="w-full max-w-xs lg:max-w-md space-y-6 my-auto text-left">
         <div className="flex items-center justify-between">
           <h2 className="text-white font-black text-xl">Lobby</h2>
           <button type="button" onClick={onLeave} aria-label="Leave lobby" className="text-gray-400 hover:text-white text-2xl leading-none">×</button>
@@ -130,7 +130,7 @@ export function PartyPanel({ onClose, onStart }: { onClose: () => void; onStart:
     `flex-1 rounded-md px-2 py-2 text-xs font-bold transition ${active ? "bg-[#36D7B7] text-[#0f1117]" : "text-gray-400 hover:text-white"}`;
   return (
     <div className="absolute inset-0 z-20 overflow-y-auto bg-[#0f1117]/95 backdrop-blur-sm px-4 pt-[max(env(safe-area-inset-top),1rem)] pb-[max(env(safe-area-inset-bottom),1rem)] flex items-start justify-center rounded-lg">
-      <div className="w-full max-w-xs space-y-3 my-auto text-left">
+      <div className="w-full max-w-xs lg:max-w-md space-y-3 my-auto text-left">
         <div className="flex items-center justify-between">
           <h2 className="text-white font-black text-xl">Pass &amp; Play</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="text-gray-400 hover:text-white text-2xl leading-none">×</button>
