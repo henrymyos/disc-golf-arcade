@@ -63,20 +63,9 @@ export async function submitMiniScore(name: string, score: number, kind: string,
 
 export async function getMiniLeaderboard(kind: string, limit = 15): Promise<ArcadeScore[]> {
   if (!isMiniBoard(kind)) return [];
-  const admin = createAdminClient();
-  const { data, error } = await admin
-    .from("arcade_scores")
-    .select("name, strokes, created_at")
-    .eq("course", kind)
-    .order("strokes", { ascending: true }) // lowest encoded first = highest score first
-    .order("created_at", { ascending: true })
-    .limit(boardLimit(limit));
-  if (error) {
-    console.error("getMiniLeaderboard failed:", error.code, error.message);
-    return [];
-  }
-  // Decode each row back to the real (higher-is-better) score for display.
-  return (data ?? []).map((r) => ({ ...r, strokes: MINI_BASE - r.strokes })) as ArcadeScore[];
+  // Lowest encoded first = highest score first; decode back to the real (higher-is-better) score.
+  const rows = await readBoard(kind, boardLimit(limit));
+  return rows.map((r) => ({ ...r, strokes: MINI_BASE - r.strokes }));
 }
 
 // Weekly Tour Stop (lib/discgolf/weekly). The client sends the per-hole card,
