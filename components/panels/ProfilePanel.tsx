@@ -40,7 +40,7 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
   const [badgeInfo, setBadgeInfo] = useState<Achievement | null>(null); // tapped badge → its how-to-earn card
   return (
     <div className="absolute inset-0 z-30 overflow-y-auto bg-[#0f1117]/95 backdrop-blur-sm px-4 pt-[max(env(safe-area-inset-top),1rem)] pb-[max(env(safe-area-inset-bottom),1rem)] flex items-start justify-center rounded-lg">
-      <div className="w-full max-w-xs space-y-3.5 my-auto text-left">
+      <div className="w-full max-w-xs lg:max-w-md space-y-3.5 my-auto text-left">
         <div className="flex items-center justify-between">
           <h2 className="text-white font-black text-xl">Profile</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="text-gray-400 hover:text-white text-2xl leading-none">×</button>
