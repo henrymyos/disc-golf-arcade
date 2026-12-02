@@ -93,3 +93,19 @@ html[data-pad] :focus { outline: 2px solid #36D7B7; outline-offset: 2px; }
 
 /* Keyboard focus (Nova's UI audit 2026-11-21): 2px accent ring, 2px offset. Taps don't trigger :focus-visible. */
 :focus-visible { outline: 2px solid #36D7B7; outline-offset: 2px; }
+
+/* First Tee coach mark: the hand drags back ~60 px from the disc, the pull line follows. */
+@keyframes coach-hand {
+  0%, 12% { transform: translateY(0); opacity: 0; }
+  22% { opacity: 0.8; }
+  70%, 82% { transform: translateY(60px); opacity: 0.8; }
+  100% { transform: translateY(60px); opacity: 0; }
+}
+@keyframes coach-pull {
+  0%, 12% { transform: scaleY(0); opacity: 0; }
+  22% { opacity: 1; }
+  70%, 82% { transform: scaleY(1); opacity: 1; }
+  100% { transform: scaleY(1); opacity: 0; }
+}
+.coach-hand { animation: coach-hand 1.8s ease-in-out infinite; }
+.coach-pull { transform-origin: top; animation: coach-pull 1.8s ease-in-out infinite; }

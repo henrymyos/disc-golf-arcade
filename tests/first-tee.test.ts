@@ -27,7 +27,7 @@ describe("First Tee", () => {
   });
   it("headline uses the real score", () => {
     expect(firstTeeHeadline(-2, 9)).toBe("You're a natural: -2 on your first 3 holes");
-    expect(firstTeeHeadline(0, 9)).toBe("Nice start, par 9 next time");
+    expect(firstTeeHeadline(0, 9)).toBe("Even par on your first 3 holes. Solid.");
     expect(firstTeeHeadline(2, 9)).toBe("Nice start, par 9 next time");
   });
 });

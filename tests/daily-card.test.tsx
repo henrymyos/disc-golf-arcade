@@ -22,7 +22,8 @@ describe("home Daily card", () => {
     const html = card({ goal });
     expect(html).not.toContain("🎁");
     expect(html).toContain("❄×1");
-    expect(card({ freezes: 2 })).toContain('aria-label="2 streak freezes held"');
+    expect(card({ freezes: 2 })).toContain('aria-label="2 streak freezes held. A freeze covers one missed Daily."');
+    expect(html).toContain('title="Streak freeze: covers one missed Daily"');
     const noted = card({ goal, note: "❄ Freeze used for Tue. Streak safe at 12." });
     expect(noted).toContain("Streak safe at 12.");
     expect(noted).not.toContain("Next goal");

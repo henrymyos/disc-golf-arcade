@@ -34,7 +34,7 @@ export function DailyCard({ stars, best, streak, freezes, note, onPlay, goal }: 
                 🔥 {streak}
               </span>
             )}
-            <span className="rounded-full bg-[#0f1117]/80 text-[#7FD3FF] px-2 py-0.5 text-xs font-black" aria-label={`${freezes} streak ${freezes === 1 ? "freeze" : "freezes"} held`}>
+            <span className="rounded-full bg-[#0f1117]/80 text-[#7FD3FF] px-2 py-0.5 text-xs font-black" title="Streak freeze: covers one missed Daily" aria-label={`${freezes} streak ${freezes === 1 ? "freeze" : "freezes"} held. A freeze covers one missed Daily.`}>
               ❄×{freezes}
             </span>
           </span>
