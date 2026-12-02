@@ -60,10 +60,10 @@ export function PassportPanel({ bests, weeklyDone, owned, onOpenCourse, onShared
             </li>
           )}
         </ul>
+        <p data-testid="passport-note" className="mt-2 text-xs text-gray-400">Only 2026 Pro Tour rounds stamp. The classic Olympus, Glendoveer East and Winthrop Lake modes use different layouts.</p>
         <div className="mt-3 grid grid-cols-3 lg:grid-cols-6 gap-2">
           {cells.map((c) => <Cell key={c.id} c={c} onOpen={onOpenCourse} />)}
         </div>
-        <p className="mt-2 text-xs text-gray-500">Stamps come from the Pro Tour layouts. The classic Glendoveer, Winthrop Lake and Olympus modes play different holes.</p>
         <button type="button" onClick={share} className="mt-3 w-full min-h-11 rounded-xl border border-[#36D7B7]/50 text-[#36D7B7] font-bold">
           {msg ?? "Share passport"}
         </button>

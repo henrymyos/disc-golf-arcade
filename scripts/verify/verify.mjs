@@ -268,6 +268,19 @@ groups.passport = async size => {
   check(r.n > 20 && r.small === 0, `${r.n} cells, all >= 44 px (${r.small} smaller)`);
   check(r.sw <= r.cw, `no horizontal overflow (${r.sw} <= ${r.cw})`);
   check(r.soon, "unbuilt stops show as coming soon");
+  const note = await p.evaluate(() => {
+    const n = document.querySelector('[data-testid="passport-note"]'), c = document.querySelector('[data-testid="passport-panel"] .grid > *');
+    if (!n || !c) return null;
+    // Resolve any CSS color (oklch etc.) to sRGB via a 1 px canvas, then WCAG contrast on the #0f1117 panel.
+    const ctx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d");
+    ctx.fillStyle = getComputedStyle(n).color; ctx.fillRect(0, 0, 1, 1);
+    const L = rgb => rgb.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const ratio = (L([...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3)) + 0.05) / (L([0x0f, 0x11, 0x17]) + 0.05);
+    return { above: n.getBoundingClientRect().bottom <= c.getBoundingClientRect().top, ratio, text: n.textContent };
+  });
+  check(note?.above, "layout note sits above the first stamp cell");
+  check(/Olympus, Glendoveer East and Winthrop Lake/.test(note?.text ?? ""), "layout note uses the mode names players see");
+  check((note?.ratio ?? 0) >= 4.5, `layout note contrast >= 4.5:1 (${note?.ratio?.toFixed(1)})`);
   const chips = () => p.evaluate(() => [...document.querySelectorAll('[aria-label="Passport rewards"] > li')].filter(e => e.offsetParent).map(e => e.textContent.trim()));
   const c0 = await chips();
   if (size.width < 1024) {
