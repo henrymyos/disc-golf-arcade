@@ -13,7 +13,7 @@ import { Coin } from "./ui";
 
 
 // Player profile — pick an avatar, set a name, see your level and badges.
-export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, bestScore, winthropBest, olympusBest, bagCount, streak, longestStreak, onSave, onBuyAvatar, onBag, onShop, onStats, hasAuth, user, onAccount, onSignOut, onClose }: {
+export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, bestScore, winthropBest, olympusBest, bagCount, streak, longestStreak, passport, onSave, onBuyAvatar, onBag, onShop, onStats, hasAuth, user, onAccount, onSignOut, onClose }: {
   profile: PlayerProfile;
   coins: number;
   owned: string[];
@@ -25,6 +25,7 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
   bagCount: number;
   streak: number;
   longestStreak: number;
+  passport?: { stamps: number; built: number; bagTag: boolean; onOpen: () => void };
   onSave: (p: PlayerProfile) => void;
   onBuyAvatar: (key: string, price: number) => void;
   onBag: () => void;
@@ -104,6 +105,13 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
             })}
           </div>
         </div>
+
+        {passport && (
+          <button type="button" onClick={passport.onOpen} className="w-full min-h-11 flex items-center justify-between rounded-lg bg-white/5 border border-white/10 hover:border-[#36D7B7]/50 px-3 text-xs font-bold text-white">
+            <span>📘 Tour Passport · {passport.stamps}/{passport.built} stamps</span>
+            {passport.bagTag && <span className="rounded-full bg-[#f5d24a] text-[#0f1117] px-2 py-0.5">🏷 Tour Bag Tag</span>}
+          </button>
+        )}
 
         {/* Discs: edit the bag or buy more; detailed stats */}
         <div className="flex gap-2">

@@ -238,6 +238,33 @@ groups.firsttee = async size => {
   return p;
 };
 
+// Tour Passport page: reached from the Pro Tour panel; grid fits (no horizontal
+// overflow), every cell >= 44 px, unbuilt stops listed, share renders offline.
+groups.passport = async size => {
+  const p = await open("/", size);
+  await waitText(p, "^2026 Pro Tour").then(() => clickText(p, "^2026 Pro Tour"));
+  await waitText(p, "^📘 Passport$", 10_000).then(() => clickText(p, "^📘 Passport$"));
+  const ok = await p.waitForSelector('[data-testid="passport-panel"]', { timeout: 10_000 }).then(() => true, () => false);
+  if (!check(ok, "Pro Tour → 📘 Passport opens the Passport")) return p;
+  const r = await p.evaluate(() => {
+    const panel = document.querySelector('[data-testid="passport-panel"]');
+    const cells = [...panel.querySelectorAll(".grid > *")].map(e => e.getBoundingClientRect());
+    return { n: cells.length, small: cells.filter(c => c.height < 44 || c.width < 44).length, sw: panel.scrollWidth, cw: panel.clientWidth,
+      head: /^0\/\d+ stamps · 0\/\d+ ★ · 0 gold$/m.test(panel.innerText), soon: /coming soon/.test(panel.innerText) };
+  });
+  check(r.head, "header: 0/N stamps · 0/M ★ · 0 gold");
+  check(r.n > 20 && r.small === 0, `${r.n} cells, all >= 44 px (${r.small} smaller)`);
+  check(r.sw <= r.cw, `no horizontal overflow (${r.sw} <= ${r.cw})`);
+  check(r.soon, "unbuilt stops show as coming soon");
+  // No share sheet here (desktop path): the card must render and copy or download.
+  await p.evaluate(() => { for (const k of ["share", "canShare"]) Object.defineProperty(navigator, k, { value: undefined, configurable: true }); });
+  await clickText(p, "^Share passport$");
+  check(await waitText(p, "^(Card \\+ link copied|Card downloaded|Link copied)$", 8000).then(() => true, () => false), "Share passport renders the card offline");
+  await p.screenshot({ path: path.join(OUT, `${size.width}-passport.png`) }).catch(() => {});
+  check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.slice(0, 3).join(" | ") : ""}`);
+  return p;
+};
+
 groups.keyboard = async size => {
   const p = await open(CHALLENGE, size);
   await startChallenge(p);
@@ -329,6 +356,13 @@ groups.weekly = async size => {
   }
   check(await waitText(p, "^Share$", 5000).then(() => true, () => false), "weekly results offer Share");
   await p.screenshot({ path: path.join(OUT, `${size.width}-weekly-results.png`) }).catch(() => {});
+  // Tour Passport: an in-week Weekly Tour Stop finish is a gold stamp, one results line.
+  const gold = await p.evaluate(() => [...document.querySelectorAll("button")].filter(b => /^🥇 Gold stamp: .+\(1\/\d+\)/.test(b.textContent.trim())).length);
+  check(gold === 1, `results: one "🥇 Gold stamp" passport line (found ${gold})`);
+  if (gold) {
+    await clickText(p, "^🥇 Gold stamp");
+    check(await waitText(p, "^1/\\d+ stamps · \\d+/\\d+ ★ · 1 gold$", 5000).then(() => true, () => false), "Passport opens at 1 stamp, 1 gold");
+  }
   await p.goto(`${BASE}/`); await p.waitForSelector('button[aria-label="Leaderboards"]', { timeout: 20_000 }).then(b => b.evaluate(e => e.click()), () => {});
   check(await waitText(p, "^This week · top 10 · \\d+[dhm]", 10_000).then(() => true, () => false), "Leaderboards opens on the weekly board with time left");
   check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.slice(0, 3).join(" | ") : ""}`);
