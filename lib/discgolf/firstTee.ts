@@ -18,6 +18,6 @@ export function showFirstTee(p: { roundsPlayed: number; historyLen: number; done
 }
 
 export function firstTeeHeadline(toPar: number, par: number): string {
-  const tp = toPar === 0 ? "E" : toPar > 0 ? `+${toPar}` : `${toPar}`;
-  return toPar < 0 ? `You're a natural: ${tp} on your first 3 holes` : `Nice start, par ${par} next time`;
+  if (toPar < 0) return `You're a natural: ${toPar} on your first 3 holes`;
+  return toPar === 0 ? "Even par on your first 3 holes. Solid." : `Nice start, par ${par} next time`;
 }

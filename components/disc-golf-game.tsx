@@ -536,6 +536,9 @@ export function DiscGolfGame() {
   // highest level already resolved (null until the first load migrates).
   const [levelRewarded, setLevelRewarded] = useState<number | null>(null);
   const [levelUp, setLevelUp] = useState<{ level: number; choices: string[] } | null>(null);
+  // First Tee finish: hold drafts ~1.2 s so the headline shows first, then allow
+  // one draft and hold the next until another round ends (no double draft).
+  const [draftHold, setDraftHold] = useState<"" | "headline" | "one" | "nextRound">("");
   // Move a disc between bag and collection (keeps at least 1 disc in the bag).
   const setBagDiscs = useCallback((next: string[]) => {
     bagRef.current = next; setBag(next);
@@ -664,7 +667,7 @@ export function DiscGolfGame() {
   // resolved. Thereafter, each new level offers a 1-of-2 disc choice (one popup
   // per level, oldest first). Skips levels with nothing new to offer.
   useEffect(() => {
-    if (!bagLoaded || levelUp) return; // wait for storage; resolve one popup at a time
+    if (!bagLoaded || levelUp || draftHold === "headline" || draftHold === "nextRound") return; // wait for storage; resolve one popup at a time
     if (levelRewarded == null) {
       // Migration: own everything previously accessible (bagSeen captured it) so
       // nothing's lost. Mark resolved at the POST-grandfather level (owning those
@@ -687,9 +690,10 @@ export function DiscGolfGame() {
         try { localStorage.setItem(LEVELREWARD_KEY, String(next)); } catch { /* ignore */ }
       } else {
         setLevelUp({ level: next, choices });
+        if (draftHold === "one") setDraftHold("nextRound");
       }
     }
-  }, [bagLoaded, levelUp, levelRewarded, playerLevel, roundsPlayed, unlocked, owned, bagSeen]);
+  }, [bagLoaded, levelUp, levelRewarded, playerLevel, roundsPlayed, unlocked, owned, bagSeen, draftHold]);
 
   // Keep the bag reconciled with what's unlocked: auto-add freshly-unlocked
   // discs until the bag is full, leaving the rest in the collection. Gated until
@@ -1240,6 +1244,23 @@ export function DiscGolfGame() {
     window.addEventListener("pointerdown", off, { once: true });
     window.addEventListener("keydown", off, { once: true });
     return () => { window.removeEventListener("pointerdown", off); window.removeEventListener("keydown", off); };
+  }, [coachMark]);
+  // Pin the coach hand to the disc on screen (the camera may still be settling), no re-renders.
+  const coachHandRef = useRef<HTMLSpanElement | null>(null);
+  useEffect(() => {
+    if (!coachMark) return;
+    let id = 0;
+    const tick = () => {
+      const g = stateRef.current, c = canvasRef.current, el = coachHandRef.current, par = el?.offsetParent;
+      if (g && c && el && par) {
+        const r = c.getBoundingClientRect(), p = par.getBoundingClientRect();
+        el.style.left = `${r.left - p.left + (g.disc.x - g.camX) * (r.width / W)}px`;
+        el.style.top = `${r.top - p.top + (g.disc.y - g.camY) * (r.height / H)}px`;
+      }
+      id = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(id);
   }, [coachMark]);
   useEffect(() => { if (screen === "holeComplete" && firstTeeRef.current) track("ftee_hole", { n: hud.hole }); }, [screen, hud.hole]);
   // First throw of the First Tee (any input: drag, keys, gamepad): clear the coach mark, time it.
@@ -2328,9 +2349,11 @@ export function DiscGolfGame() {
     if (firstTeeRef.current) {
       const par = pars.reduce((a, b) => a + b, 0);
       setFinalFirstTee({ headline: firstTeeHeadline(total - par, par) });
+      setDraftHold("headline");
+      setTimeout(() => setDraftHold((h) => (h === "headline" ? "one" : h)), 1200);
       markFirstTeeDone();
       track("ftee_finish", { toPar: total - par });
-    } else setFinalFirstTee(null);
+    } else { setFinalFirstTee(null); setDraftHold(""); } // any later round end releases a held draft
     setLeaderboard([]);
     // A full solo round on this week's Pro Tour course posts to the Weekly Tour Stop board.
     const weekly = !practice && !g?.party && mode === "tour" && isProTourSeed(g?.seed) && scores.length === pars.length ? weeklyStopForRound(g?.seed, Date.now()) : null;
@@ -4038,12 +4061,17 @@ export function DiscGolfGame() {
 
         {/* First Tee coach mark (throw 1 only) and the hole-2 Hyzer tip; no pointer events. */}
         {screen === "playing" && firstTeeLive && coachMark && (
+          <>
+          {/* Hand drags back (down) from the disc with a faint pull line; reduced motion: static arrow. */}
+          <span ref={coachHandRef} aria-hidden className="pointer-events-none absolute z-10 block h-[100px] w-12 -translate-x-1/2 motion-reduce:hidden">
+            <span className="coach-pull absolute left-1/2 top-0 -ml-px h-[60px] w-0.5 rounded bg-white/40" />
+            <span className="coach-hand absolute left-1/2 top-0 -ml-[14px] text-4xl opacity-80 [filter:grayscale(1)_brightness(2.2)] drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)]">👆</span>
+          </span>
           <div className="pointer-events-none absolute inset-x-0 bottom-[22%] z-10 flex flex-col items-center gap-2 px-3" role="status">
-            <span aria-hidden className="text-4xl text-white/80 drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)] motion-safe:animate-bounce">
-              <span className="motion-safe:inline motion-reduce:hidden">👆</span><span className="motion-safe:hidden">↓</span>
-            </span>
+            <span aria-hidden className="motion-safe:hidden text-4xl text-white/80 drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)]">↓</span>
             <p className="max-w-xs rounded-lg bg-[#0f1117]/90 px-3 py-2 text-sm font-bold text-white shadow-lg">Drag back to aim and set power, let go to throw</p>
           </div>
+          </>
         )}
         {screen === "playing" && firstTeeLive && hud.hole === 2 && (
           <div className="pointer-events-none absolute inset-x-0 bottom-2 z-10 flex justify-center px-3" role="status">
@@ -4091,14 +4119,14 @@ export function DiscGolfGame() {
         {screen === "title" && firstTeeHome && (
           <div className="absolute inset-0 overflow-y-auto rounded-lg bg-gradient-to-b from-[#1c2233] via-[#141926] to-[#0f1117] flex items-center justify-center px-5"
             style={{ paddingTop: "max(env(safe-area-inset-top), 1.5rem)", paddingBottom: "max(env(safe-area-inset-bottom), 0.75rem)" }}>
-            <div className="w-full max-w-[340px] flex flex-col items-center gap-3 text-center">
+            <div className="w-full max-w-[350px] lg:max-w-[420px] flex flex-col items-center gap-3 text-center">
               <h1 className="text-white font-black text-[30px] lg:text-[40px] leading-none tracking-tight">
                 Disc Golf <span className="text-[#36D7B7]">Arcade</span>
               </h1>
               <AttractBackdrop />
               <button type="button" onClick={startFirstTee}
                 className="w-full mt-2 rounded-2xl bg-[#36D7B7] hover:bg-[#2ec2a6] active:bg-[#2bc4a6] text-[#0f1117] px-4 py-4 shadow-[0_8px_24px_rgba(54,215,183,0.25)] transition">
-                <span className="block font-extrabold text-[28px] leading-tight">▶ Throw your first disc</span>
+                <span className="block whitespace-nowrap font-extrabold text-[26px] min-[400px]:text-[28px] leading-tight">▶ Throw your first disc</span>
                 <span className="block mt-1 text-sm font-bold text-[#0f1117]/75">3 short holes · about 1 min</span>
               </button>
               <button type="button" onClick={skipFirstTee} className="min-h-11 px-4 text-sm text-gray-300 hover:text-white underline underline-offset-4">
@@ -5292,7 +5320,7 @@ export function DiscGolfGame() {
           <div className="w-full max-w-[360px] flex flex-col items-center gap-3 text-center">
             <p className="font-extrabold text-[28px] leading-tight text-[#f5d24a]">{finalFirstTee.headline}</p>
             <div className="w-full rounded-xl border border-white/10 bg-[#1a1d23] px-4 py-3 text-sm text-gray-200">
-              Tomorrow there&apos;s a new Daily. Finish it to start a 🔥 streak.
+              There&apos;s a new Daily every day. Finish today&apos;s to start a 🔥 streak.
             </div>
             <button type="button" onClick={() => { setFinalFirstTee(null); startGame("daily"); }}
               className="w-full min-h-11 rounded-xl bg-[#36D7B7] hover:bg-[#2ec2a6] text-[#0f1117] font-black text-lg py-3">
