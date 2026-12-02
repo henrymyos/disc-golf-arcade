@@ -212,3 +212,13 @@ describe("mergeProgress — career slots", () => {
     expect(mergeProgress(base, base).careers).toEqual([null, null, null]);
   });
 });
+
+describe("mergeProgress — kind streak", () => {
+  it("unions frozen days, keeps max earned/longest, never resurrects a used freeze", () => {
+    const a: Progress = { ...base, streak: { freezesEarned: 1, frozenDays: [10, 11], longest: 9 } };
+    const b: Progress = { ...base, streak: { freezesEarned: 1, frozenDays: [11, 30], longest: 14 } };
+    expect(mergeProgress(a, b).streak).toEqual({ freezesEarned: 1, frozenDays: [10, 11, 30], longest: 14 });
+    expect(mergeProgress(a, base).streak).toEqual(a.streak);
+    expect(mergeProgress(base, base).streak).toBeUndefined();
+  });
+});
