@@ -161,14 +161,16 @@ function CourseDetail({ s, courseId, setCourseId, bests, onBack, onPlay, onPract
   );
 }
 
-export function ProTourPanel({ bests, onClose, onPlay, onPractice }: {
+export function ProTourPanel({ bests, initial, onPassport, onClose, onPlay, onPractice }: {
   bests: Record<number, number>;
+  initial?: { stop: number; courseId: string } | null; // open on this course (from the Passport)
+  onPassport?: () => void;
   onClose: () => void;
   onPlay: (seed: number) => void;
   onPractice: (seed: number, holeIdx: number) => void;
 }) {
   const [filter, setFilter] = useState<"all" | "playable" | "majors">("all");
-  const [open, setOpen] = useState<{ stop: number; courseId: string } | null>(null);
+  const [open, setOpen] = useState<{ stop: number; courseId: string } | null>(initial ?? null);
   const [wide, setWide] = useState(false);
   useEffect(() => {
     const update = () => setWide(roundLayout(window.innerWidth, window.innerHeight).sides);
@@ -188,7 +190,10 @@ export function ProTourPanel({ bests, onClose, onPlay, onPractice }: {
     <div className="flex flex-col h-full min-h-0">
       <div className="flex items-center justify-between shrink-0">
         <h2 className="text-white font-black text-xl">2026 Pro Tour</h2>
-        <button type="button" onClick={onClose} aria-label="Close" className="text-gray-400 hover:text-white text-2xl leading-none">×</button>
+        <span className="flex items-center gap-1">
+          {onPassport && <button type="button" onClick={onPassport} className="min-h-11 px-2 text-xs font-bold text-[#36D7B7] hover:text-white">📘 Passport</button>}
+          <button type="button" onClick={onClose} aria-label="Close" className="text-gray-400 hover:text-white text-2xl leading-none">×</button>
+        </span>
       </div>
       <p className="text-gray-400 text-[11px] shrink-0">The real 2026 season, hole by hole. MPO layouts (FPO where the book is FPO only).</p>
       <div className="flex gap-1 bg-[#1a1d23] border border-white/10 rounded-lg p-1 mt-2.5 shrink-0" role="tablist" aria-label="Filter">

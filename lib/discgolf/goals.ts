@@ -43,11 +43,12 @@ export type GoalProgress = {
   roundsPlayed: number;
   todayStars: number;          // 0–3 stars banked on today's Daily
   resetLabel?: string;         // e.g. "resets 10 PM your time"
+  passport?: { stamps: number; next: { label: string; need: number } | null }; // Tour Passport (lib/discgolf/passport)
 };
 
 export type Goal = {
   id: string;                  // stable per goal (changes when the goal moves on)
-  kind: "level" | "achievement" | "daily";
+  kind: "level" | "achievement" | "daily" | "passport";
   emoji: string;
   title: string;
   detail: string;
@@ -119,7 +120,17 @@ export function nextGoal(p: GoalProgress): Goal | null {
     }
   }
   if (bestAch) cands.push(bestAch);
-  const order: Goal["kind"][] = ["daily", "level", "achievement"];
+  const pp = p.passport;
+  if (pp?.next && pp.stamps > 0) {
+    const left = pp.next.need - pp.stamps;
+    cands.push({
+      id: `passport-${pp.next.need}`, kind: "passport", emoji: "📘",
+      title: `Stamp ${left} more course${left === 1 ? "" : "s"} for the ${pp.next.label} (${pp.stamps}/${pp.next.need})`,
+      detail: "Finish any 2026 Pro Tour course",
+      progress: pp.stamps / pp.next.need,
+    });
+  }
+  const order: Goal["kind"][] = ["daily", "level", "achievement", "passport"];
   cands.sort((x, y) => y.progress - x.progress || order.indexOf(x.kind) - order.indexOf(y.kind));
   return cands[0] ?? null;
 }
@@ -128,5 +139,6 @@ export function nextGoal(p: GoalProgress): Goal | null {
 export function goalComplete(goal: Goal, p: GoalProgress): boolean {
   if (goal.kind === "achievement") return p.achievements.includes(goal.id.slice(4));
   if (goal.kind === "level") return p.level.level >= Number(goal.id.slice(6));
+  if (goal.kind === "passport") return (p.passport?.stamps ?? 0) >= Number(goal.id.slice("passport-".length));
   return p.todayStars > Number(goal.id.slice("daily-stars-".length));
 }
