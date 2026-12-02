@@ -78,10 +78,9 @@ groups.boot = async size => {
   check(home.weekly, "Weekly Tour Stop card on home");
   check(home.board === size.width >= 1024, `top-5 weekly board ${size.width >= 1024 ? "on the desktop home" : "absent on phones"}`);
   check(home.oldNames.length === 0, `no "Challenges"/"Challenge the Arcade" buttons${home.oldNames.length ? ": " + home.oldNames.join(", ") : ""}`);
-  if (await clickText(p, "^🎁 Daily reward$")) // the reward claim moved into the Daily card
-    check(await waitText(p, "^Daily reward · ", 5000).then(() => true, () => false), "Daily reward claim opens the reward popup");
-  else check(false, "Daily reward button on the Daily card");
-  await p.reload(); await waitText(p, "^Single Player$").catch(() => {}); // screenshot the home, not the popup
+  // Kind streak (2026-12-02): no 🎁 claim button; a fresh save holds one ❄ freeze.
+  const card = await p.evaluate(() => document.body.innerText);
+  check(!card.includes("🎁") && card.includes("❄×1"), "Daily card: no 🎁 claim, fresh save shows ❄×1");
   check(home.utilsBottom != null && home.utilsBottom <= home.vh, `Bag/Shop/Goals/Leaderboards above the fold (bottom ${home.utilsBottom == null ? "missing" : Math.round(home.utilsBottom)} <= ${home.vh})`);
   check(home.utilsRow, "Bag, Shop, Goals, Leaderboards: one row, in order, each >= 44 px");
   check(home.scroll === 0, `home fits the viewport without scrolling (overflow ${home.scroll} px)`);
@@ -89,9 +88,8 @@ groups.boot = async size => {
   return p;
 };
 
-groups.round = async size => {
-  const p = await open(CHALLENGE, size);
-  let state = await startChallenge(p);
+// Play the current round to the results screen with the planner.
+async function playOut(p, state) {
   const holes = new Set();
   let throws = 0, stuck = null;
   for (let i = 0; i < 300 && state !== "done"; i++) {
@@ -105,6 +103,12 @@ groups.round = async size => {
     state = await nextState(p).catch(() => "timeout");
     if (state === "timeout") { stuck = `no aim/hole card/results within ${T / 1000} s after throw ${throws}`; break; }
   }
+  return { holes, throws, stuck, state };
+}
+
+groups.round = async size => {
+  const p = await open(CHALLENGE, size);
+  const { holes, throws, stuck, state } = await playOut(p, await startChallenge(p));
   if (!check(!stuck && state === "done", `round reaches the results screen${stuck ? ` (stuck: ${stuck})` : ""}`)) return p;
   const res = await p.evaluate(() => {
     const t = document.body.innerText;
@@ -149,6 +153,35 @@ groups.round = async size => {
     check(opened && closed, "tapping the achievements line expands it, tapping again folds it");
   }
   check(p.errors.length === 0, `0 console errors over the round${p.errors.length ? ": " + p.errors.slice(0, 3).join(" | ") : ""}`);
+  return p;
+};
+
+// Kind streak: finishing today's Daily pays the reward on the results screen
+// (once) with the 7-day strip; no claim button anywhere.
+groups.streak = async size => {
+  const p = await open("/", size);
+  await waitText(p, "^▶ Play today's Daily").then(() => clickText(p, "^▶ Play today's Daily"));
+  const { stuck, state } = await playOut(p, await nextState(p).catch(() => "timeout"));
+  if (!check(!stuck && state === "done", `Daily reaches results${stuck ? ` (stuck: ${stuck})` : ""}`)) return p;
+  const t = await p.evaluate(() => document.body.innerText);
+  check(/Daily reward \+\d+/.test(t) && t.includes("🔥 1"), "results: \"Daily reward +N · 🔥 1\"");
+  check(/[●○❄](\s*[●○❄]){6}/.test(t), "results: 7-dot week strip");
+  check(!/lose|hurry/i.test(t), "no pressure copy");
+  // Clear the level-up draft(s) so the screenshot shows the reward line.
+  for (let i = 0; i < 5; i++) {
+    const picked = await p.evaluate(() => {
+      const h = [...document.querySelectorAll("p,h2,h3")].find(e => /Pick a new disc/.test(e.textContent));
+      let box = h; while (box && !box.querySelector("button")) box = box.parentElement;
+      box?.querySelector("button").click();
+      return !!box;
+    });
+    if (!picked) break;
+    await p.waitForFunction(() => true, { timeout: 500, polling: 300 }).catch(() => {});
+  }
+  await p.evaluate(() => [...document.querySelectorAll("button")].find(b => b.textContent.trim() === "Skip")?.click()); // posts nothing
+  await p.waitForFunction(() => ![...document.querySelectorAll("button")].some(b => b.textContent.trim() === "Skip"), { timeout: 5000 }).catch(() => {});
+  await p.evaluate(() => [...document.querySelectorAll("p")].find(e => /^Daily reward/.test(e.textContent))?.scrollIntoView({ block: "center" }));
+  check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.slice(0, 3).join(" | ") : ""}`);
   return p;
 };
 

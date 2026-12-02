@@ -6,15 +6,16 @@ import { GoalStar } from "../panels/ui";
 const fmtToPar = (n: number) => (n === 0 ? "E" : n > 0 ? `+${n}` : `${n}`);
 
 // The menu's one Daily card: play today's Daily (stars banked today, today's
-// best, the Daily streak), plus a strip with the daily coin reward and the Next
-// goal. One card so Pro Tour and the utility row stay above the fold at 390 px.
-export function DailyCard({ stars, best, streak, onPlay, reward, goal }: {
+// best, the Daily streak and held ❄ freezes), plus a strip with the Next goal.
+// The daily coin reward is paid on finishing the Daily (lib/discgolf/streak).
+// One card so Pro Tour and the utility row stay above the fold at 390 px.
+export function DailyCard({ stars, best, streak, freezes, note, onPlay, goal }: {
   stars: number;
   best: number | null;
   streak: number;
+  freezes: number;
+  note?: string | null; // e.g. "❄ Freeze used for Tue. Streak safe at 12."
   onPlay: () => void;
-  // available: the claim button shows; otherwise "Claimed" with the reward streak.
-  reward: { available: boolean; streak: number; onClaim: () => void };
   goal: Goal | null;
 }) {
   const pct = goal ? Math.round(goal.progress * 100) : 0;
@@ -27,11 +28,16 @@ export function DailyCard({ stars, best, streak, onPlay, reward, goal }: {
       >
         <span className="flex items-center justify-between gap-2">
           <span className="font-black text-lg lg:text-xl leading-tight">▶ Play today&apos;s Daily</span>
-          {streak > 0 && (
-            <span className="shrink-0 rounded-full bg-[#0f1117]/15 px-2 py-0.5 text-xs font-black" aria-label={`Daily streak ${streak} days`}>
-              🔥 {streak}
+          <span className="shrink-0 flex items-center gap-1">
+            {streak > 0 && (
+              <span className="rounded-full bg-[#0f1117]/15 px-2 py-0.5 text-xs font-black" aria-label={`Daily streak ${streak} days`}>
+                🔥 {streak}
+              </span>
+            )}
+            <span className="rounded-full bg-[#0f1117]/80 text-[#7FD3FF] px-2 py-0.5 text-xs font-black" aria-label={`${freezes} streak ${freezes === 1 ? "freeze" : "freezes"} held`}>
+              ❄×{freezes}
             </span>
-          )}
+          </span>
         </span>
         <span className="mt-1.5 flex items-center gap-2">
           <span className="flex items-center gap-0.5" aria-label={`${stars} of 3 stars today`}>
@@ -42,28 +48,22 @@ export function DailyCard({ stars, best, streak, onPlay, reward, goal }: {
           </span>
         </span>
       </button>
-      <div className="flex items-stretch gap-2 p-2">
-        {reward.available ? (
-          <button type="button" onClick={reward.onClaim}
-            className="shrink-0 min-h-11 rounded-lg bg-[#f5d24a] hover:bg-[#ecc63a] text-[#1a1d23] font-bold text-xs px-3 transition motion-safe:animate-pulse">
-            🎁 Daily reward
-          </button>
-        ) : (
-          <span className="shrink-0 min-h-11 flex items-center rounded-lg border border-white/10 text-gray-400 text-[11px] lg:text-xs font-semibold px-2.5">
-            🎁 Claimed · 🔥 {reward.streak}d
-          </span>
-        )}
-        {goal && (
-          <div className="min-w-0 flex-1 flex flex-col justify-center text-left" aria-label="Next goal">
-            <p className="text-white text-xs font-bold leading-tight truncate" title={`Next goal: ${goal.title}`}>
-              <span aria-hidden>{goal.emoji} </span>{goal.title}
-            </p>
-            <div className="mt-1 h-1.5 rounded bg-white/10 overflow-hidden" role="progressbar" aria-label={`${goal.title}: progress`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-              <div className="h-full rounded bg-[#f5d24a]" style={{ width: `${pct}%` }} />
+      {(note || goal) && (
+        <div className="flex items-stretch gap-2 p-2 min-h-11">
+          {note ? (
+            <p className="min-w-0 flex-1 self-center text-left text-xs font-semibold text-[#7FD3FF]">{note}</p>
+          ) : goal && (
+            <div className="min-w-0 flex-1 flex flex-col justify-center text-left" aria-label="Next goal">
+              <p className="text-white text-xs font-bold leading-tight truncate" title={`Next goal: ${goal.title}`}>
+                <span aria-hidden>{goal.emoji} </span>{goal.title}
+              </p>
+              <div className="mt-1 h-1.5 rounded bg-white/10 overflow-hidden" role="progressbar" aria-label={`${goal.title}: progress`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+                <div className="h-full rounded bg-[#f5d24a]" style={{ width: `${pct}%` }} />
+              </div>
             </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
