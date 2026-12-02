@@ -185,6 +185,59 @@ groups.streak = async size => {
   return p;
 };
 
+// First Tee (first visit): hero above the fold, Skip → normal home; the 3-hole
+// round with the coach mark on throw 1 only, real to-par headline, then home for good.
+// A ?ch= challenge link on a fresh save bypasses it.
+groups.firsttee = async size => {
+  const hero = "^▶ Throw your first disc";
+  const p0 = await open(CHALLENGE, { ...size, fresh: true });
+  await waitText(p0, "challenged you").catch(() => {});
+  const t0 = await p0.evaluate(() => document.body.innerText);
+  check(t0.includes("challenged you") && !t0.includes("Throw your first disc"), "?ch= link on a fresh save opens the challenge, not First Tee");
+  await p0.ctx.close().catch(() => {});
+
+  const ps = await open("/", { ...size, fresh: true });
+  const r = await waitText(ps, hero).then(() => ps.evaluate(() => {
+    const b = [...document.querySelectorAll("button")].find(e => /Throw your first disc/.test(e.textContent)).getBoundingClientRect();
+    const sc = [...document.querySelectorAll("div")].find(d => getComputedStyle(d).overflowY === "auto" && d.querySelector("h1"));
+    return { bottom: b.bottom, vh: innerHeight, scroll: sc ? sc.scrollHeight - sc.clientHeight : 0, single: [...document.querySelectorAll("button")].some(e => e.textContent.trim() === "Single Player") };
+  }), () => null);
+  check(r && r.bottom <= r.vh && r.scroll === 0 && !r.single, `fresh save: First Tee hero above the fold, no scroll, rest hidden${r ? ` (bottom ${Math.round(r.bottom)}/${r.vh}, overflow ${r.scroll})` : " (no hero)"}`);
+  await ps.screenshot({ path: path.join(OUT, `${size.width}-firsttee-hero.png`) }).catch(() => {});
+  await clickText(ps, "^Skip to all modes$");
+  check(await waitText(ps, "^Single Player$", 5000).then(() => true, () => false), "Skip to all modes shows the normal home");
+  await ps.reload(); await waitText(ps, "^Single Player$", 15_000).catch(() => {});
+  check(!(await ps.evaluate(() => document.body.innerText.includes("Throw your first disc"))), "after Skip, a reload shows the normal home");
+  await ps.ctx.close().catch(() => {});
+
+  const p = await open("/", { ...size, fresh: true });
+  await waitText(p, hero).then(() => clickText(p, hero));
+  let state = await nextState(p).catch(() => "timeout");
+  check(await p.evaluate(() => document.body.innerText.includes("Drag back to aim")), "coach mark on the first throw");
+  await p.screenshot({ path: path.join(OUT, `${size.width}-firsttee-coach.png`) }).catch(() => {});
+  const first = await planAndThrow(p);
+  await p.keyboard.press("Space");
+  check(first.ok && !(await p.evaluate(() => document.body.innerText.includes("Drag back to aim"))), "coach mark gone after the first throw");
+  state = await nextState(p).catch(() => "timeout");
+  const { holes, stuck, state: end } = await playOut(p, state);
+  if (!check(!stuck && end === "done", `First Tee reaches the finish${stuck ? ` (stuck: ${stuck})` : ""}`)) return p;
+  const all = new Set([first.hole, ...holes]);
+  check(all.size === 3, `exactly 3 holes (played ${all.size})`);
+  const fin = await p.evaluate(() => document.body.innerText);
+  check(/You're a natural: -\d+ on your first 3 holes|Nice start, par 9 next time/.test(fin), "finish headline with the real to-par");
+  check(await waitText(p, "Pick a new disc", 10_000).then(() => true, () => false), "level 2 disc draft follows");
+  check(!/Post to the leaderboard/.test(fin), "no leaderboard prompt");
+  await p.screenshot({ path: path.join(OUT, `${size.width}-firsttee-finish.png`) }).catch(() => {});
+  await p.evaluate(() => { const h = [...document.querySelectorAll("p,h2,h3")].find(e => /Pick a new disc/.test(e.textContent)); let b = h; while (b && !b.querySelector("button")) b = b.parentElement; b?.querySelector("button").click(); });
+  check(await waitText(p, "^▶ Play today's Daily$", 5000).then(() => true, () => false) && /Finish it to start a 🔥 streak/.test(await p.evaluate(() => document.body.innerText)), "Daily card + Play today's Daily button");
+  await clickText(p, "^Home$");
+  check(await waitText(p, "^Single Player$", 5000).then(() => true, () => false), "Home shows the normal home");
+  await p.reload(); await waitText(p, "^Single Player$", 15_000).catch(() => {});
+  check(!(await p.evaluate(() => document.body.innerText.includes("Throw your first disc"))), "after finishing, a reload shows the normal home");
+  check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.slice(0, 3).join(" | ") : ""}`);
+  return p;
+};
+
 groups.keyboard = async size => {
   const p = await open(CHALLENGE, size);
   await startChallenge(p);
