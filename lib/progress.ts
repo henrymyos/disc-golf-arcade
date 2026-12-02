@@ -32,6 +32,7 @@ export const DAILYSTARS_KEY = "discgolf.dailystars.v1"; // Daily Challenge stars
 export const DAILYBEST_KEY = "discgolf.dailybest.v1"; // best to-par on each day's own Daily Challenge, keyed by day index
 export const COINSEARNED_KEY = "discgolf.coinsEarned.v1"; // lifetime coins earned (monotonic, for loss-free merge)
 export const COINSSPENT_KEY = "discgolf.coinsSpent.v1"; // lifetime coins spent (monotonic, for loss-free merge)
+export const FIRST_TEE_KEY = "discgolf.firsttee.v1"; // "1" once First Tee was finished or skipped
 export const STREAK_KEY = "discgolf.streak.v1"; // kind Daily streak: earned/used freezes + longest (lib/discgolf/streak)
 export const UPDATEDAT_KEY = "discgolf.updatedAt.v1"; // last local change time, for newer-wins preference merge
 
@@ -62,6 +63,7 @@ export type Progress = {
   updatedAt?: number;   // last local change time (ms), for newer-wins merges
   lifetime?: Lifetime;  // all-time counters (monotonic; merge keeps the larger)
   streak?: StreakState; // kind Daily streak (merge: max earned/longest, union frozen days)
+  firstTee?: boolean;   // First Tee finished or skipped (once true, stays true)
 };
 
 // Normalize any progress to a fixed-length array of career slots. Older progress
@@ -179,7 +181,7 @@ export function readLocalProgress(): Progress {
   const streak = streakRaw ? normalizeStreak(parse<unknown>(streakRaw, null)) : undefined;
   const uaRaw = localStorage.getItem(UPDATEDAT_KEY);
   const updatedAt = uaRaw != null && Number.isFinite(Number(uaRaw)) ? Number(uaRaw) : undefined;
-  return { best, winthropBest, olympusBest, holeBest, courseHoleBest, achievements, history, settings, career, careers, coins, daily, owned, profile, ranked, bag, bagSeen, levelRewarded, dailyStars, dailyBests, coinsEarned, coinsSpent, updatedAt, lifetime, streak };
+  return { best, winthropBest, olympusBest, holeBest, courseHoleBest, achievements, history, settings, career, careers, coins, daily, owned, profile, ranked, bag, bagSeen, levelRewarded, dailyStars, dailyBests, coinsEarned, coinsSpent, updatedAt, lifetime, streak, firstTee: localStorage.getItem(FIRST_TEE_KEY) === "1" || undefined };
 }
 
 // Wipe this device's saved progress (device SETTINGS are kept). Used on sign-out
@@ -187,7 +189,7 @@ export function readLocalProgress(): Progress {
 // account's data lives in the cloud, which logging back in restores.
 export function clearLocalProgress() {
   if (typeof localStorage === "undefined") return;
-  for (const k of [BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, UPDATEDAT_KEY, LIFETIME_KEY, STREAK_KEY]) {
+  for (const k of [BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, UPDATEDAT_KEY, LIFETIME_KEY, STREAK_KEY, FIRST_TEE_KEY]) {
     try { localStorage.removeItem(k); } catch { /* ignore */ }
   }
 }
@@ -221,6 +223,7 @@ export function applyProgress(p: Progress) {
     if (p.coinsSpent != null) localStorage.setItem(COINSSPENT_KEY, String(Math.max(0, Math.round(p.coinsSpent))));
     if (p.updatedAt != null) localStorage.setItem(UPDATEDAT_KEY, String(p.updatedAt));
     if (p.lifetime) localStorage.setItem(LIFETIME_KEY, JSON.stringify(p.lifetime));
+    if (p.firstTee) localStorage.setItem(FIRST_TEE_KEY, "1");
     if (p.streak) localStorage.setItem(STREAK_KEY, JSON.stringify(normalizeStreak(p.streak)));
   } catch { /* ignore */ }
 }
@@ -365,6 +368,7 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
     lifetime: a.lifetime || b.lifetime
       ? { rounds: Math.max(a.lifetime?.rounds ?? 0, b.lifetime?.rounds ?? 0), aces: Math.max(a.lifetime?.aces ?? 0, b.lifetime?.aces ?? 0) }
       : undefined,
+    firstTee: a.firstTee || b.firstTee || undefined,
     streak: mergeStreak(a.streak && normalizeStreak(a.streak), b.streak && normalizeStreak(b.streak)),
   };
 }

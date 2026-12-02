@@ -8,7 +8,7 @@ import {
 } from "@/actions/arcade";
 import type { ArcadeScore } from "@/lib/arcade-types";
 import {
-  BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, courseHoleBestKey, readCourseHoleBest, SETTINGS_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, CAREER_SLOTS, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, UPDATEDAT_KEY, LIFETIME_KEY, STREAK_KEY, readLifetime, nextLifetime, readLocalProgress, applyProgress, mergeProgress, clearLocalProgress, trimDailyStars, trimDailyBests, type Progress,
+  BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, courseHoleBestKey, readCourseHoleBest, SETTINGS_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, CAREER_SLOTS, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, UPDATEDAT_KEY, LIFETIME_KEY, STREAK_KEY, FIRST_TEE_KEY, readLifetime, nextLifetime, readLocalProgress, applyProgress, mergeProgress, clearLocalProgress, trimDailyStars, trimDailyBests, type Progress,
 } from "@/lib/progress";
 import {
   dayNumber, coinsForRound, modeCoinMult, fmtCoins, dailyStarCoins, type DailyReward,
@@ -40,6 +40,7 @@ import { saveReplay, loadReplay } from "@/actions/replays";
 import { replayCard, mapHoleIndex, replayHoleSvg, svgDataUri, resultColor, shareText, dailyDateLabel } from "@/lib/discgolf/replayCard";
 import { renderShareCard } from "./game/shareCard";
 import { dailyStreak, finishedDailyDays } from "@/lib/discgolf/goals";
+import { FIRST_TEE_SEED, firstTeeHoles, firstTeeHeadline, showFirstTee } from "@/lib/discgolf/firstTee";
 import { EMPTY_STREAK, finishDaily, heldFreezes, longestRun, normalizeStreak, reconcileStreak, streakNote, weekStrip, type DayMark, type StreakState } from "@/lib/discgolf/streak";
 import {
   newCareer, normalizeCareer, skillMods, momentumAfter, simEvent, recordResult, advanceSeason, retire, IDENTITY_MODS, signSponsor, unsignSponsor, buyTrainingPoint, spendSkillPoint, careerCoins as coinsForFinish, buyCareerDisc, toggleCareerBag, buyCareerCosmetic, equipCareerLook, DEFAULT_CAREER_LOOK, type CareerLook, careerFieldForRound, careerCardRacers, careerLiveStandings, careerHoleLenScale, rankedFieldForRound, rankedPlacementField, rankedCardRacers, type Career, type CareerEvent, type EventResult, type CareerSkills, type FieldPlayer,
@@ -340,6 +341,17 @@ export function DiscGolfGame() {
   const [challenge, setChallenge] = useState<Challenge | null>(null);
   const challengePlayRef = useRef(false); // current round IS the challenge round
   const [finalChallenge, setFinalChallenge] = useState<Challenge | null>(null);
+  // First Tee (first-visit 3-hole round): done flag, the live round, its finish.
+  const [firstTeeDone, setFirstTeeDone] = useState(true); // true until loadLocal reads the save (no flash)
+  const firstTeeRef = useRef(false);
+  const firstThrowRef = useRef(false);
+  const [coachMark, setCoachMark] = useState(false);
+  const [firstTeeLive, setFirstTeeLive] = useState(false); // render-side mirror of firstTeeRef
+  const [finalFirstTee, setFinalFirstTee] = useState<{ headline: string } | null>(null);
+  const markFirstTeeDone = useCallback(() => {
+    setFirstTeeDone(true);
+    try { localStorage.setItem(FIRST_TEE_KEY, "1"); } catch { /* ignore */ }
+  }, []);
   useEffect(() => {
     try {
       // Use the shared, crash-safe parser (handles malformed encoding + dotted
@@ -709,6 +721,7 @@ export function DiscGolfGame() {
   // deliberately excluded — it's one-and-done, so exiting it means starting over.
   const resumeBanner = resumeRound && resumeRound.mode !== "daily" ? resumeRound : null;
   const menuTopMargin = challenge || resumeBanner ? "mt-3" : "mt-4";
+  const firstTeeHome = showFirstTee({ roundsPlayed, historyLen: history.length, done: firstTeeDone, challenge: !!challenge, resume: !!resumeBanner });
 
   // Per-venue best scores for the standalone pro-tour courses (keyed by seed).
   const [tourBests, setTourBests] = useState<Record<number, number>>({});
@@ -741,6 +754,7 @@ export function DiscGolfGame() {
       if (Array.isArray(hist)) {
         const rounds = Math.max(hist.length, readLifetime()?.rounds ?? 0); // all-time: history keeps only the last 100
         roundsPlayedRef.current = rounds; setRoundsPlayed(rounds); setHistory(hist); setNewPlayer(hist.length === 0);
+        setFirstTeeDone(localStorage.getItem(FIRST_TEE_KEY) === "1");
       }
       const tourn = JSON.parse(localStorage.getItem(TOURN_KEY) || "null");
       if (tourn && typeof tourn.id === "string" && tournDef(tourn.id) && Array.isArray(tourn.myTotals)) setTournament(tourn);
@@ -847,7 +861,7 @@ export function DiscGolfGame() {
   // Snapshot / clear the resumable solo round.
   const persistResume = useCallback((g: GameState) => {
     // The Daily is one-and-done: exit it and you start over, so never snapshot it.
-    if (g.replay || g.mode === "daily" || g.mode === "ranked" || g.practice || g.party || g.online || g.career || tournamentPlayRef.current || challengePlayRef.current || careerPlayRef.current) return;
+    if (g.replay || g.mode === "daily" || g.mode === "ranked" || g.practice || g.party || g.online || g.career || tournamentPlayRef.current || challengePlayRef.current || careerPlayRef.current || firstTeeRef.current) return;
     const scores = g.scores.slice(0, g.holeIndex + 1).map((n) => n ?? 0);
     try {
       localStorage.setItem(RESUME_KEY, JSON.stringify({ v: 1, mode: g.mode, seed: g.seed, scores }));
@@ -1166,7 +1180,7 @@ export function DiscGolfGame() {
     setDiscIndex(i);
   }, []);
 
-  const startGame = useCallback((mode?: Mode, seedOverride?: number) => {
+  const startGame = useCallback((mode?: Mode, seedOverride?: number, holesOverride?: Hole[]) => {
     // "tour" only exists inside Career events — never fall back to it for a
     // plain title-screen round (default to Glendoveer instead).
     const m = mode ?? (modeRef.current === "tour" ? "course" : modeRef.current);
@@ -1184,7 +1198,9 @@ export function DiscGolfGame() {
     careerPlayRef.current = false;
     rankedPlayRef.current = false; // ranked uses its own launcher (startRankedRound)
     const seed = seedOverride ?? (m === "daily" ? dailySeed() : (Math.random() * 1e9) | 0);
-    const roundHoles = buildRound(seed, m);
+    const roundHoles = holesOverride ?? buildRound(seed, m);
+    firstTeeRef.current = false; // startFirstTee re-arms this after calling
+    setFirstTeeLive(false); setCoachMark(false);
     const discIndex = validDiscIndex(discIndexRef.current, bagRef.current);
     discIndexRef.current = discIndex;
     setDiscIndex(discIndex);
@@ -1208,6 +1224,31 @@ export function DiscGolfGame() {
     setScreen("playing");
     syncHud();
   }, [muted, musicVolume, syncHud, clearResume]);
+
+  // First Tee: 3 fixed, calm short holes; counts for XP, never for boards.
+  const startFirstTee = useCallback(() => {
+    startGame("academy", FIRST_TEE_SEED, firstTeeHoles());
+    firstTeeRef.current = true; firstThrowRef.current = false;
+    setFirstTeeLive(true); setCoachMark(true);
+    track("ftee_start");
+  }, [startGame]);
+  const skipFirstTee = useCallback(() => { markFirstTeeDone(); track("ftee_skip"); }, [markFirstTeeDone]);
+  // The coach mark goes on the first input of any kind (a gamepad throw clears it in throwDisc).
+  useEffect(() => {
+    if (!coachMark) return;
+    const off = () => setCoachMark(false);
+    window.addEventListener("pointerdown", off, { once: true });
+    window.addEventListener("keydown", off, { once: true });
+    return () => { window.removeEventListener("pointerdown", off); window.removeEventListener("keydown", off); };
+  }, [coachMark]);
+  useEffect(() => { if (screen === "holeComplete" && firstTeeRef.current) track("ftee_hole", { n: hud.hole }); }, [screen, hud.hole]);
+  // First throw of the First Tee (any input: drag, keys, gamepad): clear the coach mark, time it.
+  useEffect(() => {
+    if (!firstTeeLive || firstThrowRef.current || hud.throws === 0) return;
+    firstThrowRef.current = true;
+    setCoachMark(false);
+    track("ftee_first_throw", { ms: Math.round(performance.now()) });
+  }, [firstTeeLive, hud.throws]);
 
   // Start the next unplayed round of a tournament. Tournaments are played straight
   // through — there's no save-and-continue; you finish the event in one sitting or
@@ -2283,6 +2324,12 @@ export function DiscGolfGame() {
     setScreen("gameComplete");
     setFinalSeed(g?.seed ?? 0);
     setFinalChallenge(challengePlayRef.current ? challengeRef.current : null);
+    if (firstTeeRef.current) {
+      const par = pars.reduce((a, b) => a + b, 0);
+      setFinalFirstTee({ headline: firstTeeHeadline(total - par, par) });
+      markFirstTeeDone();
+      track("ftee_finish", { toPar: total - par });
+    } else setFinalFirstTee(null);
     setLeaderboard([]);
     // A full solo round on this week's Pro Tour course posts to the Weekly Tour Stop board.
     const weekly = !practice && !g?.party && mode === "tour" && isProTourSeed(g?.seed) && scores.length === pars.length ? weeklyStopForRound(g?.seed, Date.now()) : null;
@@ -2326,7 +2373,7 @@ export function DiscGolfGame() {
       setCoinReward(reward);
       addCoins(reward);
     }
-  }, [saveProgress, saveTournament, clearResume, saveCareer, addCoins, applyAccountLook, saveStreak, grantOwned]);
+  }, [saveProgress, saveTournament, clearResume, saveCareer, addCoins, applyAccountLook, saveStreak, grantOwned, markFirstTeeDone]);
   // Dev-only (verify): end the round now, every hole scored par + delta.
   useEffect(() => {
     const dga = (window as unknown as { __dga?: Record<string, unknown> }).__dga;
@@ -2461,12 +2508,12 @@ export function DiscGolfGame() {
   // (skips practice / pass-&-play / online matches, and a pending or skipped ask).
   useEffect(() => {
     if (screen !== "gameComplete") return;
-    if (finalPracticeHole != null || finalParty || finalOnline) return;
+    if (finalPracticeHole != null || finalParty || finalOnline || finalFirstTee) return; // First Tee never posts
     if (finalMode === "tour" && isProTourSeed(finalSeed) && !finalWeekly) return; // the real 2026 courses only have the weekly board
     if (saved || saving || postStatus) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- genuine effect: posts to the leaderboard once the results screen is committed
     void saveScore();
-  }, [screen, finalPracticeHole, finalParty, finalOnline, finalMode, finalSeed, finalWeekly, saved, saving, postStatus, saveScore]);
+  }, [screen, finalPracticeHole, finalParty, finalOnline, finalFirstTee, finalMode, finalSeed, finalWeekly, saved, saving, postStatus, saveScore]);
 
   // The guest answered the name prompt: remember it and carry on posting.
   const answerNamePrompt = useCallback((c: BoardChoice) => {
@@ -3988,8 +4035,25 @@ export function DiscGolfGame() {
           style={{ imageRendering: "pixelated", touchAction: "none" }}
         />
 
+        {/* First Tee coach mark (throw 1 only) and the hole-2 Hyzer tip; no pointer events. */}
+        {screen === "playing" && firstTeeLive && coachMark && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-[22%] z-10 flex flex-col items-center gap-2 px-3" role="status">
+            <span aria-hidden className="text-4xl text-white/80 drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)] motion-safe:animate-bounce">
+              <span className="motion-safe:inline motion-reduce:hidden">👆</span><span className="motion-safe:hidden">↓</span>
+            </span>
+            <p className="max-w-xs rounded-lg bg-[#0f1117]/90 px-3 py-2 text-sm font-bold text-white shadow-lg">Drag back to aim and set power, let go to throw</p>
+          </div>
+        )}
+        {screen === "playing" && firstTeeLive && hud.hole === 2 && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-2 z-10 flex justify-center px-3" role="status">
+            <p className="max-w-xs rounded-lg border border-[#36D7B7]/40 bg-[#0f1117]/90 px-3 py-1.5 text-xs text-gray-100">
+              <span className="font-bold text-[#36D7B7]">Hyzer · </span>tilt the disc so it curves left, like this hole
+            </p>
+          </div>
+        )}
+
         {/* Disc golf 101 tip: never blocks a throw (no pointer events), fades on its own. */}
-        {screen === "playing" && tip && (
+        {screen === "playing" && tip && !firstTeeLive && (
           <div className="pointer-events-none absolute inset-x-0 top-12 z-10 flex justify-center px-3" role="status">
             <p className="max-w-xs rounded-lg border border-[#36D7B7]/40 bg-[#0f1117]/90 px-3 py-2 text-[12px] leading-snug text-gray-100 shadow-lg">
               <span className="font-bold text-[#36D7B7]">Tip · </span>{TIPS[tip]}
@@ -4023,7 +4087,26 @@ export function DiscGolfGame() {
           </div>
         )}
 
-        {screen === "title" && (
+        {screen === "title" && firstTeeHome && (
+          <div className="absolute inset-0 overflow-y-auto rounded-lg bg-gradient-to-b from-[#1c2233] via-[#141926] to-[#0f1117] flex items-center justify-center px-5"
+            style={{ paddingTop: "max(env(safe-area-inset-top), 1.5rem)", paddingBottom: "max(env(safe-area-inset-bottom), 0.75rem)" }}>
+            <div className="w-full max-w-[340px] flex flex-col items-center gap-3 text-center">
+              <h1 className="text-white font-black text-[30px] lg:text-[40px] leading-none tracking-tight">
+                Disc Golf <span className="text-[#36D7B7]">Arcade</span>
+              </h1>
+              <AttractBackdrop />
+              <button type="button" onClick={startFirstTee}
+                className="w-full mt-2 rounded-2xl bg-[#36D7B7] hover:bg-[#2ec2a6] active:bg-[#2bc4a6] text-[#0f1117] px-4 py-4 shadow-[0_8px_24px_rgba(54,215,183,0.25)] transition">
+                <span className="block font-extrabold text-[28px] leading-tight">▶ Throw your first disc</span>
+                <span className="block mt-1 text-sm font-bold text-[#0f1117]/75">3 short holes · about 1 min</span>
+              </button>
+              <button type="button" onClick={skipFirstTee} className="min-h-11 px-4 text-sm text-gray-300 hover:text-white underline underline-offset-4">
+                Skip to all modes
+              </button>
+            </div>
+          </div>
+        )}
+        {screen === "title" && !firstTeeHome && (
           <>
           {/* Settings gear — top-right on every title hub (wherever the logo + profile show) */}
           <button
@@ -5199,6 +5282,25 @@ export function DiscGolfGame() {
               )}
             </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {finalFirstTee && screen === "gameComplete" && (
+        <div className="fixed inset-0 z-[55] flex items-center justify-center bg-[#0f1117] px-5">
+          <div className="w-full max-w-[360px] flex flex-col items-center gap-3 text-center">
+            <p className="font-extrabold text-[28px] leading-tight text-[#f5d24a]">{finalFirstTee.headline}</p>
+            <div className="w-full rounded-xl border border-white/10 bg-[#1a1d23] px-4 py-3 text-sm text-gray-200">
+              Tomorrow there&apos;s a new Daily. Finish it to start a 🔥 streak.
+            </div>
+            <button type="button" onClick={() => { setFinalFirstTee(null); startGame("daily"); }}
+              className="w-full min-h-11 rounded-xl bg-[#36D7B7] hover:bg-[#2ec2a6] text-[#0f1117] font-black text-lg py-3">
+              ▶ Play today&apos;s Daily
+            </button>
+            <button type="button" onClick={() => { setFinalFirstTee(null); exitToHome(); }}
+              className="w-full min-h-11 rounded-xl border border-white/15 text-white font-bold">
+              Home
+            </button>
           </div>
         </div>
       )}

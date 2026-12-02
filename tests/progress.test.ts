@@ -222,3 +222,11 @@ describe("mergeProgress — kind streak", () => {
     expect(mergeProgress(base, base).streak).toBeUndefined();
   });
 });
+
+describe("mergeProgress — First Tee flag", () => {
+  it("once finished or skipped on any device, stays done", () => {
+    expect(mergeProgress({ ...base, firstTee: true }, base).firstTee).toBe(true);
+    expect(mergeProgress(base, { ...base, firstTee: true }).firstTee).toBe(true);
+    expect(mergeProgress(base, base).firstTee).toBeUndefined();
+  });
+});

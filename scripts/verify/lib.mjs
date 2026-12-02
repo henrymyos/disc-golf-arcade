@@ -123,7 +123,7 @@ export const supabaseWrites = []; // "METHOD url" of any write aimed at Supabase
 
 // A fresh incognito-style context per group: clean localStorage, dark mode, the
 // network locked to this machine, and an optional stubbed gamepad.
-export async function open(urlPath, { width, height, pad = false }) {
+export async function open(urlPath, { width, height, pad = false, fresh = false }) {
   const ctx = await browser.createBrowserContext();
   const page = await ctx.newPage();
   await page.setViewport({ width, height, deviceScaleFactor: 1, isMobile: width < 500, hasTouch: false });
@@ -150,6 +150,8 @@ export async function open(urlPath, { width, height, pad = false }) {
     window.requestAnimationFrame = cb => setTimeout(() => cb(performance.now()), 16);
     window.cancelAnimationFrame = id => clearTimeout(id);
   });
+  // Every group but First Tee's plays as a player who has seen it (fresh: a brand-new save).
+  if (!fresh) await page.evaluateOnNewDocument(() => { try { localStorage.setItem("discgolf.firsttee.v1", "1"); } catch { /* ignore */ } });
   if (pad) {
     await page.evaluateOnNewDocument(() => {
       const pad = { id: "verify-pad", index: 0, connected: true, mapping: "standard", timestamp: 0, axes: [0, 0, 0, 0],
