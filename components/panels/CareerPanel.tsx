@@ -572,7 +572,7 @@ export function CareerPanel({ career, lastResult, lastCoins, notes, onClose, onS
               ) : cost != null ? (
                 <button type="button" disabled={career.cash < cost} onClick={() => { onBuyDisc(d.key); setDiscInfo(null); }} className="w-full mt-3 rounded-lg bg-[#e0923b] hover:brightness-110 text-[#0f1117] font-bold py-2.5 disabled:bg-white/10 disabled:text-gray-500">Buy · {fmtCash(cost)}</button>
               ) : null}
-              <button type="button" onClick={() => setDiscInfo(null)} className="w-full text-gray-500 hover:text-gray-300 text-xs py-1.5 mt-1 transition">Close</button>
+              <button type="button" onClick={() => setDiscInfo(null)} aria-label="Close" className="w-full text-gray-500 hover:text-gray-300 text-xs py-1.5 mt-1 transition">Close</button>
             </div>
           </div>
         );

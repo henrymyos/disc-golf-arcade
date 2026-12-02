@@ -78,7 +78,12 @@ export function spatialNext(boxes: readonly Box[], from: number, key: string): n
 // "absolute inset-0 z-*" boxes, dialogs have role=dialog), else the whole page.
 export const MENU_FOCUSABLE = 'button:not([disabled]), a[href], [role="button"], input[type="checkbox"]';
 export function menuLayer(doc: Document): HTMLElement {
-  const z = (el: Element) => parseInt(getComputedStyle(el).zIndex) || 0;
+  // A dialog box inside a "fixed inset-0 z-[70]" backdrop has z-index auto itself: use the
+  // nearest ancestor's z, or a popup ranks below the z-30 panel it opened from.
+  const z = (el: Element | null): number => {
+    for (; el; el = el.parentElement) { const v = parseInt(getComputedStyle(el).zIndex); if (!Number.isNaN(v)) return v; }
+    return 0;
+  };
   const layers = [...doc.querySelectorAll<HTMLElement>('[role="dialog"], [class*="absolute inset-0 z-"]')]
     .filter((el) => el.getClientRects().length && el.querySelector(MENU_FOCUSABLE));
   return layers.sort((a, b) => z(a) - z(b)).at(-1) ?? doc.body; // stable sort: DOM order breaks ties

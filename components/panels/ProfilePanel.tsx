@@ -169,14 +169,14 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
         const earned = unlocked.includes(badgeInfo.id);
         return (
           <div className="absolute inset-0 z-[70] flex items-center justify-center bg-black/70 backdrop-blur-sm p-5" onClick={() => setBadgeInfo(null)}>
-            <div className="w-full max-w-[280px] rounded-2xl bg-gradient-to-b from-[#1c2233] to-[#0f1117] border border-white/10 p-5 text-center shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div role="dialog" aria-modal="true" aria-label={badgeInfo.name} className="w-full max-w-[280px] rounded-2xl bg-gradient-to-b from-[#1c2233] to-[#0f1117] border border-white/10 p-5 text-center shadow-2xl" onClick={(e) => e.stopPropagation()}>
               <div className={`text-4xl leading-none ${earned ? "" : "grayscale opacity-50"}`}>{badgeInfo.emoji}</div>
               <h3 className="text-white font-black text-lg mt-2">{badgeInfo.name}</h3>
               <p className="text-gray-300 text-sm mt-1">{badgeInfo.desc}</p>
               <p className={`text-xs font-bold mt-3 inline-flex items-center gap-1 ${earned ? "text-[#36D7B7]" : "text-[#f5d24a]"}`}>
                 {earned ? "✓ Earned" : <>Reward +{badgeInfo.coins} <Coin className="!w-3 !h-3" /></>}
               </p>
-              <button type="button" onClick={() => setBadgeInfo(null)} className="w-full text-gray-500 hover:text-gray-300 text-xs py-1.5 mt-3 transition">Close</button>
+              <button type="button" onClick={() => setBadgeInfo(null)} aria-label="Close" className="w-full text-gray-500 hover:text-gray-300 text-xs py-1.5 mt-3 transition">Close</button>
             </div>
           </div>
         );
