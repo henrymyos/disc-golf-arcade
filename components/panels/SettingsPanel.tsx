@@ -122,6 +122,7 @@ export function SettingsPanel(props: {
           />
         </div>
 
+        <p className="text-gray-400 text-xs">About: counts anonymous play stats (no account, no tracking across sites). Off when your browser sends Do Not Track or Global Privacy Control.</p>
       </div>
     </div>
   );

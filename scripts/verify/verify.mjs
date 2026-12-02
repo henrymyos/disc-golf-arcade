@@ -309,6 +309,8 @@ try {
     log("  (browser requests only; the Next server and build may still GET Google Fonts)");
     log(`  blocked hosts: ${aborted.size ? [...aborted].map(([h, n]) => `${h} x${n}`).join(", ") : "none"}`);
     check(supabaseWrites.length === 0, `no POST/PATCH aimed at Supabase${supabaseWrites.length ? ": " + supabaseWrites.slice(0, 3).join(" | ") : ""}`);
+    const st = await fetch(`${BASE}/api/stats`).then(r => r.status).catch(() => 0);
+    check(st === 401, `/api/stats without a token is 401 (got ${st})`);
   }
 } catch (e) {
   if (interrupted) await halt();
