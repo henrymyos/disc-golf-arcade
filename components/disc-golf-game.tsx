@@ -41,7 +41,7 @@ import { replayCard, mapHoleIndex, replayHoleSvg, svgDataUri, resultColor, share
 import { renderShareCard } from "./game/shareCard";
 import { dailyStreak, finishedDailyDays } from "@/lib/discgolf/goals";
 import { FIRST_TEE_SEED, firstTeeHoles, firstTeeHeadline, showFirstTee } from "@/lib/discgolf/firstTee";
-import { EMPTY_STREAK, finishDaily, heldFreezes, longestRun, normalizeStreak, reconcileStreak, streakNote, weekStrip, type DayMark, type StreakState } from "@/lib/discgolf/streak";
+import { EMPTY_STREAK, finishDaily, heldFreezes, longestRun, milestoneLine, normalizeStreak, reconcileStreak, streakNote, weekStrip, type DayMark, type StreakState } from "@/lib/discgolf/streak";
 import {
   newCareer, normalizeCareer, skillMods, momentumAfter, simEvent, recordResult, advanceSeason, retire, IDENTITY_MODS, signSponsor, unsignSponsor, buyTrainingPoint, spendSkillPoint, careerCoins as coinsForFinish, buyCareerDisc, toggleCareerBag, buyCareerCosmetic, equipCareerLook, DEFAULT_CAREER_LOOK, type CareerLook, careerFieldForRound, careerCardRacers, careerLiveStandings, careerHoleLenScale, rankedFieldForRound, rankedPlacementField, rankedCardRacers, type Career, type CareerEvent, type EventResult, type CareerSkills, type FieldPlayer,
 } from "@/lib/discgolf/career";
@@ -2252,10 +2252,11 @@ export function DiscGolfGame() {
         dailyRef.current = fin.reward; setDaily(fin.reward);
         try { localStorage.setItem(DAILY_KEY, JSON.stringify(fin.reward)); } catch { /* ignore */ }
       }
+      const ownedBefore = ownedRef.current;
       grantOwned(fin.grants);
       const extra: string[] = [];
       if (fin.earnedFreeze) extra.push(`❄ Freeze earned · holding ${heldFreezes(fin.state)}`);
-      if (fin.milestone) extra.push(`🏅 ${fin.milestone}-day streak${fin.milestone === 7 ? " · Ember disc unlocked" : fin.milestone === 30 ? " · Ice trail unlocked" : ""}`);
+      if (fin.milestone) extra.push(milestoneLine(fin.milestone, ownedBefore));
       setFinalDailyReward({ coins: fin.coins, streak: fin.streak, note: streakNote(fin.event), strip: weekStrip(new Set(finishedBefore).add(g.seed), fin.state.frozenDays, g.seed), extra });
       setStreakMsg(null);
       track("daily_finish", { streak: fin.streak });
