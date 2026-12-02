@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { padKeys, padPresses, cycleBag, spatialNext, PAD_REPEAT_DELAY, PAD_REPEAT_EVERY } from "../lib/discgolf/gamepad";
+import { describe, it, expect, vi } from "vitest";
+import { padKeys, padPresses, cycleBag, spatialNext, PAD_REPEAT_DELAY, PAD_REPEAT_EVERY, menuLayer } from "../lib/discgolf/gamepad";
 
 const pad = (pressed: number[], axes = [0, 0]) => ({
   buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: pressed.includes(i) })),
@@ -56,5 +56,21 @@ describe("bag cycling", () => {
     expect(spatialNext(boxes, 2, "ArrowDown")).toBe(4);
     expect(spatialNext(boxes, 4, "ArrowDown")).toBe(-1); // nothing below: stay put
     expect(spatialNext(boxes, 0, "Escape")).toBe(-1);
+  });
+});
+
+describe("menuLayer", () => {
+  // Minimal DOM stand-ins: menuLayer only needs parentElement, z-index, rects and a button inside.
+  const el = (zIndex: string, parentElement: object | null = null) =>
+    ({ zIndex, parentElement, getClientRects: () => [1], querySelector: () => ({}) });
+  it("ranks a z-auto dialog by its backdrop, above the panel it opened from", () => {
+    const panel = el("30");
+    const backdrop = el("70", panel);
+    const dialog = el("auto", backdrop);
+    vi.stubGlobal("getComputedStyle", (e: { zIndex: string }) => ({ zIndex: e.zIndex }));
+    const doc = { body: "body", querySelectorAll: () => [panel, dialog] } as unknown as Document;
+    expect(menuLayer(doc)).toBe(dialog);
+    expect(menuLayer({ body: "body", querySelectorAll: () => [] } as unknown as Document)).toBe("body");
+    vi.unstubAllGlobals();
   });
 });
