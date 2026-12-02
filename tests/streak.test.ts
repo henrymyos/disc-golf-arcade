@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { finishDaily, reconcileStreak, heldFreezes, mergeStreak, longestRun, weekStrip, streakNote, streakNow, EMPTY_STREAK, normalizeStreak } from "../lib/discgolf/streak";
+import { finishDaily, reconcileStreak, heldFreezes, mergeStreak, longestRun, weekStrip, streakNote, streakNow, milestoneLine, STREAK_REWARDS, EMPTY_STREAK, normalizeStreak } from "../lib/discgolf/streak";
 import { dailyCoins } from "../lib/discgolf/wallet";
 import { dailyStreak } from "../lib/discgolf/goals";
 
@@ -90,5 +90,16 @@ describe("kind streak", () => {
     expect(note + streakNote({ kind: "ended", len: 3, longest: 9 })).not.toMatch(/lose|hurry|left/i);
     expect(dailyStreak([1, 2, 4], 4, [3])).toBe(3);
     expect(normalizeStreak({ frozenDays: [3, 3, "x"], longest: -1 })).toEqual({ freezesEarned: 0, frozenDays: [3], longest: 0 });
+  });
+});
+
+describe("milestoneLine", () => {
+  it("names the unlock only when the reward wasn't already owned (shop items)", () => {
+    const [ember, ice] = STREAK_REWARDS;
+    expect(milestoneLine(7, [])).toBe("🏅 7-day streak · Ember disc unlocked");
+    expect(milestoneLine(7, [ember.key])).toBe("🏅 7-day streak");
+    expect(milestoneLine(30, [ice.key])).toBe("🏅 30-day streak");
+    expect(milestoneLine(30, [ember.key])).toBe("🏅 30-day streak · Ice trail unlocked");
+    expect(milestoneLine(14, [])).toBe("🏅 14-day streak");
   });
 });

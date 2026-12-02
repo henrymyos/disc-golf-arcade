@@ -118,6 +118,13 @@ export function finishDaily(finished: Set<number>, s: StreakState, today: number
   };
 }
 
+// "🏅 7-day streak · Ember disc unlocked", without the unlock if it was already
+// owned (Ember and Ice trail are also shop items).
+export function milestoneLine(m: number, owned: readonly string[]): string {
+  const r = STREAK_REWARDS.find((x) => x.days === m);
+  return `🏅 ${m}-day streak${r && !owned.includes(r.key) ? ` · ${r.label} unlocked` : ""}`;
+}
+
 export type DayMark = "played" | "frozen" | "missed";
 // The last 7 days, oldest first, for the results strip.
 export function weekStrip(finished: Set<number>, frozen: number[], today: number): DayMark[] {
