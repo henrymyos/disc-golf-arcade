@@ -192,7 +192,7 @@ export function ProTourPanel({ bests, initial, onPassport, onClose, onPlay, onPr
         <h2 className="text-white font-black text-xl">2026 Pro Tour</h2>
         <span className="flex items-center gap-1">
           {onPassport && <button type="button" onClick={onPassport} className="min-h-11 px-2 text-xs font-bold text-[#36D7B7] hover:text-white">📘 Passport</button>}
-          <button type="button" onClick={onClose} aria-label="Close" className="text-gray-400 hover:text-white text-2xl leading-none">×</button>
+          <button type="button" onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-2 text-gray-400 hover:text-white text-2xl leading-none">×</button>
         </span>
       </div>
       <p className="text-gray-400 text-[11px] shrink-0">The real 2026 season, hole by hole. MPO layouts (FPO where the book is FPO only).</p>

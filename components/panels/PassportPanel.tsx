@@ -17,6 +17,10 @@ export function PassportPanel({ bests, weeklyDone, owned, onOpenCourse, onShared
   const cells = useMemo(() => passportCells(bests, weeklyDone), [bests, weeklyDone]);
   const t = passportTotals(cells);
   const [msg, setMsg] = useState<string | null>(null);
+  // Phones show the next reward + "N more" (the full list is one tap away); lg shows all.
+  const [allRewards, setAllRewards] = useState(false);
+  const nextIdx = PASSPORT_REWARDS.findIndex((r) => !owned.includes(r.key));
+  const folded = !allRewards && nextIdx >= 0;
   const share = async () => {
     onShared?.();
     const link = `${location.origin}${location.pathname}`;
@@ -39,19 +43,27 @@ export function PassportPanel({ bests, weeklyDone, owned, onOpenCourse, onShared
           <div className="h-full rounded bg-[#36D7B7]" style={{ width: `${t.built ? Math.round((t.stamps / t.built) * 100) : 0}%` }} />
         </div>
         <ul className="mt-2 flex flex-wrap gap-1" aria-label="Passport rewards">
-          {PASSPORT_REWARDS.map((r) => {
+          {PASSPORT_REWARDS.map((r, i) => {
             const got = owned.includes(r.key);
             const need = r.gold != null ? `${r.gold} gold` : r.stamps === Infinity ? "every stamp" : `${r.stamps} stamps`;
             return (
-              <li key={r.tier} className={`rounded-full px-2 py-0.5 text-xs font-bold ${got ? "bg-[#36D7B7] text-[#0f1117]" : "border border-dashed border-white/20 text-gray-400"}`}>
+              <li key={r.tier} className={`${folded && i !== nextIdx ? "hidden lg:block " : ""}rounded-full px-2 py-0.5 text-xs font-bold ${got ? "bg-[#36D7B7] text-[#0f1117]" : "border border-dashed border-white/20 text-gray-400"}`}>
                 {got ? "✓ " : ""}{r.label} · {need}
               </li>
             );
           })}
+          {folded && (
+            <li className="lg:hidden">
+              <button type="button" onClick={() => setAllRewards(true)} className="min-h-11 px-2 -my-3 text-xs font-bold text-[#36D7B7] hover:text-white">
+                +{PASSPORT_REWARDS.length - 1} more
+              </button>
+            </li>
+          )}
         </ul>
         <div className="mt-3 grid grid-cols-3 lg:grid-cols-6 gap-2">
           {cells.map((c) => <Cell key={c.id} c={c} onOpen={onOpenCourse} />)}
         </div>
+        <p className="mt-2 text-xs text-gray-500">Stamps come from the Pro Tour layouts. The classic Glendoveer, Winthrop Lake and Olympus modes play different holes.</p>
         <button type="button" onClick={share} className="mt-3 w-full min-h-11 rounded-xl border border-[#36D7B7]/50 text-[#36D7B7] font-bold">
           {msg ?? "Share passport"}
         </button>

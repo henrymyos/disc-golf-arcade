@@ -35,6 +35,7 @@ describe("Tour Passport", () => {
     expect(passportEarned(t(built.length, 5)).map((r) => r.tier)).toEqual(PASSPORT_REWARDS.map((r) => r.tier));
     expect(nextPassportReward(t(6))).toEqual({ label: "Tour Bag Tag", need: 7 });
     expect(nextPassportReward(t(built.length))).toBeNull();
+    expect(PASSPORT_REWARDS.find((r) => r.tier === "goldname")?.label).toBe("Gold name on your board rows"); // only the player sees it
   });
   it("one results line: new stamp, more stars or gold", () => {
     const c = built[0], t = passportTotals(passportCells({ [c.seed]: c.par }, []));

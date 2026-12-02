@@ -47,7 +47,7 @@ export const PASSPORT_REWARDS: PassportReward[] = [
   { tier: "bagtag", label: "Tour Bag Tag", key: "passport:bagtag", stamps: 7 },
   { tier: "season26", label: "Season '26 disc", key: cosmeticOwnKey(COSMETIC_PREFIX.discSkin, "season26"), stamps: 14 },
   { tier: "grandtour", label: "Grand Tour trail", key: trailOwnKey("grandtour"), stamps: Infinity }, // every built course
-  { tier: "goldname", label: "Gold leaderboard name", key: "passport:goldname", gold: 5 },
+  { tier: "goldname", label: "Gold name on your board rows", key: "passport:goldname", gold: 5 },
 ];
 const needOf = (r: PassportReward, t: PassportTotals) => (r.stamps === Infinity ? t.built : r.stamps);
 

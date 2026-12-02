@@ -252,7 +252,10 @@ groups.firsttee = async size => {
 groups.passport = async size => {
   const p = await open("/", size);
   await waitText(p, "^2026 Pro Tour").then(() => clickText(p, "^2026 Pro Tour"));
-  await waitText(p, "^📘 Passport$", 10_000).then(() => clickText(p, "^📘 Passport$"));
+  await waitText(p, "^📘 Passport$", 10_000);
+  const x = await p.evaluate(() => { const b = [...document.querySelectorAll('button[aria-label="Close"]')].find(e => e.offsetParent && e.parentElement.textContent.includes("Passport")); const r = b?.getBoundingClientRect(); return r ? Math.min(r.width, r.height) : 0; });
+  check(x >= 44, `Pro Tour close × >= 44 px (${Math.round(x)})`);
+  await clickText(p, "^📘 Passport$");
   const ok = await p.waitForSelector('[data-testid="passport-panel"]', { timeout: 10_000 }).then(() => true, () => false);
   if (!check(ok, "Pro Tour → 📘 Passport opens the Passport")) return p;
   const r = await p.evaluate(() => {
@@ -265,6 +268,14 @@ groups.passport = async size => {
   check(r.n > 20 && r.small === 0, `${r.n} cells, all >= 44 px (${r.small} smaller)`);
   check(r.sw <= r.cw, `no horizontal overflow (${r.sw} <= ${r.cw})`);
   check(r.soon, "unbuilt stops show as coming soon");
+  const chips = () => p.evaluate(() => [...document.querySelectorAll('[aria-label="Passport rewards"] > li')].filter(e => e.offsetParent).map(e => e.textContent.trim()));
+  const c0 = await chips();
+  if (size.width < 1024) {
+    check(c0.length === 2 && /^\+\d+ more$/.test(c0[1]), `phone: next reward + "N more" (${c0.join(" | ")})`);
+    await clickText(p, "^\\+\\d+ more$");
+    check((await chips()).length === 5, "tap shows every reward");
+  } else check(c0.length === 5, `desktop: all 5 rewards (${c0.length})`);
+  check(c0.concat(await chips()).some(t => t.includes("Gold name on your board rows")), "gold reward reads \"Gold name on your board rows\"");
   // No share sheet here (desktop path): the card must render and copy or download.
   await p.evaluate(() => { for (const k of ["share", "canShare"]) Object.defineProperty(navigator, k, { value: undefined, configurable: true }); });
   await clickText(p, "^Share passport$");
