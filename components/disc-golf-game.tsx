@@ -87,6 +87,7 @@ import { keyAim, pullFor, KEY_AIM_START_POWER } from "@/lib/discgolf/keyAim";
 import { padKeys, padPresses, cycleBag, spatialNext, menuLayer, MENU_FOCUSABLE } from "@/lib/discgolf/gamepad";
 import { weeklyStopForRound, timeLeftLabel, type WeeklyStop } from "@/lib/discgolf/weekly";
 import { WeeklyStopCard, useMinuteClock } from "./menu/WeeklyStopCard";
+import { track } from "@/lib/counters";
 import { postMiniResult, postRoundResult, readBoardChoice, writeBoardChoice, type BoardChoice, type PostOutcome } from "@/lib/leaderboard/post";
 
 
@@ -346,6 +347,7 @@ export function DiscGolfGame() {
       if (c) {
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setChallenge({ mode: c.mode, seed: c.seed, score: c.score, name: c.name, label: c.mode === "daily" ? "a Daily course" : c.courseLabel });
+        track("challenge_open", { mode: c.mode });
       }
     } catch { /* ignore malformed links */ }
   }, []);
@@ -434,6 +436,7 @@ export function DiscGolfGame() {
   // ── Settings (persisted) ──
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [tutorialOpen, setTutorialOpen] = useState(false);
+  useEffect(() => { if (tutorialOpen) track("tutorial_open"); }, [tutorialOpen]);
   const [musicVolume, setMusicVolume] = useState(0.7);
   const [leftHanded, setLeftHanded] = useState(false);
   const [showGhost, setShowGhost] = useState(true);
@@ -1148,6 +1151,7 @@ export function DiscGolfGame() {
     // plain title-screen round (default to Glendoveer instead).
     const m = mode ?? (modeRef.current === "tour" ? "course" : modeRef.current);
     modeRef.current = m;
+    track("round_start", { mode: m });
     if (!audioRef.current) {
       audioRef.current = new AudioEngine();
       audioRef.current.setMusicVolume(musicVolume);
@@ -2131,6 +2135,8 @@ export function DiscGolfGame() {
       setRoundsPlayed(rounds);
       setHistory(trimmed);
       setRoundSerial((n) => n + 1); // a finished round may complete the menu's Next goal
+      track("round_finish", { mode });
+      if (rounds === 1) track("first_round_finish", { mode });
 
       const earned = earnedAchievements(scores, pars, mode, hist.length);
       const fresh = earned.filter((id) => !unlockedRef.current.includes(id));
@@ -2175,6 +2181,7 @@ export function DiscGolfGame() {
         try { localStorage.setItem(DAILYBEST_KEY, JSON.stringify(bests)); } catch { /* ignore */ }
       }
       setDayBests(bests);
+      track("daily_finish", { streak: dailyStreak(finishedDailyDays(bests, map), g.seed) });
       setFinalDailyStars({ earned, best: Math.max(earned, prev), thresholds, coins: starBonus });
     } else {
       setFinalDailyStars(null);
@@ -2441,6 +2448,7 @@ export function DiscGolfGame() {
   // Share a challenge link that replays this exact round (mode + seed).
   // Render the finished round to an image and share it (or download as fallback).
   const shareCard = useCallback(async () => {
+    track("share_tap");
     const total = finalTotal;
     const isDaily = finalMode === "daily";
     const name = profile.name.trim() || "A friend";
