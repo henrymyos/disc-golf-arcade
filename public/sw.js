@@ -32,8 +32,11 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET" || new URL(request.url).origin !== location.origin) return;
+  const { pathname } = new URL(request.url);
   // Never let the worker serve a cached copy of itself — lets updates land.
-  if (new URL(request.url).pathname === "/sw.js") return;
+  if (pathname === "/sw.js") return;
+  // API responses are no-store and can carry a token in the URL; keep them out of Cache Storage.
+  if (pathname.startsWith("/api/")) return;
 
   // Network-first: serve the freshest response and refresh the cache; only fall
   // back to the cache (or the app shell for navigations) when the network fails.

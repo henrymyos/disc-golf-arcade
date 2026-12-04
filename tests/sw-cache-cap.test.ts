@@ -48,3 +48,9 @@ test("a file fetched again moves to the back and survives the trim", async () =>
   expect(store.has("https://example.test/")).toBe(true);
   expect(store.has("https://example.test/_next/static/chunks/a-0.js")).toBe(false);
 });
+
+test("API responses are never cached", async () => {
+  const { store, get } = boot();
+  await get("/api/stats?token=secret");
+  expect(store.size).toBe(0);
+});
