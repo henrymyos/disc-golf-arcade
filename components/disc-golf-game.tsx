@@ -4438,12 +4438,12 @@ export function DiscGolfGame() {
         )}
 
         {dailyClaim && (
-          <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#0f1117]/85 backdrop-blur-sm rounded-lg px-6" onClick={() => setDailyClaim(null)}>
+          <div role="dialog" aria-modal="true" aria-label="Daily reward" className="absolute inset-0 z-40 flex items-center justify-center bg-[#0f1117]/85 backdrop-blur-sm rounded-lg px-6" onClick={() => setDailyClaim(null)}>
             <div className="text-center">
               <p className="text-6xl mb-2">🎁</p>
               <p className="text-[#f5d24a] font-black text-4xl">+{dailyClaim.coins} <Coin className="!w-7 !h-7 align-[-2px]" /></p>
               <p className="text-gray-300 text-sm mt-2">Daily reward · 🔥 {dailyClaim.streak}-day streak</p>
-              <button type="button" onClick={() => setDailyClaim(null)} className={`${btn} mt-4`}>Nice!</button>
+              <button type="button" autoFocus onClick={() => setDailyClaim(null)} className={`${btn} mt-4`}>Nice!</button>
             </div>
           </div>
         )}
@@ -4451,14 +4451,14 @@ export function DiscGolfGame() {
         {seasonReward && (() => {
           const tier = TIERS.find((t) => t.key === seasonReward.tierKey) ?? TIERS[0];
           return (
-            <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#0f1117]/85 backdrop-blur-sm rounded-lg px-6" onClick={() => setSeasonReward(null)}>
+            <div role="dialog" aria-modal="true" aria-label="Season reward" className="absolute inset-0 z-40 flex items-center justify-center bg-[#0f1117]/85 backdrop-blur-sm rounded-lg px-6" onClick={() => setSeasonReward(null)}>
               <div className="text-center">
                 <p className="text-gray-400 text-[11px] font-semibold uppercase tracking-wider">{centralMonthLabel(seasonReward.season)} · season complete</p>
                 <p className="text-7xl my-2 leading-none">{tier.emoji}</p>
                 <p className="font-black text-2xl" style={{ color: tier.color }}>Finished {tier.name}</p>
                 <p className="text-[#f5d24a] font-black text-3xl mt-3">+{seasonReward.coins} <Coin className="!w-6 !h-6 align-[-2px]" /></p>
                 <p className="text-gray-300 text-sm mt-2">Season reward · earned the {tier.name} badge 🏅</p>
-                <button type="button" onClick={() => setSeasonReward(null)} className={`${btn} mt-4`}>Claim</button>
+                <button type="button" autoFocus onClick={() => setSeasonReward(null)} className={`${btn} mt-4`}>Claim</button>
               </div>
             </div>
           );
