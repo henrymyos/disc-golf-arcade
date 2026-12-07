@@ -120,9 +120,9 @@ function CourseDetail({ s, courseId, setCourseId, bests, onBack, onPlay, onPract
         <h3 className="text-white font-black text-xl leading-tight">{c.course.name}</h3>
         <p className="text-gray-400 text-[11px]">{c.course.city} · {c.course.layoutLabel}</p>
         {s.courses.length > 1 && (
-          <div className="flex gap-1 bg-[#1a1d23] border border-white/10 rounded-lg p-1 mt-2" role="tablist" aria-label="Course">
+          <div className="flex gap-1 bg-[#1a1d23] border border-white/10 rounded-lg p-1 mt-2" role="group" aria-label="Course">
             {s.courses.map((x) => (
-              <button key={x.id} type="button" disabled={!x.built} onClick={() => x.built && setCourseId(x.id)}
+              <button key={x.id} type="button" aria-pressed={x.id === c.course.id} disabled={!x.built} onClick={() => x.built && setCourseId(x.id)}
                 className={`flex-1 rounded-md px-2 py-1.5 text-[11px] font-bold transition ${x.id === c.course.id ? "bg-[#36D7B7] text-[#0f1117]" : x.built ? "text-gray-300 hover:text-white" : "text-gray-600 cursor-not-allowed"}`}>
                 {x.name}{x.built ? "" : " · later"}
               </button>
@@ -191,10 +191,10 @@ export function ProTourPanel({ bests, onClose, onPlay, onPractice }: {
         <button type="button" onClick={onClose} aria-label="Close" className="text-gray-400 hover:text-white text-2xl leading-none">×</button>
       </div>
       <p className="text-gray-400 text-[11px] shrink-0">The real 2026 season, hole by hole. MPO layouts (FPO where the book is FPO only).</p>
-      <div className="flex gap-1 bg-[#1a1d23] border border-white/10 rounded-lg p-1 mt-2.5 shrink-0" role="tablist" aria-label="Filter">
-        <button type="button" onClick={() => setFilter("all")} className={seg(filter === "all")}>All</button>
-        <button type="button" onClick={() => setFilter("playable")} className={seg(filter === "playable")}>Playable</button>
-        <button type="button" onClick={() => setFilter("majors")} className={seg(filter === "majors")}>Majors</button>
+      <div className="flex gap-1 bg-[#1a1d23] border border-white/10 rounded-lg p-1 mt-2.5 shrink-0" role="group" aria-label="Filter">
+        <button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")} className={seg(filter === "all")}>All</button>
+        <button type="button" aria-pressed={filter === "playable"} onClick={() => setFilter("playable")} className={seg(filter === "playable")}>Playable</button>
+        <button type="button" aria-pressed={filter === "majors"} onClick={() => setFilter("majors")} className={seg(filter === "majors")}>Majors</button>
       </div>
       <div className="flex-1 min-h-0 overflow-y-auto mt-2 space-y-2 pr-0.5" data-testid="pt-stops">
         {stops.map((s) => <StopCard key={s.stop} s={s} bests={bests} active={!!shown && shown.stop === s.stop} onOpen={openStop} />)}
