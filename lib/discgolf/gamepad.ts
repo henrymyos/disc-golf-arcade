@@ -88,3 +88,31 @@ export function menuLayer(doc: Document): HTMLElement {
     .filter((el) => el.getClientRects().length && el.querySelector(MENU_FOCUSABLE));
   return layers.sort((a, b) => z(a) - z(b)).at(-1) ?? doc.body; // stable sort: DOM order breaks ties
 }
+
+// Esc presses the top layer's dismiss button: "Close", or one marked data-dismiss
+// (a "Continue" that also closes).
+export const MENU_CLOSE = '[aria-label="Close"], [data-dismiss]';
+
+// Tab inside an aria-modal dialog wraps at its ends instead of escaping to the page
+// behind. Returns the element to focus (caller preventDefaults), or null to let Tab be.
+const TABBABLE = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+export function tabWrap(layer: HTMLElement, active: Element | null, back: boolean): HTMLElement | null {
+  if (layer.getAttribute("aria-modal") !== "true") return null;
+  const items = [...layer.querySelectorAll<HTMLElement>(TABBABLE)].filter((el) => el.getClientRects().length);
+  if (!items.length) return null;
+  const first = items[0], last = items[items.length - 1];
+  if (!active || !layer.contains(active)) return back ? last : first;
+  if (back && active === first) return last;
+  if (!back && active === last) return first;
+  return null;
+}
+
+// Ref callback for a dialog's first button: focus it on open, and hand focus back to
+// whatever opened the dialog when it closes (else it drops to <body>). Stable identity,
+// so React runs it once per mount, not per render.
+export function focusAndRestore(el: HTMLElement | null) {
+  if (!el) return;
+  const opener = el.ownerDocument.activeElement as HTMLElement | null;
+  el.focus();
+  return () => { if (opener && opener !== el && opener.isConnected) opener.focus(); };
+}

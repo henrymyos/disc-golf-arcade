@@ -7,6 +7,7 @@ import {
 import { centralMonthLabel } from "@/lib/discgolf/time";
 import { btn } from "./ui";
 import { readPlaceMarks } from "../game/storage";
+import { focusAndRestore } from "@/lib/discgolf/gamepad";
 
 
 // The placement progress tracker: one dot per calibration round, colored by where
@@ -61,7 +62,7 @@ export function PlacementReveal({ result, marks, onClose }: { result: PlacementR
           <p className="text-gray-300 text-sm mt-2">You&apos;ve been placed in</p>
           <p className="font-black text-3xl" style={{ color: result.tier.color }}>{result.tier.name}</p>
           <p className="text-gray-500 text-[11px] mt-1">{result.projectedRp} RP · ranked rounds move you from here</p>
-          <button type="button" autoFocus onClick={onClose} className={`${btn} w-full mt-5`}>Continue</button>
+          <button type="button" ref={focusAndRestore} data-dismiss onClick={onClose} className={`${btn} w-full mt-5`}>Continue</button>
         </div>
       </div>
     </div>

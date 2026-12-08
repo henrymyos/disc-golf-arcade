@@ -84,7 +84,7 @@ import { simFrame, FAST_FORWARD } from "@/lib/discgolf/sim";
 import { roundStats, type RoundStats } from "@/lib/discgolf/stats";
 import { TIPS, claimTip, lieTips, type TipId } from "@/lib/discgolf/tips";
 import { keyAim, pullFor, KEY_AIM_START_POWER } from "@/lib/discgolf/keyAim";
-import { padKeys, padPresses, cycleBag, spatialNext, menuLayer, MENU_FOCUSABLE } from "@/lib/discgolf/gamepad";
+import { padKeys, padPresses, cycleBag, spatialNext, menuLayer, MENU_FOCUSABLE, MENU_CLOSE, tabWrap } from "@/lib/discgolf/gamepad";
 import { weeklyStopForRound, timeLeftLabel, type WeeklyStop } from "@/lib/discgolf/weekly";
 import { WeeklyStopCard, useMinuteClock } from "./menu/WeeklyStopCard";
 import { track } from "@/lib/counters";
@@ -2570,6 +2570,7 @@ export function DiscGolfGame() {
         items[next]?.scrollIntoView({ block: "nearest" });
         return;
       }
+      if (!inRound && e.key === "Tab") { const to = tabWrap(menuLayer(document), document.activeElement, e.shiftKey); if (to) { e.preventDefault(); to.focus(); } return; }
       // Don't hijack keys while the user is typing in a field — otherwise
       // preventDefault on Space/Enter would block spaces in names (e.g. lobby
       // names, the leaderboard save box) and the disc/stance shortcuts would
@@ -2579,7 +2580,7 @@ export function DiscGolfGame() {
       // Only swallow Space/Enter/arrows mid-round. On the menus they stay native,
       // so a focused button activates and the menu scrolls (Space used to start
       // a surprise round from the title hub instead).
-      if (!inRound && e.key === "Escape") { const layer = menuLayer(document); if (layer !== document.body) layer.querySelector<HTMLElement>('[aria-label="Close"]')?.click(); }
+      if (!inRound && e.key === "Escape") { const layer = menuLayer(document); if (layer !== document.body) layer.querySelector<HTMLElement>(MENU_CLOSE)?.click(); }
       if (inRound && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " ", "Enter"].includes(e.key)) e.preventDefault();
       // Arrow keys aim like a drag (the first press starts from half power and the
       // auto-aim); Space/Enter throws, Escape cancels.

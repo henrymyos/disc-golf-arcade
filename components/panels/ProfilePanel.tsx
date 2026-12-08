@@ -9,6 +9,7 @@ import {
   TOTAL_PAR, WINTHROP_PAR, OLYMPUS_PAR, ACHIEVEMENTS, BAG_MAX, type Achievement,
 } from "@/lib/discgolf/engine";
 import { Coin } from "./ui";
+import { focusAndRestore } from "@/lib/discgolf/gamepad";
 
 
 // Player profile — pick an avatar, set a name, see your level and badges.
@@ -176,7 +177,7 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
               <p className={`text-xs font-bold mt-3 inline-flex items-center gap-1 ${earned ? "text-[#36D7B7]" : "text-[#f5d24a]"}`}>
                 {earned ? "✓ Earned" : <>Reward +{badgeInfo.coins} <Coin className="!w-3 !h-3" /></>}
               </p>
-              <button type="button" autoFocus onClick={() => setBadgeInfo(null)} aria-label="Close" className="w-full text-gray-500 hover:text-gray-300 text-xs py-1.5 mt-3 transition">Close</button>
+              <button type="button" ref={focusAndRestore} onClick={() => setBadgeInfo(null)} aria-label="Close" className="w-full text-gray-500 hover:text-gray-300 text-xs py-1.5 mt-3 transition">Close</button>
             </div>
           </div>
         );

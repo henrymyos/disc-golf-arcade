@@ -13,6 +13,6 @@ describe("placement reveal", () => {
     const html = renderToStaticMarkup(h(PlacementReveal, { result: result!, marks: [2, 2, 2], onClose: () => {} }));
     expect(html).toMatch(/role="dialog" aria-modal="true" aria-labelledby="placement-title"/);
     expect(html).toContain('id="placement-title"');
-    expect(html).toMatch(/<button[^>]*>Continue<\/button>/);
+    expect(html).toMatch(/<button[^>]*data-dismiss[^>]*>Continue<\/button>/); // Esc closes it (MENU_CLOSE)
   });
 });
