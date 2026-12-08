@@ -176,7 +176,7 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
               <p className={`text-xs font-bold mt-3 inline-flex items-center gap-1 ${earned ? "text-[#36D7B7]" : "text-[#f5d24a]"}`}>
                 {earned ? "✓ Earned" : <>Reward +{badgeInfo.coins} <Coin className="!w-3 !h-3" /></>}
               </p>
-              <button type="button" onClick={() => setBadgeInfo(null)} aria-label="Close" className="w-full text-gray-500 hover:text-gray-300 text-xs py-1.5 mt-3 transition">Close</button>
+              <button type="button" autoFocus onClick={() => setBadgeInfo(null)} aria-label="Close" className="w-full text-gray-500 hover:text-gray-300 text-xs py-1.5 mt-3 transition">Close</button>
             </div>
           </div>
         );
