@@ -53,15 +53,15 @@ export function PlacementDots({ marks, done, total, animate = false }: { marks: 
 export function PlacementReveal({ result, marks, onClose }: { result: PlacementResult; marks: (number | null)[]; onClose: () => void }) {
   return (
     <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/70 backdrop-blur-sm px-6" onClick={onClose}>
-      <div className="w-full max-w-xs rounded-2xl bg-[#13161c] border border-white/10 p-6 text-center shadow-2xl shadow-black/60" onClick={(e) => e.stopPropagation()}>
-        <p className="text-gray-400 text-[11px] font-bold uppercase tracking-[0.2em]">Placement complete</p>
+      <div className="w-full max-w-xs rounded-2xl bg-[#13161c] border border-white/10 p-6 text-center shadow-2xl shadow-black/60" role="dialog" aria-modal="true" aria-labelledby="placement-title" onClick={(e) => e.stopPropagation()}>
+        <p id="placement-title" className="text-gray-400 text-[11px] font-bold uppercase tracking-[0.2em]">Placement complete</p>
         <div className="my-5"><PlacementDots marks={marks} done={result.rounds} total={result.rounds} animate /></div>
         <div style={{ animation: "place-reveal 0.5s ease-out both", animationDelay: "1.25s" }}>
           <p className="text-7xl leading-none my-1">{result.tier.emoji}</p>
           <p className="text-gray-300 text-sm mt-2">You&apos;ve been placed in</p>
           <p className="font-black text-3xl" style={{ color: result.tier.color }}>{result.tier.name}</p>
           <p className="text-gray-500 text-[11px] mt-1">{result.projectedRp} RP · ranked rounds move you from here</p>
-          <button type="button" onClick={onClose} className={`${btn} w-full mt-5`}>Continue</button>
+          <button type="button" autoFocus onClick={onClose} className={`${btn} w-full mt-5`}>Continue</button>
         </div>
       </div>
     </div>
