@@ -10,6 +10,7 @@ import {
   skillMods, seasonSchedule, placeLabel, STAGE_LABEL, SKILL_KEYS, SKILL_LABEL, eventEnergyCost, canEnterEvent, availableSponsors, sponsorBrandLock, trainingPointCost, trainBonusFor, fmtCash, SPONSOR_CAP, SPONSOR_SLOTS, SPONSOR_SLOT_LABEL, careerRating, careerCoins as coinsForFinish, careerDiscShop, CAREER_BAG_MAX, CAREER_CORE_DISCS, DEFAULT_CAREER_LOOK, type CareerLook, careerYear, type Career, type CareerEvent, type EventResult, type CareerSkills,
 } from "@/lib/discgolf/career";
 import { btn, Coin } from "./ui";
+import { focusAndRestore } from "@/lib/discgolf/gamepad";
 import { FlightShapeCard } from "./FlightShapeCard";
 
 
@@ -572,7 +573,7 @@ export function CareerPanel({ career, lastResult, lastCoins, notes, onClose, onS
               ) : cost != null ? (
                 <button type="button" disabled={career.cash < cost} onClick={() => { onBuyDisc(d.key); setDiscInfo(null); }} className="w-full mt-3 rounded-lg bg-[#e0923b] hover:brightness-110 text-[#0f1117] font-bold py-2.5 disabled:bg-white/10 disabled:text-gray-500">Buy · {fmtCash(cost)}</button>
               ) : null}
-              <button type="button" autoFocus onClick={() => setDiscInfo(null)} aria-label="Close" className="w-full text-gray-500 hover:text-gray-300 text-xs py-1.5 mt-1 transition">Close</button>
+              <button type="button" ref={focusAndRestore} onClick={() => setDiscInfo(null)} aria-label="Close" className="w-full text-gray-500 hover:text-gray-300 text-xs py-1.5 mt-1 transition">Close</button>
             </div>
           </div>
         );

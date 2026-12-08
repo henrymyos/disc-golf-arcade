@@ -171,6 +171,28 @@ groups.keyboard = async size => {
   return p;
 };
 
+// Popup dialogs (review of 336cc18): focus lands on Close, Tab stays inside the
+// aria-modal box, and Esc hands focus back to the badge that opened it.
+groups.dialogs = async size => {
+  const p = await open("/", size);
+  await waitText(p, "^Single Player$");
+  await p.evaluate(() => [...document.querySelectorAll("button")].find(b => b.querySelector(".text-2xl") && /Lv|Level/i.test(b.textContent))?.click());
+  await waitText(p, "^Badges");
+  const opened = await p.evaluate(() => {
+    const b = [...document.querySelectorAll("button")].find(e => e.closest(".grid-cols-3") && e.parentElement.previousElementSibling?.textContent.startsWith("Badges"));
+    b?.focus(); b?.click(); window.__opener = b; return !!b;
+  });
+  check(opened && await waitDialog(p, "", true).then(() => true, () => false), "a badge opens its info popup");
+  const onClose = () => p.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Close" && !!document.activeElement.closest('[role="dialog"]'));
+  check(await p.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Close", { timeout: T }).then(() => true, () => false), "focus moves to Close");
+  await p.keyboard.press("Tab"); await p.keyboard.press("Tab");
+  check(await onClose(), "Tab stays inside the aria-modal popup");
+  await p.keyboard.press("Escape");
+  check(await p.waitForFunction(() => document.activeElement === window.__opener, { timeout: T }).then(() => true, () => false), "Esc closes it and focus goes back to the badge");
+  check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.slice(0, 3).join(" | ") : ""}`);
+  return p;
+};
+
 groups.pause = async size => {
   const p = await open(CHALLENGE, { ...size, pad: true });
   await startChallenge(p);

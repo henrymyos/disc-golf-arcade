@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { padKeys, padPresses, cycleBag, spatialNext, PAD_REPEAT_DELAY, PAD_REPEAT_EVERY, menuLayer } from "../lib/discgolf/gamepad";
+import { padKeys, padPresses, cycleBag, spatialNext, PAD_REPEAT_DELAY, PAD_REPEAT_EVERY, menuLayer, tabWrap, focusAndRestore, MENU_CLOSE } from "../lib/discgolf/gamepad";
 
 const pad = (pressed: number[], axes = [0, 0]) => ({
   buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: pressed.includes(i) })),
@@ -72,5 +72,41 @@ describe("menuLayer", () => {
     expect(menuLayer(doc)).toBe(dialog);
     expect(menuLayer({ body: "body", querySelectorAll: () => [] } as unknown as Document)).toBe("body");
     vi.unstubAllGlobals();
+  });
+});
+
+describe("dialog keyboard focus", () => {
+  // Stand-ins: tabWrap needs attributes, querySelectorAll, contains and rects.
+  const btn = () => ({ getClientRects: () => [1] });
+  const dialog = (modal: boolean, items: object[]) => ({
+    getAttribute: () => (modal ? "true" : null),
+    querySelectorAll: () => items,
+    contains: (el: object) => items.includes(el),
+  }) as unknown as HTMLElement;
+
+  it("wraps Tab inside an aria-modal dialog instead of escaping to the page behind", () => {
+    const [a, b, c] = [btn(), btn(), btn()];
+    const d = dialog(true, [a, b, c]);
+    const at = (el: object | null, back: boolean) => tabWrap(d, el as Element, back);
+    expect(at(c, false)).toBe(a); // past the last -> first
+    expect(at(a, true)).toBe(c); // before the first -> last
+    expect(at(a, false)).toBeNull(); // middle moves stay native
+    expect(at({}, false)).toBe(a); // focus outside the dialog comes back in
+    expect(tabWrap(dialog(false, [a, b]), b as unknown as Element, false)).toBeNull(); // panels aren't trapped
+  });
+
+  it("focuses the dialog button on open and hands focus back to the opener on close", () => {
+    const focused: string[] = [];
+    const opener = { isConnected: true, focus: () => focused.push("opener") };
+    const close = { ownerDocument: { activeElement: opener }, focus: () => focused.push("close") } as unknown as HTMLElement;
+    const cleanup = focusAndRestore(close);
+    expect(focused).toEqual(["close"]);
+    cleanup?.();
+    expect(focused).toEqual(["close", "opener"]);
+    expect(focusAndRestore(null)).toBeUndefined();
+  });
+
+  it("lets Esc reach a dismiss button that isn't labelled Close (placement Continue)", () => {
+    expect(MENU_CLOSE).toContain("[data-dismiss]");
   });
 });
