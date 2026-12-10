@@ -97,9 +97,9 @@ export function BagPanel({ bag, unlocked, owned, level, onAdd, onRemove, onMove,
               <span className="w-3 h-3 rounded-full shrink-0" style={{ background: d.color }} />
               {info(d)}
               <div className="flex items-center gap-1 shrink-0">
-                <button type="button" onClick={() => onMove(d.key, -1)} disabled={i === 0} aria-label="Move up" className="w-6 h-7 rounded bg-white/10 hover:bg-white/15 text-gray-200 text-[11px] leading-none disabled:opacity-25">▲</button>
-                <button type="button" onClick={() => onMove(d.key, 1)} disabled={i === inBag.length - 1} aria-label="Move down" className="w-6 h-7 rounded bg-white/10 hover:bg-white/15 text-gray-200 text-[11px] leading-none disabled:opacity-25">▼</button>
-                <button type="button" onClick={() => onRemove(d.key)} disabled={bag.length <= 1} aria-label="Remove from bag" className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/15 text-gray-300 hover:text-white text-base leading-none disabled:opacity-25">×</button>
+                <button type="button" onClick={() => onMove(d.key, -1)} disabled={i === 0} aria-label={`Move ${d.name} up`} className="w-6 h-7 rounded bg-white/10 hover:bg-white/15 text-gray-200 text-[11px] leading-none disabled:opacity-25">▲</button>
+                <button type="button" onClick={() => onMove(d.key, 1)} disabled={i === inBag.length - 1} aria-label={`Move ${d.name} down`} className="w-6 h-7 rounded bg-white/10 hover:bg-white/15 text-gray-200 text-[11px] leading-none disabled:opacity-25">▼</button>
+                <button type="button" onClick={() => onRemove(d.key)} disabled={bag.length <= 1} aria-label={`Remove ${d.name} from bag`} className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/15 text-gray-300 hover:text-white text-base leading-none disabled:opacity-25">×</button>
               </div>
               </div>
               {card(d)}
