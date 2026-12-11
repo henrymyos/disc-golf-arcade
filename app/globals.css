@@ -12,6 +12,8 @@
   --font-mono: var(--font-geist-mono);
   /* gray-500 is only used for text; Tailwind's #6a7282 is 3.49:1 on the #1a1d23 panels (WCAG AA wants 4.5). This is the lightest step toward gray-400 that passes on every panel background. */
   --color-gray-500: #878f9e;
+  /* gray-600 is only used for text too (hints, locked labels, placeholders) and Tailwind's #4a5565 is ~2.2:1 on the panels; same AA floor, so same value. */
+  --color-gray-600: #878f9e;
 }
 
 @media (prefers-color-scheme: dark) {

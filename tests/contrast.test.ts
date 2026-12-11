@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
 import { contrastRatio, discOutline, MIN_EDGE_CONTRAST } from "../lib/discgolf/contrast";
 import { DISC_SKINS, GROUND_THEMES } from "../lib/discgolf/cosmetics";
 
@@ -28,4 +29,18 @@ describe("disc edge contrast", () => {
       }
     }
   });
+});
+
+describe("UI text greys", () => {
+  // Both overrides live in app/globals.css @theme; every text-gray-500/600 sits on one of these.
+  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  for (const step of ["500", "600"]) {
+    it(`gray-${step} text meets WCAG AA (4.5:1) on every panel background`, () => {
+      const hex = css.match(new RegExp(`--color-gray-${step}:\\s*(#[0-9a-fA-F]{6})`))?.[1];
+      expect(hex, `--color-gray-${step} override`).toBeTruthy();
+      for (const bg of ["#0f1117", "#13161b", "#1a1d23"]) {
+        expect(contrastRatio(hex!, bg), `gray-${step} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+  }
 });
