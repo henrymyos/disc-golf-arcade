@@ -33,5 +33,8 @@ describe("challenge links", () => {
     expect(parseChallenge("ranked.1.50.A")).toBeNull();
     expect(parseChallenge("course.0.0.A")).toBeNull();
     expect(parseChallenge("course.0.50.%E0%A4%A")?.name).toBe("A friend");
+    // A crafted link can't flip or hide text in banners/share cards.
+    expect(parseChallenge("course.0.50.%E2%80%AESam%E2%81%A6%0A")?.name).toBe("Sam");
+    expect(parseChallenge("course.0.50.%E2%80%8B")?.name).toBe("A friend");
   });
 });

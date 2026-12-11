@@ -167,6 +167,11 @@ describe("cleanName", () => {
     expect(cleanName("   ")).toBe("Anon");
     expect(cleanName("shit putter")).toBe("**** putter");
   });
+
+  it("strips bidi isolates too, and takes a custom fallback", () => {
+    expect(cleanName("ab\u2067cd\u2069")).toBe("abcd");
+    expect(cleanName("\u2066\u200B", "A friend")).toBe("A friend");
+  });
 });
 
 describe("boardLimit (public board reads)", () => {
