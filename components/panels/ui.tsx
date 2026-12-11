@@ -153,7 +153,7 @@ export function ordinal(n: number): string {
 // A 1–5 star difficulty rating (orange stars), 5 = very difficult.
 export function DiffStars({ n }: { n: number }) {
   return (
-    <span className="leading-none tracking-tight whitespace-nowrap" aria-label={`Difficulty ${n} of 5`}>
+    <span role="img" className="leading-none tracking-tight whitespace-nowrap" aria-label={`Difficulty ${n} of 5`}>
       {[0, 1, 2, 3, 4].map((i) => (
         <span key={i} className={`text-[11px] ${i < n ? "text-[#e0923b]" : "text-white/15"}`}>★</span>
       ))}

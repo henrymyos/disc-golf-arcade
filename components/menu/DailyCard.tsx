@@ -28,13 +28,13 @@ export function DailyCard({ stars, best, streak, onPlay, reward, goal }: {
         <span className="flex items-center justify-between gap-2">
           <span className="font-black text-lg lg:text-xl leading-tight">▶ Play today&apos;s Daily</span>
           {streak > 0 && (
-            <span className="shrink-0 rounded-full bg-[#0f1117]/15 px-2 py-0.5 text-xs font-black" aria-label={`Daily streak ${streak} days`}>
+            <span role="img" className="shrink-0 rounded-full bg-[#0f1117]/15 px-2 py-0.5 text-xs font-black" aria-label={`Daily streak ${streak} days`}>
               🔥 {streak}
             </span>
           )}
         </span>
         <span className="mt-1.5 flex items-center gap-2">
-          <span className="flex items-center gap-0.5" aria-label={`${stars} of 3 stars today`}>
+          <span role="img" className="flex items-center gap-0.5" aria-label={`${stars} of 3 stars today`}>
             {[0, 1, 2].map((i) => <GoalStar key={i} lit={stars > i} label="" size={20} />)}
           </span>
           <span className="text-xs font-bold text-[#0f1117]/75">
@@ -54,7 +54,7 @@ export function DailyCard({ stars, best, streak, onPlay, reward, goal }: {
           </span>
         )}
         {goal && (
-          <div className="min-w-0 flex-1 flex flex-col justify-center text-left" aria-label="Next goal">
+          <div role="group" className="min-w-0 flex-1 flex flex-col justify-center text-left" aria-label="Next goal">
             <p className="text-white text-xs font-bold leading-tight truncate" title={`Next goal: ${goal.title}`}>
               <span aria-hidden>{goal.emoji} </span>{goal.title}
             </p>

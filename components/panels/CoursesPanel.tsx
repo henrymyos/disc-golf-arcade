@@ -44,7 +44,7 @@ export function CoursesPanel({ courses, tourCourses, bests, tourBests, onClose, 
         <p className="text-gray-500 text-[11px] mt-0.5 leading-snug">{c.blurb}</p>
         <div className="flex items-center justify-between mt-2.5">
           <div className="min-w-0">
-            <div className="text-sm leading-none tracking-wide" aria-label={`${stars} of 3 stars`}>
+            <div role="img" className="text-sm leading-none tracking-wide" aria-label={`${stars} of 3 stars`}>
               {[0, 1, 2].map((i) => (
                 <span key={i} className={i < stars ? "text-[#f5d24a]" : "text-white/15"}>★</span>
               ))}
