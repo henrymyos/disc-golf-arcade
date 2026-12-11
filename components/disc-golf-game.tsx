@@ -35,6 +35,7 @@ import {
   W, H, DISC_R, CATCH_R, MAX_DRAG, CANCEL_R, CANCEL_POWER, HOLES, leaderboardCourse, TOURN_KEY, TOURNAMENTS, tournDef, tournRoundPlayHoles, tournPlace, tournFieldRound, tournLiveStandings, ACHIEVEMENTS, earnedAchievements, achievementReward, scoreLabel, STRAIGHT_SPEED_MUL, releaseSpeedMul, ADV_DISCS, levelUpChoices, validDiscIndex, DEFAULT_DISC_INDEX, BAG_MAX, discIndexByKey, unlockedDiscKeys, reconcileBag, tourVenue, isProTourSeed, proTourCourseBySeed, loadProTour, needsProTour, aimAt, camXFor, buildTournGhosts, buildRacerGhosts, ghostPosAt, AudioEngine, dailySeed, dailyStarThresholds, dailyStarsEarned, buildRound, withWindMph, elevAt, vibrate, pxToFeet, distBetween, autoDiscIndex, windAlong, resolvePenalty, isTeeLie, catchRFor, treesAtLie, stepFlight, type Vec, type Hole, type Mode, type Tournament, type TournLiveRow, type Achievement, type FlightPath, type Release, type Flight, type GhostState,
 } from "@/lib/discgolf/engine";
 import { parseChallenge, challengeParam, isChallengeTourSeed } from "@/lib/discgolf/challenge";
+import { cleanName } from "@/lib/leaderboard/server-core";
 import { buildReplay, replayFrame, type Replay } from "@/lib/discgolf/replay";
 import { saveReplay, loadReplay } from "@/actions/replays";
 import { replayCard, mapHoleIndex, replayHoleSvg, svgDataUri, resultColor, shareText, dailyDateLabel } from "@/lib/discgolf/replayCard";
@@ -1598,7 +1599,9 @@ export function DiscGolfGame() {
     channel
       .on("presence", { event: "sync" }, () => {
         const st = channel.presenceState() as unknown as Record<string, LobbyPlayer[]>;
-        const players = Object.values(st).map((arr) => arr[0]).filter(Boolean);
+        // Peers are untrusted clients: same name cleanup as the public boards.
+        const players = Object.values(st).map((arr) => arr[0]).filter(Boolean)
+          .map((p) => ({ ...p, name: cleanName(typeof p.name === "string" ? p.name : "", "Player") }));
         setLobbyPlayers(players);
         // Prune the abandoned scorecard/ghosts of a player who left and rejoined
         // under a new client id: an entry whose id has left presence while a
@@ -1658,7 +1661,7 @@ export function DiscGolfGame() {
         // standings.
         const scores = Array.isArray(p.scores) ? p.scores.filter((n) => Number.isFinite(n)) : [];
         const total = scores.reduce((a, b) => a + b, 0);
-        const name = typeof p.name === "string" ? p.name.slice(0, 24) : "Player";
+        const name = typeof p.name === "string" ? cleanName(p.name, "Player") : "Player";
         onlineScoresRef.current = { ...onlineScoresRef.current, [p.id]: { name, scores, total, thru: scores.length } };
         setOnlineScores(onlineScoresRef.current);
       })
@@ -1674,7 +1677,7 @@ export function DiscGolfGame() {
             .filter((pt) => Number.isFinite(pt.x) && Number.isFinite(pt.y)),
         ).filter((pa) => pa.length > 0);
         if (!paths.length) return;
-        const name = typeof p.name === "string" ? p.name.slice(0, 24) : "Player";
+        const name = typeof p.name === "string" ? cleanName(p.name, "Player") : "Player";
         const store = onlineGhostsRef.current;
         const gd = store[p.id] ?? { name, color: ghostColorFor(p.id), holes: {} };
         gd.name = name;
