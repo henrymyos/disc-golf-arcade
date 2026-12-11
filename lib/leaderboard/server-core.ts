@@ -41,15 +41,15 @@ export function isMissingFunction(error: DbError): boolean {
 // zero-width / bidi-override tricks, collapse whitespace, clamp length, and mask
 // a short blocklist. Keeps the board readable and layout-safe.
 const BLOCKLIST = /\b(fuck|shit|cunt|nigger|faggot|bitch|rape|nazi)\b/gi;
-export function cleanName(raw: string): string {
+export function cleanName(raw: string, fallback = "Anon"): string {
   const stripped = (raw ?? "")
     .replace(/[\u0000-\u001F\u007F]/g, "") // control chars
-    .replace(/[​-‏‪-‮⁠﻿]/g, "") // zero-width / bidi
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g, "") // zero-width, bidi overrides + isolates
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 16);
   const masked = stripped.replace(BLOCKLIST, (m) => "*".repeat(m.length));
-  return masked.trim() || "Anon";
+  return masked.trim() || fallback;
 }
 
 // The auth user id behind a Supabase access token, or null if it's missing,

@@ -4,6 +4,7 @@
 // OG image route — so the parsing/formatting stays in one place.
 import { TOTAL_PAR, WINTHROP_PAR, OLYMPUS_PAR, TOUR_COURSES, buildRound, isProTourSeed, proTourCourseBySeed, tourVenue, type Mode } from "./engine";
 import { SEASON_2026 } from "./protour/season2026";
+import { cleanName } from "../leaderboard/server-core";
 
 export type ParsedChallenge = {
   mode: Mode;
@@ -60,7 +61,8 @@ export function parseChallenge(raw: string | null | undefined): ParsedChallenge 
   // OG image) so an unguarded throw would crash those routes — fall back safely.
   let name = "A friend";
   try {
-    name = decodeURIComponent(nameS ?? "").slice(0, 16) || "A friend";
+    // Shown in banners, share text and the OG card: same cleanup as board names.
+    name = cleanName(decodeURIComponent(nameS ?? ""), "A friend");
   } catch {
     name = "A friend";
   }
