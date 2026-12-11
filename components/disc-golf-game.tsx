@@ -4039,7 +4039,7 @@ export function DiscGolfGame() {
                       </div>
                     </div>
                   </button>
-                  <div className="shrink-0 flex items-center gap-1.5 rounded-xl bg-[#f5d24a]/10 border border-[#f5d24a]/30 px-2.5" aria-label={`${fmtCoins(coins)} coins`}>
+                  <div role="img" className="shrink-0 flex items-center gap-1.5 rounded-xl bg-[#f5d24a]/10 border border-[#f5d24a]/30 px-2.5" aria-label={`${fmtCoins(coins)} coins`}>
                     <Coin />
                     <span className="text-[#f5d24a] font-bold text-sm font-mono">{fmtCoins(coins)}</span>
                   </div>
@@ -4253,7 +4253,7 @@ export function DiscGolfGame() {
                   </div>
                 ))}
               </div>
-              <p className="text-white/35 text-xs pt-1">tap anywhere to continue</p>
+              <p className="text-white/70 text-xs pt-1">tap anywhere to continue</p>
             </Overlay>
           );
         })()}
@@ -4272,7 +4272,7 @@ export function DiscGolfGame() {
                 );
               })}
             </div>
-            <p className="text-white/35 text-xs pt-1">tap anywhere to continue</p>
+            <p className="text-white/70 text-xs pt-1">tap anywhere to continue</p>
           </Overlay>
         )}
         {screen === "holeComplete" && !partyView && !onlineView && (() => {
@@ -4372,7 +4372,7 @@ export function DiscGolfGame() {
                   </div>
                 );
               })()}
-              <p className="text-white/35 text-xs pt-1">tap anywhere to continue</p>
+              <p className="text-white/70 text-xs pt-1">tap anywhere to continue</p>
             </Overlay>
           );
         })()}
@@ -4683,7 +4683,7 @@ export function DiscGolfGame() {
                   </figcaption>
                 </figure>
               )}
-              <div className="flex flex-wrap justify-center gap-[3px]" aria-label="Scorecard">
+              <div role="group" className="flex flex-wrap justify-center gap-[3px]" aria-label="Scorecard">
                 {pendingCard?.holes.map((h) => (
                   <span key={h.hole} title={`Hole ${h.hole}: ${h.label}`} className="w-[22px] h-[22px] rounded text-[11px] font-black flex items-center justify-center" style={{ background: resultColor(h), color: h.diff === 0 ? "#cfd6e0" : "#0f1117" }}>{h.score}</span>
                 ))}

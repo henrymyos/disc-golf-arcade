@@ -24,7 +24,7 @@ function TierBadge({ tier }: { tier: ProTier }) {
 
 function Stars({ n }: { n: number }) {
   return (
-    <span className="text-sm leading-none tracking-wide" aria-label={`${n} of 3 stars`}>
+    <span role="img" className="text-sm leading-none tracking-wide" aria-label={`${n} of 3 stars`}>
       {[0, 1, 2].map((i) => <span key={i} className={i < n ? "text-[#f5d24a]" : "text-white/15"}>★</span>)}
     </span>
   );
