@@ -45,7 +45,9 @@ self.addEventListener("fetch", (event) => {
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(request, copy).then(() => trim(c)));
+          // waitUntil keeps the worker alive until the copy is stored; without it the
+          // browser may stop the worker once the response is sent and drop the write.
+          event.waitUntil(caches.open(CACHE).then((c) => c.put(request, copy).then(() => trim(c))));
         }
         return res;
       })

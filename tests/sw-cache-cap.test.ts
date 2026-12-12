@@ -20,12 +20,17 @@ function boot() {
   );
   async function get(path: string) {
     let done: Promise<unknown> = Promise.resolve();
+    const kept: Promise<unknown>[] = [];
     const request = new Request(`https://example.test${path}`);
-    handlers.fetch({ request, respondWith: (p: Promise<unknown>) => (done = p) });
+    handlers.fetch({
+      request,
+      respondWith: (p: Promise<unknown>) => (done = p),
+      waitUntil: (p: Promise<unknown>) => kept.push(p),
+    });
     await done;
-    // The mocks resolve via microtasks only, so one setImmediate runs after put + trim
-    // settle; setTimeout ticks get coalesced by macOS for background runs (minutes).
-    await new Promise((r) => setImmediate(r));
+    // The cache write must be held by waitUntil, or a real worker can be stopped before it lands.
+    await Promise.all(kept);
+    return kept.length;
   }
   return { store, get };
 }
@@ -53,4 +58,10 @@ test("API responses are never cached", async () => {
   const { store, get } = boot();
   await get("/api/stats?token=secret");
   expect(store.size).toBe(0);
+});
+
+test("the cache write is held open with waitUntil", async () => {
+  const { store, get } = boot();
+  expect(await get("/_next/static/chunks/a.js")).toBe(1);
+  expect(store.size).toBe(1);
 });
