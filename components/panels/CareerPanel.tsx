@@ -316,7 +316,7 @@ export function CareerPanel({ career, lastResult, lastCoins, notes, onClose, onS
         </div>
         {shop.length > 0 ? (
           <div className="pt-1.5 border-t border-white/5">
-            <button type="button" onClick={() => setShowShop((s) => !s)} className="w-full flex items-center justify-between">
+            <button type="button" aria-expanded={showShop} onClick={() => setShowShop((s) => !s)} className="w-full min-h-11 flex items-center justify-between">
               <p className="text-gray-500 text-[10px] font-bold uppercase tracking-wide">Pro Shop · {shop.length} disc{shop.length > 1 ? "s" : ""} · career cash</p>
               <span className="text-gray-500 text-[11px]">{showShop ? "Hide ▲" : "Shop ▼"}</span>
             </button>
@@ -367,7 +367,7 @@ export function CareerPanel({ career, lastResult, lastCoins, notes, onClose, onS
 
       {/* Career cosmetics — a post-max cash sink, worn during Career rounds only */}
       <div className="bg-[#1a1d23] border border-white/5 rounded-xl p-3 space-y-2">
-        <button type="button" onClick={() => setShowStyle((s) => !s)} className="w-full flex items-center justify-between">
+        <button type="button" aria-expanded={showStyle} onClick={() => setShowStyle((s) => !s)} className="w-full min-h-11 flex items-center justify-between">
           <p className="text-gray-400 text-xs font-bold uppercase tracking-wide">🎨 Style · career cash</p>
           <span className="text-gray-500 text-[11px]">{showStyle ? "Hide ▲" : "Shop ▼"}</span>
         </button>
