@@ -90,10 +90,14 @@ export function StyledDropdown({ icon, options, value, onChange, ariaLabel }: {
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  // The list unmounts on close, so without this keyboard/controller focus falls to <body>.
+  const close = () => { setOpen(false); trigger.current?.focus(); };
   useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    // stopPropagation: the game's window Escape handler would otherwise close the whole panel too.
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
     document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey);
     return () => { document.removeEventListener("pointerdown", onDown); document.removeEventListener("keydown", onKey); };
@@ -102,6 +106,7 @@ export function StyledDropdown({ icon, options, value, onChange, ariaLabel }: {
   return (
     <div className="relative" ref={ref}>
       <button
+        ref={trigger}
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="listbox"
@@ -125,7 +130,7 @@ export function StyledDropdown({ icon, options, value, onChange, ariaLabel }: {
                   type="button"
                   role="option"
                   aria-selected={active}
-                  onClick={() => { onChange(o.key); setOpen(false); }}
+                  onClick={() => { onChange(o.key); close(); }}
                   className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors ${active ? "bg-[#36D7B7]/10 font-bold text-[#36D7B7]" : "text-gray-300 hover:bg-white/5 hover:text-white"}`}
                 >
                   <span className="min-w-0 flex-1 truncate">{o.label}</span>
