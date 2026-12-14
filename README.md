@@ -38,10 +38,19 @@ Next.js 16 (App Router), React 19, TypeScript, Tailwind 4, Supabase, Vercel.
 
 ```bash
 npm install
-npm test            # vitest: 400 tests
+npm test            # vitest
 npx tsc --noEmit
 npm run lint
 ```
+
+**Environment** (`.env.local`, gitignored; set the same names in Vercel):
+
+| Variable | Needed for |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Sign-in, leaderboards, online lobbies |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-side leaderboard writes (`lib/supabase/admin.ts`); never exposed to the browser |
+| `STATS_TOKEN` (optional) | `/api/stats` play-counter totals; unset = 401 |
+| `NEXT_PUBLIC_SUPPORT_URL` (optional) | The "Support the Arcade" tip link; unset = every support link is hidden (`lib/support.ts`) |
 
 **Keep test rounds off the live leaderboard.** `.env.local` holds the real Supabase project, and environment variables set in the shell override it. Point Supabase at a dead address when you play locally:
 
