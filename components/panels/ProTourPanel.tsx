@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { courseStars, proTourCourseById } from "@/lib/discgolf/engine";
 import { builtCourses, stopSummary } from "@/lib/discgolf/protour/stopSummary";
 import { SEASON_2026, type ProStop, type ProTier } from "@/lib/discgolf/protour/season2026";
 import type { ProHole } from "@/lib/discgolf/protour/types";
 import { roundLayout } from "@/lib/discgolf/layout";
 
-// "2026 Pro Tour": the real season, stop by stop, with the built courses playable
-// hole by hole (facts from each event's public caddie book, drawn in our style).
+// "2026 Pro Tour": the real season, stop by stop. Built courses play as full
+// rounds only (Henry 2026-12-16: no single holes here; Hole Practice still has them).
+// Facts come from each event's public caddie book, drawn in our style.
 
 export const FAN_NOTE = "Fan-made. Not affiliated with the DGPT, PDGA or the courses.";
 
@@ -99,13 +100,11 @@ function StopCard({ s, bests, active, onOpen }: { s: ProStop; bests: Record<numb
   );
 }
 
-function CourseDetail({ s, courseId, setCourseId, bests, onBack, onPlay, onPractice, wide }: {
+function CourseDetail({ s, courseId, setCourseId, bests, onBack, onPlay, wide }: {
   s: ProStop; courseId: string; setCourseId: (id: string) => void; bests: Record<number, number>;
-  onBack?: () => void; onPlay: (seed: number) => void; onPractice: (seed: number, hole: number) => void; wide: boolean;
+  onBack?: () => void; onPlay: (seed: number) => void; wide: boolean;
 }) {
   const c = proTourCourseById(courseId) ?? builtCourses(s)[0];
-  const listRef = useRef<HTMLDivElement>(null);
-  const [hint, setHint] = useState(false);
   if (!c) return null;
   const holes = c.proHoles;
   const waterHoles = holes.filter((h) => (h.water ?? []).length > 0).length;
@@ -136,17 +135,15 @@ function CourseDetail({ s, courseId, setCourseId, bests, onBack, onPlay, onPract
           <span className={chip}><b className="text-white">{islands}</b> island green{islands === 1 ? "" : "s"}</span>
           <span className={chip}>{best != null ? <>Best <b className="text-[#36D7B7]">{best}</b> ({over(best - c.par)})</> : "Not played"} <Stars n={courseStars(best, c.par)} /></span>
         </div>
-        {hint && <p className="text-[#36D7B7] text-[11px] mt-2">Tap a hole to practice it.</p>}
       </div>
-      <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto mt-2 space-y-1 pr-0.5" data-testid="pt-holes">
-        {holes.map((h, i) => (
-          <button key={h.n} type="button" onClick={() => onPractice(c.seed, i)} data-hole={h.n}
-            className="w-full flex items-center gap-2.5 rounded-lg bg-[#1a1d23] border border-white/5 hover:border-[#36D7B7]/60 px-2 py-1.5 text-left transition">
+      <div className="flex-1 min-h-0 overflow-y-auto mt-2 space-y-1 pr-0.5" data-testid="pt-holes">
+        {holes.map((h) => (
+          <div key={h.n} data-hole={h.n} className="w-full flex items-center gap-2.5 rounded-lg bg-[#1a1d23] border border-white/5 px-2 py-1.5">
             <span className="w-5 text-right text-white font-black text-sm">{h.n}</span>
             <HoleGlyph h={h} />
             <span className="w-16 shrink-0 text-[11px] text-gray-300 font-mono leading-tight">par {h.par}<br />{h.lengthFt} ft</span>
             <span className="min-w-0 text-[11px] text-gray-400 leading-snug">{h.note}{h.layout ? <span className="text-gray-600"> · {h.layout} pin</span> : null}</span>
-          </button>
+          </div>
         ))}
         <p className="text-gray-600 text-[10px] pt-2 pb-1 leading-snug">
           Pars and lengths from the {s.event} caddie book; holes hand-drawn in the game&apos;s style. Mandatory routes aren&apos;t enforced yet.
@@ -154,18 +151,15 @@ function CourseDetail({ s, courseId, setCourseId, bests, onBack, onPlay, onPract
       </div>
       <div className={`shrink-0 flex gap-2 pt-2 ${wide ? "" : "sticky bottom-0 bg-[#0f1117]"}`}>
         <button type="button" onClick={() => onPlay(c.seed)} className="flex-1 rounded-lg bg-[#36D7B7] hover:bg-[#2ec2a6] text-[#0f1117] font-black py-2.5 transition">Play 18</button>
-        <button type="button" onClick={() => { setHint(true); listRef.current?.scrollTo({ top: 0, behavior: "smooth" }); }}
-          className="rounded-lg border border-[#36D7B7]/55 bg-[#1a1d23] hover:border-[#36D7B7] text-white text-sm font-bold px-4 py-2.5 transition">Practice a hole</button>
       </div>
     </div>
   );
 }
 
-export function ProTourPanel({ bests, onClose, onPlay, onPractice }: {
+export function ProTourPanel({ bests, onClose, onPlay }: {
   bests: Record<number, number>;
   onClose: () => void;
   onPlay: (seed: number) => void;
-  onPractice: (seed: number, holeIdx: number) => void;
 }) {
   const [filter, setFilter] = useState<"all" | "playable" | "majors">("all");
   const [open, setOpen] = useState<{ stop: number; courseId: string } | null>(null);
@@ -190,7 +184,7 @@ export function ProTourPanel({ bests, onClose, onPlay, onPractice }: {
         <h2 className="text-white font-black text-xl">2026 Pro Tour</h2>
         <button type="button" onClick={onClose} aria-label="Close" className="text-gray-400 hover:text-white text-2xl leading-none">×</button>
       </div>
-      <p className="text-gray-400 text-[11px] shrink-0">The real 2026 season, hole by hole. MPO layouts (FPO where the book is FPO only).</p>
+      <p className="text-gray-400 text-[11px] shrink-0">The real 2026 season, course by course: every round is the full 18. MPO layouts (FPO where the book is FPO only).</p>
       <div className="flex gap-1 bg-[#1a1d23] border border-white/10 rounded-lg p-1 mt-2.5 shrink-0" role="group" aria-label="Filter">
         <button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")} className={seg(filter === "all")}>All</button>
         <button type="button" aria-pressed={filter === "playable"} onClick={() => setFilter("playable")} className={seg(filter === "playable")}>Playable</button>
@@ -212,14 +206,14 @@ export function ProTourPanel({ bests, onClose, onPlay, onPractice }: {
             <div className="flex-1 min-w-0 min-h-0 border-l border-white/10 pl-5">
               {shownStop && shown && (
                 <CourseDetail key={shown.courseId} s={shownStop} courseId={shown.courseId} setCourseId={(id) => setOpen({ stop: shown.stop, courseId: id })}
-                  bests={bests} onPlay={onPlay} onPractice={onPractice} wide />
+                  bests={bests} onPlay={onPlay} wide />
               )}
             </div>
           </>
         ) : shownStop && shown ? (
           <div className="w-full min-h-0">
             <CourseDetail key={shown.courseId} s={shownStop} courseId={shown.courseId} setCourseId={(id) => setOpen({ stop: shown.stop, courseId: id })}
-              bests={bests} onBack={() => setOpen(null)} onPlay={onPlay} onPractice={onPractice} wide={false} />
+              bests={bests} onBack={() => setOpen(null)} onPlay={onPlay} wide={false} />
           </div>
         ) : (
           <div className="w-full min-h-0">{list}</div>

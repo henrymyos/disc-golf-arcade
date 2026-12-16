@@ -4576,7 +4576,6 @@ export function DiscGolfGame() {
             bests={tourBests}
             onClose={() => setProTourOpen(false)}
             onPlay={(seed) => { setProTourOpen(false); startGame("tour", seed); }}
-            onPractice={(seed, i) => { setProTourOpen(false); startPractice("tour", i, seed); }}
           />
         )}
 
