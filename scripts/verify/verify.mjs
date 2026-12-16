@@ -62,8 +62,9 @@ groups.boot = async size => {
     const utils = ["Bag", "Shop", "Goals", "Leaderboards"].map(n => [...document.querySelectorAll("button[aria-label]")].find(b => b.getAttribute("aria-label").split(",")[0] === n)?.getBoundingClientRect());
     const sc = [...document.querySelectorAll("div")].find(d => getComputedStyle(d).overflowY === "auto" && d.querySelector("h1"));
     return {
-      daily: btns.filter(b => /Daily/.test(b.t) && !/Daily reward/.test(b.t)).length,
+      dailyEntries: btns.filter(b => /Daily/.test(b.t) && !/Daily reward|Full Daily board/.test(b.t)).length,
       proTour: !!find(/^2026 Pro Tour/),
+      stopCount: /\d+ of \d+ stops/.exec(document.body.innerText)?.[0] ?? null,
       weekly: !!find(/^Weekly Tour Stop[A-Z]/),
       oldNames: btns.filter(b => /^Challenges|Challenge the Arcade/.test(b.t)).map(b => b.t),
       utilsBottom: utils.every(Boolean) ? Math.max(...utils.map(u => u.bottom)) : null,
@@ -71,10 +72,13 @@ groups.boot = async size => {
       scroll: sc ? sc.scrollHeight - sc.clientHeight : null,
       vh: innerHeight,
       board: !!document.querySelector('[data-testid="home-board"]'),
+      daily: (r => r && { top: r.top, right: r.right })(document.querySelector('[data-testid="home-daily-board"]')?.getBoundingClientRect()),
     };
   });
-  check(home.daily === 1, `one Daily entry on home (found ${home.daily})`);
+  check(home.dailyEntries === 1, `one Daily entry on home (found ${home.dailyEntries})`);
+  check(!!home.daily && home.daily.right <= ov.iw, `today's Daily board on home, inside the viewport width${home.daily ? ` (right ${Math.round(home.daily.right)})` : ""}`);
   check(home.proTour, "2026 Pro Tour card on home");
+  check(!home.stopCount, `no "N of M stops" count on home${home.stopCount ? `: ${home.stopCount}` : ""}`);
   check(home.weekly, "Weekly Tour Stop card on home");
   check(home.board === size.width >= 1024, `top-5 weekly board ${size.width >= 1024 ? "on the desktop home" : "absent on phones"}`);
   check(home.oldNames.length === 0, `no "Challenges"/"Challenge the Arcade" buttons${home.oldNames.length ? ": " + home.oldNames.join(", ") : ""}`);
@@ -84,7 +88,9 @@ groups.boot = async size => {
   await p.reload(); await waitText(p, "^Single Player$").catch(() => {}); // screenshot the home, not the popup
   check(home.utilsBottom != null && home.utilsBottom <= home.vh, `Bag/Shop/Goals/Leaderboards above the fold (bottom ${home.utilsBottom == null ? "missing" : Math.round(home.utilsBottom)} <= ${home.vh})`);
   check(home.utilsRow, "Bag, Shop, Goals, Leaderboards: one row, in order, each >= 44 px");
-  check(home.scroll === 0, `home fits the viewport without scrolling (overflow ${home.scroll} px)`);
+  // Phones: the Daily board sits under the utilities and may scroll; desktop still fits.
+  if (size.width >= 1024) check(home.scroll === 0, `home fits the viewport without scrolling (overflow ${home.scroll} px)`);
+  else check(home.daily != null && home.utilsBottom != null && home.daily.top >= home.utilsBottom, `phone: Daily board below the utilities (scroll ${home.scroll} px)`);
   check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.slice(0, 3).join(" | ") : ""}`);
   return p;
 };

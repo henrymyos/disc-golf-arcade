@@ -65,15 +65,13 @@ import { TUTORIAL_SEEN_KEY, TUTORIAL_STEPS, hasAuthSession, shouldAutoStartTutor
 import { StatsPanel, GameStatsGrid } from "./panels/StatsPanel";
 import { LeaderboardPanel } from "./panels/LeaderboardPanel";
 import { CoursesPanel } from "./panels/CoursesPanel";
-import { PRO_STOPS_BUILT } from "@/lib/discgolf/protour/stopSummary";
-import { SEASON_2026 } from "@/lib/discgolf/protour/season2026";
 import { BagPanel, LevelUpPanel } from "./panels/BagPanels";
 import { RankedPanel, PlacementReveal, PlacementDots } from "./panels/RankedPanel";
 import { ChallengesPanel } from "./panels/ChallengesPanel";
 import { SettingsPanel } from "./panels/SettingsPanel";
 import { AttractBackdrop } from "./menu/AttractBackdrop";
 import { DailyCard } from "./menu/DailyCard";
-import { WeeklyBoardPreview, useWideMenu } from "./menu/WeeklyBoardPreview";
+import { DailyBoardPreview, WeeklyBoardPreview, useWideMenu } from "./menu/WeeklyBoardPreview";
 import { SupportLink, SupportNudge } from "./support/Support";
 import { UtilityRow } from "./menu/UtilityRow";
 import { nudgeEligible } from "@/lib/support";
@@ -234,7 +232,7 @@ export function DiscGolfGame() {
   // Hole Practice wind pick (mph, null = the course's own wind), reused by Retry hole.
   const practiceWindRef = useRef<number | null>(null);
   const [statsOpen, setStatsOpen] = useState(false);
-  const [boardsOpen, setBoardsOpen] = useState(false);
+  const [boardsOpen, setBoardsOpen] = useState<boolean | "daily">(false); // "daily" opens on the Daily board
   const [coursesOpen, setCoursesOpen] = useState(false);
   const [proTourOpen, setProTourOpen] = useState(false);
   const [pauseMenu, setPauseMenu] = useState<{ canRestart: boolean; isCareer: boolean } | null>(null); // in-round menu (restart / sim / home / continue)
@@ -4166,7 +4164,7 @@ export function DiscGolfGame() {
                 </div>
               )}
 
-              {wideMenu && hub === "home" && <div className="w-full mt-4">{dailyCard}</div>}
+              {wideMenu && hub === "home" && <div className="w-full mt-4 flex flex-col gap-2.5">{dailyCard}<DailyBoardPreview n={3} onOpen={() => setBoardsOpen("daily")} /></div>}
             </div>
 
             {/* Right column on desktop; on phones it simply continues the column. */}
@@ -4182,7 +4180,6 @@ export function DiscGolfGame() {
                       <button type="button" onClick={() => setProTourOpen(true)} className={`${hubCard} !flex-col gap-0.5 min-w-0 flex-1 px-2`} data-testid="hub-protour">
                         <span className="font-black text-lg lg:text-xl leading-tight whitespace-nowrap">2026 Pro Tour</span>
                         <span className="text-gray-400 text-[11px] lg:text-sm lg:font-medium">Real courses</span>
-                        <span className="text-gray-400 text-[11px] lg:text-sm lg:font-medium">{PRO_STOPS_BUILT} of {SEASON_2026.length} stops</span>
                       </button>
                     </div>
                     <button type="button" onClick={() => setHub("solo")} className={hubCard}>
@@ -4213,6 +4210,8 @@ export function DiscGolfGame() {
                     onGoals={() => setChallengesOpen(true)}
                     onBoards={() => setBoardsOpen(true)}
                   />
+                  {/* Phones: today's Daily board under the utilities (just below the fold on short phones). */}
+                  {!wideMenu && <div className="w-full mt-3"><DailyBoardPreview n={3} onOpen={() => setBoardsOpen("daily")} /></div>}
                   <SupportLink />
                 </>
               )}
@@ -4457,7 +4456,7 @@ export function DiscGolfGame() {
 
         {statsOpen && <StatsPanel onClose={() => setStatsOpen(false)} />}
 
-        {boardsOpen && <LeaderboardPanel onClose={() => setBoardsOpen(false)} />}
+        {boardsOpen && <LeaderboardPanel initialDaily={boardsOpen === "daily"} onClose={() => setBoardsOpen(false)} />}
 
         {partyOpen && (
           <PartyPanel
