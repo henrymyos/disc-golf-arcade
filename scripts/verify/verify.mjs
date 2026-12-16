@@ -279,8 +279,13 @@ groups.tutorial = async size => {
   const p = await open("/", { ...size, firstVisit: true });
   const coach = (re, timeout = T) => p.waitForFunction(r => new RegExp(r).test(document.querySelector('[data-testid="tutorial"] h2')?.textContent ?? ""), { timeout, polling: 50 }, re).then(() => true, () => false);
   if (!check(await coach("^Welcome"), "fresh visitor lands in the lesson")) return p;
-  await clickText(p, "^Show me$");
-  check(await coach("^Pick a disc"), "step: pick a disc");
+  await p.keyboard.press("Enter");
+  check(await coach("^Pick a disc"), "Enter on the focused card button moves on");
+  check(await p.evaluate(() => !!document.activeElement?.closest('[data-testid="tutorial"]')), "the card's Next has focus");
+  await p.keyboard.press("p");
+  check(await waitDialog(p, "Paused", true).then(() => true, () => false), "P pauses even with the card focused");
+  await p.keyboard.press("Escape");
+  check(await waitDialog(p, "Paused", false).then(() => true, () => false) && await coach("^Pick a disc"), "Esc unpauses back to the same step");
   await p.evaluate(() => document.querySelector('[data-tut="disc"] button')?.click());
   check(await coach("^Choose your line"), "tapping a disc in the rack moves on to the angle");
   await clickText(p, "^Hyzer");

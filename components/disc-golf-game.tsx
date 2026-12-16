@@ -2633,7 +2633,9 @@ export function DiscGolfGame() {
       // names, the leaderboard save box) and the disc/stance shortcuts would
       // fire on every keystroke.
       const t = e.target as HTMLElement | null;
-      if (t?.closest?.("[data-testid=tutorial]")) return; // the lesson card's own buttons
+      // The lesson card auto-focuses Next: Space/Enter press it natively; every other key
+      // (discs, B/F, arrows, P pause) still reaches the game below.
+      if ((e.key === " " || e.key === "Enter") && t?.closest?.("[data-testid=tutorial]")) return;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
       // Only swallow Space/Enter/arrows mid-round. On the menus they stay native,
       // so a focused button activates and the menu scrolls (Space used to start

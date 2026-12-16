@@ -34,7 +34,8 @@ export function TutorialCoach({ step, locate, onNext, onSkip }: {
     return () => cancelAnimationFrame(raf);
   }, [s]);
   const nextRef = useRef<HTMLButtonElement | null>(null);
-  useEffect(() => { nextRef.current?.focus({ preventScroll: true }); }, [step]);
+  const shown = vp.w > 0; // the card renders a frame after mount: focus Next once it exists
+  useEffect(() => { nextRef.current?.focus({ preventScroll: true }); }, [step, shown]);
   if (!s || !vp.w) return null;
 
   const last = step === TUTORIAL_STEPS.length - 1;
