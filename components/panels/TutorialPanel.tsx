@@ -7,7 +7,7 @@ import { btn } from "./ui";
 // How to Play: an auto-playing demo where an imaginary player takes on a hole
 // start to finish — pulling back to aim, throwing, switching discs and sinking
 // the putt. A small looping canvas animation; the caption tracks each step.
-export function TutorialPanel({ onClose }: { onClose: () => void }) {
+export function TutorialPanel({ onClose, onTry }: { onClose: () => void; onTry: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [caption, setCaption] = useState("An imaginary player takes on a hole…");
   const capRef = useRef("");
@@ -39,7 +39,8 @@ export function TutorialPanel({ onClose }: { onClose: () => void }) {
         <p className="hidden pointer-fine:block text-gray-400 text-xs leading-snug">
           No mouse needed: arrows aim and set power, Space throws, P pauses. A controller works too.
         </p>
-        <button type="button" onClick={onClose} className={`${btn} w-full`}>Got it ✓</button>
+        <button type="button" onClick={onTry} className={`${btn} w-full`}>Try it yourself: 1-hole lesson</button>
+        <button type="button" onClick={onClose} className="w-full min-h-11 rounded-lg border border-white/15 hover:border-white/35 text-white font-bold transition">Got it ✓</button>
       </div>
     </div>
   );

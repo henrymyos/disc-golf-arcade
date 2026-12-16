@@ -123,7 +123,7 @@ export const supabaseWrites = []; // "METHOD url" of any write aimed at Supabase
 
 // A fresh incognito-style context per group: clean localStorage, dark mode, the
 // network locked to this machine, and an optional stubbed gamepad.
-export async function open(urlPath, { width, height, pad = false }) {
+export async function open(urlPath, { width, height, pad = false, firstVisit = false, storage = {} }) {
   const ctx = await browser.createBrowserContext();
   const page = await ctx.newPage();
   await page.setViewport({ width, height, deviceScaleFactor: 1, isMobile: width < 500, hasTouch: false });
@@ -150,6 +150,12 @@ export async function open(urlPath, { width, height, pad = false }) {
     window.requestAnimationFrame = cb => setTimeout(() => cb(performance.now()), 16);
     window.cancelAnimationFrame = id => clearTimeout(id);
   });
+  // A fresh profile is a first visit, which now opens the tutorial lesson: every
+  // group but the tutorial's own first-visit checks starts as a returning player.
+  const seed = { ...(firstVisit ? {} : { "dga.tutorialSeen": "1" }), ...storage };
+  await page.evaluateOnNewDocument(kv => {
+    try { for (const [k, v] of Object.entries(kv)) if (localStorage.getItem(k) == null) localStorage.setItem(k, v); } catch { /* opaque origin */ }
+  }, seed);
   if (pad) {
     await page.evaluateOnNewDocument(() => {
       const pad = { id: "verify-pad", index: 0, connected: true, mapping: "standard", timestamp: 0, axes: [0, 0, 0, 0],

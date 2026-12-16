@@ -60,6 +60,8 @@ import { themeInk, treeStyleFor, drawBasket, drawTree, drawTrail, drawWeather, d
 import { Coin, hubCard, titleCardSm, GoalStar, Overlay, btn, ordinal } from "./panels/ui";
 import { HolePracticePicker } from "./panels/HolePracticePicker";
 import { TutorialPanel } from "./panels/TutorialPanel";
+import { TutorialCoach } from "./play/TutorialCoach";
+import { TUTORIAL_SEEN_KEY, TUTORIAL_STEPS, hasAuthSession, shouldAutoStartTutorial, tutorialHole, type TutorialTarget } from "@/lib/discgolf/tutorial";
 import { StatsPanel, GameStatsGrid } from "./panels/StatsPanel";
 import { LeaderboardPanel } from "./panels/LeaderboardPanel";
 import { CoursesPanel } from "./panels/CoursesPanel";
@@ -385,10 +387,16 @@ export function DiscGolfGame() {
   const runMiniPostRef = useRef<(res: { kind: "putt" | "target"; makes: number; best: number; points: number; coins: number }, c: BoardChoice | null, isActive: () => boolean) => Promise<void>>(async () => {});
   const [shareMsg, setShareMsg] = useState<string | null>(null); // transient share/copy confirmation (replay link, bottom)
   const [cardMsg, setCardMsg] = useState<string | null>(null); // same for the results Share button (top)
+  // First-visit lesson: index into TUTORIAL_STEPS while it runs, else null.
+  const [tutStep, setTutStep] = useState<number | null>(null);
+  const tutStepRef = useRef<number | null>(null);
+  useEffect(() => { tutStepRef.current = tutStep; }, [tutStep]);
+  const windBoxRef = useRef<{ x: number; y: number; w: number; h: number } | null>(null); // wind arrow, canvas px (coach ring)
   // Disc golf 101: a one-line rules tip, shown once per device per moment.
   const [tip, setTip] = useState<TipId | null>(null);
   const tipTimerRef = useRef(0);
   const offerTip = useCallback((candidates: TipId[]) => {
+    if (tutStepRef.current != null) return; // the lesson's coach card is already talking
     const id = claimTip(candidates);
     if (!id) return;
     window.clearTimeout(tipTimerRef.current);
@@ -1406,7 +1414,7 @@ export function DiscGolfGame() {
 
   // Practice a single hole: same engine, but nothing counts (no bests,
   // history, achievements, or leaderboard) — pure reps.
-  const startPractice = useCallback((m: Mode, holeIdx: number, seedOverride?: number, windMph: number | null = null) => {
+  const startPractice = useCallback((m: Mode, holeIdx: number, seedOverride?: number, windMph: number | null = null, holeOverride?: Hole) => {
     practiceWindRef.current = windMph;
     modeRef.current = m;
     if (!audioRef.current) {
@@ -1420,7 +1428,7 @@ export function DiscGolfGame() {
     // Tour venues are identified by their seed (the layout); Glendoveer/Winthrop
     // get a random seed for jittered pins.
     const seed = seedOverride ?? ((Math.random() * 1e9) | 0);
-    const built = buildRound(seed, m)[holeIdx];
+    const built = holeOverride ?? buildRound(seed, m)[holeIdx];
     const roundHoles = [windMph == null ? built : withWindMph(built, windMph)];
     const discIndex = validDiscIndex(discIndexRef.current, bagRef.current);
     discIndexRef.current = discIndex;
@@ -1441,6 +1449,26 @@ export function DiscGolfGame() {
     setScreen("playing");
     syncHud();
   }, [muted, musicVolume, syncHud]);
+
+  // The first-visit lesson: a practice hole (records nothing) with coach cards.
+  const startTutorial = useCallback(() => {
+    try { localStorage.setItem(TUTORIAL_SEEN_KEY, "1"); } catch { /* ignore */ }
+    setTutorialOpen(false);
+    startPractice("academy", 0, 0, null, tutorialHole());
+    tutStepRef.current = 0;
+    setTutStep(0);
+  }, [startPractice]);
+  // Brand-new signed-out visitors land in it (after loadLocal has read their rounds).
+  // The seen flag (set on start) is the run-once guard; the timer lets a dev
+  // StrictMode remount cancel the first try instead of closing its audio.
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      try {
+        if (shouldAutoStartTutorial({ seen: localStorage.getItem(TUTORIAL_SEEN_KEY) === "1", signedIn: hasAuthSession(localStorage), roundsPlayed: roundsPlayedRef.current, search: location.search, hash: location.hash })) startTutorial();
+      } catch { /* no storage: skip the lesson */ }
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [startTutorial]);
 
   // Putting / Target practice mini-game.
   const startMini = useCallback((kind: "putt" | "target") => {
@@ -2015,6 +2043,8 @@ export function DiscGolfGame() {
     } else {
       setLastReplay(null);
     }
+    // The lesson's hole is done: straight home, no results screen.
+    if (tutStepRef.current != null) { audioRef.current?.stopMusic(); setScreen("title"); return; }
     setReplayLink(null);
     setCoinReward(0);
     setRankedResult(null);
@@ -2377,6 +2407,30 @@ export function DiscGolfGame() {
     setScreen("title");
   }, [leaveLobby, applyAccountLook]);
 
+  // Lesson steps move on when the player uses the control a step is about, throws
+  // (throw step) or holes out (finish step); Next/Skip on the card do the rest.
+  const tutNext = useCallback(() => {
+    const at = tutStepRef.current;
+    if (at == null) return;
+    if (at >= TUTORIAL_STEPS.length - 1) { exitToHome(); return; }
+    tutStepRef.current = at + 1;
+    setTutStep(at + 1);
+  }, [exitToHome]);
+  const tutUsed = useCallback((t: TutorialTarget) => {
+    const st = tutStepRef.current == null ? null : TUTORIAL_STEPS[tutStepRef.current];
+    if (st?.target === t && !st.waitFor) tutNext();
+  }, [tutNext]);
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    if (tutStep == null) return;
+    if (screen === "title") { setTutStep(null); return; } // skipped, finished or left via the menu
+    const st = TUTORIAL_STEPS[tutStep];
+    const holed = screen === "holeComplete";
+    if (holed && st.id !== "done") setTutStep(TUTORIAL_STEPS.length - 1); // an ace skips "finish" too
+    else if (st.waitFor === "throw" && hud.throws > 0) setTutStep(tutStep + 1);
+  }, [tutStep, screen, hud]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
   // Submit the finished round to its leaderboard (auto-triggered when the
   // results screen shows). Signed-in players post under their account; guests
   // post under their chosen name, are asked once, or skipped.
@@ -2579,6 +2633,7 @@ export function DiscGolfGame() {
       // names, the leaderboard save box) and the disc/stance shortcuts would
       // fire on every keystroke.
       const t = e.target as HTMLElement | null;
+      if (t?.closest?.("[data-testid=tutorial]")) return; // the lesson card's own buttons
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
       // Only swallow Space/Enter/arrows mid-round. On the menus they stay native,
       // so a focused button activates and the menu scrolls (Space used to start
@@ -3547,6 +3602,7 @@ export function DiscGolfGame() {
         const elev = elevAt(hole, g.disc.y); // slope where the disc lies (zoned holes change mid-hole)
         const panY = oy + mh + 5;
         const panH = 48;
+        windBoxRef.current = { x: ox - 3, y: panY, w: mw + 6, h: 26 };
         ctx.fillStyle = "rgba(0,0,0,0.55)";
         ctx.fillRect(ox - 3, panY, mw + 6, panH);
 
@@ -4012,7 +4068,7 @@ export function DiscGolfGame() {
                 left 520px = title, bigger course art, profile and the Daily; right = the rest. */}
             <div className="w-full max-w-[300px] lg:max-w-[1120px] lg:mt-8 flex flex-col lg:flex-row lg:items-start lg:gap-12 items-center text-center pt-1 pb-1">
             <div className="w-full lg:w-[520px] lg:shrink-0 flex flex-col items-center">
-              {/* Title + the hero: the demo hole looping on its side (tee → basket) */}
+              {/* Title + the hero: the demo hole looping upright (tee at the bottom → basket) */}
               <div className="w-full flex flex-col items-center gap-2">
                 <h1 className="text-white font-black text-[30px] lg:text-[40px] lg:font-extrabold lg:tracking-[-0.02em] leading-none tracking-tight">
                   Disc Golf <span className="text-[#36D7B7]">Arcade</span>
@@ -4380,7 +4436,7 @@ export function DiscGolfGame() {
           );
         })()}
 
-        {tutorialOpen && <TutorialPanel onClose={() => setTutorialOpen(false)} />}
+        {tutorialOpen && <TutorialPanel onClose={() => setTutorialOpen(false)} onTry={startTutorial} />}
 
         {goalToast && <GoalToast goal={goalToast} />}
 
@@ -4710,12 +4766,33 @@ export function DiscGolfGame() {
           side={sideLayout?.right}
           activeBag={activeBag}
           discIndex={discIndex}
-          onSelectDisc={selectDisc}
+          onSelectDisc={(i) => { selectDisc(i); tutUsed("disc"); }}
           release={release}
-          onRelease={setRelease}
+          onRelease={(r) => { setRelease(r); tutUsed("angle"); }}
           throwStyle={throwStyle}
-          onThrowStyle={setThrowStyle}
+          onThrowStyle={(st) => { setThrowStyle(st); tutUsed("stance"); }}
           onMenu={openPauseMenu}
+        />
+      )}
+
+      {tutStep != null && (screen === "playing" || screen === "holeComplete") && !pauseMenu && (
+        <TutorialCoach
+          step={tutStep}
+          onNext={tutNext}
+          onSkip={exitToHome}
+          locate={(t) => {
+            if (t === "board" || t === "wind") {
+              const cv = canvasRef.current;
+              if (!cv) return null;
+              const r = cv.getBoundingClientRect();
+              if (t === "board") return { x: r.left, y: r.top, w: r.width, h: r.height };
+              const b = windBoxRef.current;
+              const kx = r.width / W, ky = r.height / H;
+              return b && { x: r.left + b.x * kx, y: r.top + b.y * ky, w: b.w * kx, h: b.h * ky };
+            }
+            const r = document.querySelector(`[data-tut="${t}"]`)?.getBoundingClientRect();
+            return r ? { x: r.left, y: r.top, w: r.width, h: r.height } : null;
+          }}
         />
       )}
 
