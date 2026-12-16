@@ -232,6 +232,8 @@ groups.modes = async size => {
       if (!ok) break;
       if (s === "STOP") ok = await p.waitForSelector("button[data-stop]", { timeout: 15_000 }).then(b => b.click()).then(() => true, () => false);
       else ok = await waitText(p, s, 15_000).then(() => clickText(p, s), () => false);
+      // Henry 2026-12-16: the Pro Tour plays whole courses only, no single holes.
+      if (ok && s === "STOP") check(await waitText(p, "^Play 18$", 15_000).then(() => p.evaluate(() => !document.querySelector("[data-testid=pt-holes] button") && ![...document.querySelectorAll("button")].some(b => /practice a hole/i.test(b.textContent))), () => false), "Pro Tour: course detail has no single-hole play");
     }
     const st = ok ? await nextState(p).catch(() => "timeout") : "menu";
     if (check(st === "aim", `${name} loads to the first tee${st === "aim" ? "" : ` (got ${st})`}`)) {
