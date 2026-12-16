@@ -271,6 +271,59 @@ groups.weekly = async size => {
   return p;
 };
 
+// First-visit tutorial: a fresh signed-out visitor lands in a one-hole lesson
+// that lights up the disc rack, angle, stance and wind, waits for a real drag
+// throw (started away from the disc) and the hole-out, then goes home having
+// recorded nothing. Returning, signed-in and Skip paths go straight home.
+groups.tutorial = async size => {
+  const p = await open("/", { ...size, firstVisit: true });
+  const coach = (re, timeout = T) => p.waitForFunction(r => new RegExp(r).test(document.querySelector('[data-testid="tutorial"] h2')?.textContent ?? ""), { timeout, polling: 50 }, re).then(() => true, () => false);
+  if (!check(await coach("^Welcome"), "fresh visitor lands in the lesson")) return p;
+  await clickText(p, "^Show me$");
+  check(await coach("^Pick a disc"), "step: pick a disc");
+  await p.evaluate(() => document.querySelector('[data-tut="disc"] button')?.click());
+  check(await coach("^Choose your line"), "tapping a disc in the rack moves on to the angle");
+  await clickText(p, "^Hyzer");
+  check(await coach("^Shot type"), "tapping Hyzer moves on to stance");
+  await clickText(p, "Forehand$");
+  check(await coach("^Check the wind"), "tapping Forehand moves on to the wind");
+  const ring = await p.waitForFunction(() => !!document.querySelector('[data-testid="tutorial"] .border-2'), { timeout: 5000, polling: 50 }).then(() => true, () => false);
+  check(ring, "the wind arrow is ringed");
+  await clickText(p, "^Next$");
+  check(await coach("^Throw it"), "step: throw it");
+  // A real drag, pressed well away from the disc: "drag from anywhere".
+  await p.waitForFunction(() => window.__dga.lie()?.phase === "aim", { timeout: T, polling: 50 });
+  const c = await p.evaluate(() => { const r = document.querySelector("canvas:not([data-attract])").getBoundingClientRect(); return { x: r.left + r.width * 0.3, y: r.top + r.height * 0.25, h: r.height }; });
+  await p.mouse.move(c.x, c.y); await p.mouse.down(); await p.mouse.move(c.x + 10, c.y + c.h * 0.3, { steps: 12 }); await p.mouse.up();
+  check(await coach("^Finish the hole"), "a drag started away from the disc throws and moves on");
+  let holed = false;
+  for (let i = 0; i < 25 && !holed; i++) {
+    const st = await nextState(p).catch(() => "timeout");
+    if (st === "card") holed = true; else if (st === "aim") await planAndThrow(p); else break;
+  }
+  check(holed && await coach("^You're ready"), "holing out shows the lesson-complete card");
+  await clickText(p, "^Start playing$");
+  check(await waitText(p, "^Single Player$").then(() => true, () => false), "Start playing goes home");
+  const keys = await p.evaluate(() => Object.keys(localStorage));
+  const recorded = keys.filter(k => /hist|lifetime|best|daily|streak|coin|wallet|resume|ghost|ach/i.test(k));
+  check(recorded.length === 0, `lesson records no rounds, bests, coins or Daily${recorded.length ? ": " + recorded.join(", ") : ""}`);
+  await p.reload(); await waitText(p, "^Single Player$").catch(() => {});
+  check(!(await p.$('[data-testid="tutorial"]')), "a returning visitor goes straight home");
+  await clickText(p, "^New here\\? Watch How to Play$");
+  await clickText(p, "^Try it yourself");
+  check(await coach("^Welcome"), "How to Play › Try it yourself replays the lesson");
+  await clickText(p, "^Skip tutorial$");
+  check(await waitText(p, "^Single Player$").then(() => true, () => false), "Skip tutorial goes home");
+  check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.slice(0, 3).join(" | ") : ""}`);
+  // Signed in (a stored Supabase session) on a fresh device: no lesson.
+  const q = await open("/", { ...size, firstVisit: true, storage: { "sb-127-auth-token": "{}" } });
+  await waitText(q, "^Single Player$").catch(() => {});
+  await new Promise(r => setTimeout(r, 300));
+  check(!(await q.$('[data-testid="tutorial"]')), "a signed-in player isn't shown the lesson");
+  await q.ctx.close().catch(() => {});
+  return p;
+};
+
 // ── main ────────────────────────────────────────────────────────────────
 const argv = process.argv.slice(2);
 const full = argv.includes("--full");

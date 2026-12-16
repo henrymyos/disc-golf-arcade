@@ -32,7 +32,7 @@ export function ControlPanel({ side, activeBag, discIndex, onSelectDisc, release
             {`${ADV_DISCS[discIndex]?.brand ?? ""} ${ADV_DISCS[discIndex]?.name ?? ""}`}
           </span>
         </div>
-        <div className="flex gap-1.5 -mx-1 px-1">
+        <div className="flex gap-1.5 -mx-1 px-1" data-tut="disc">
           {activeBag.map((key) => {
             const d = discByKey(key);
             if (!d) return null;
@@ -57,7 +57,7 @@ export function ControlPanel({ side, activeBag, discIndex, onSelectDisc, release
         {/* Release angle */}
         <div className={side ? "flex flex-wrap items-center gap-x-2 gap-y-1" : "flex items-center gap-2"}>
           <span className={`${side ? "w-full" : "w-12 shrink-0"} text-[10px] font-bold uppercase tracking-[0.1em] text-gray-500`}>Angle</span>
-          <div className="flex-1 flex gap-1 bg-[#0f1117] border border-white/10 rounded-lg p-1">
+          <div className="flex-1 flex gap-1 bg-[#0f1117] border border-white/10 rounded-lg p-1" data-tut="angle">
             {([
               { key: "hyzer", label: "Hyzer ⤸" },
               { key: "flat", label: "Flat" },
@@ -81,7 +81,7 @@ export function ControlPanel({ side, activeBag, discIndex, onSelectDisc, release
         {/* Stance + mute */}
         <div className={side ? "flex flex-wrap items-center gap-x-2 gap-y-1" : "flex items-center gap-2"}>
           <span className={`${side ? "w-full" : "w-12 shrink-0"} text-[10px] font-bold uppercase tracking-[0.1em] text-gray-500`}>Stance</span>
-          <div className="flex-1 flex gap-1 bg-[#0f1117] border border-white/10 rounded-lg p-1">
+          <div className="flex-1 flex gap-1 bg-[#0f1117] border border-white/10 rounded-lg p-1" data-tut="stance">
             {([
               { key: "BH", label: "Backhand ◄" },
               { key: "FH", label: "► Forehand" },
