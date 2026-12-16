@@ -12,7 +12,7 @@ import { useMinuteClock } from "../menu/WeeklyStopCard";
 
 // Browse the global (Supabase) leaderboard for any course from the title
 // screen. The Weekly Tour Stop and the Daily reset; the fixed courses are all-time.
-export function LeaderboardPanel({ onClose }: { onClose: () => void }) {
+export function LeaderboardPanel({ onClose, initialDaily = false }: { onClose: () => void; initialDaily?: boolean }) {
   // Daily first, then the two fixed venues, then every pro-tour course on the app.
   type Board = { label: string; courseKey: string; par: number; daily?: boolean; week?: number; end?: number };
   const [boards] = useState<Board[]>(() => {
@@ -28,7 +28,7 @@ export function LeaderboardPanel({ onClose }: { onClose: () => void }) {
       ...TOUR_COURSE_INFOS.map((c) => ({ label: c.name, courseKey: `tour-${c.seed}`, par: c.par })),
     ];
   });
-  const [pick, setPick] = useState<Board>(boards[0]);
+  const [pick, setPick] = useState<Board>(() => (initialDaily && boards.find((b) => b.daily)) || boards[0]);
   const [rows, setRows] = useState<ArcadeScore[] | null>(null);
   // Last week's Tour Stop winner, shown under the weekly board.
   const [lastWinner, setLastWinner] = useState<{ row: ArcadeScore; name: string; par: number } | null>(null);
