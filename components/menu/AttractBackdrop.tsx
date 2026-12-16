@@ -75,8 +75,9 @@ export function AttractBackdrop() {
       height={STRIP_H}
       data-attract
       aria-hidden
-      // Short phones (<= 760 px tall, e.g. 360x740, 375x667): drop the column so the home menu fits.
-      className="pointer-events-none block h-[168px] lg:h-[300px] w-auto max-lg:[@media(max-height:760px)]:hidden"
+      // Phones keep the old sideways strip's 122 px height so the 390x844 home still fits
+      // with the Support link; short phones (<= 760 px tall) drop it entirely.
+      className="pointer-events-none block h-[122px] lg:h-[300px] w-auto max-lg:[@media(max-height:760px)]:hidden"
       style={{
         imageRendering: "pixelated",
         aspectRatio: `${STRIP_W} / ${STRIP_H}`,

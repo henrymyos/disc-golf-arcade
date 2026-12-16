@@ -22,6 +22,9 @@ export const SAFE_ENV = {
   SUPABASE_SERVICE_ROLE_KEY: "dead",
   NEXT_TELEMETRY_DISABLED: "1",
 };
+// Dev server only (tests/support.test.ts reads the unset default): production sets a
+// support URL, and its home link takes ~45 px on phones, so check the home fit with it on.
+const SERVER_ENV = { ...SAFE_ENV, NEXT_PUBLIC_SUPPORT_URL: "https://example.com/support" };
 
 const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 export const OUT = path.join("/private/tmp/dga-verify", stamp);
@@ -75,7 +78,7 @@ export async function startServer() {
   const out = fs.openSync(path.join(OUT, "next-dev.out"), "w");
   // detached = its own process group, so stopServer() takes next's workers down too.
   server = spawn(path.join(ROOT, "node_modules", ".bin", "next"), ["dev", "-p", String(PORT), "-H", "127.0.0.1"],
-    { cwd: ROOT, env: SAFE_ENV, detached: true, stdio: ["ignore", out, out] });
+    { cwd: ROOT, env: SERVER_ENV, detached: true, stdio: ["ignore", out, out] });
   const deadline = Date.now() + 90_000;
   while (Date.now() < deadline) {
     if (server.exitCode != null) throw new Error(`next dev exited (${server.exitCode}); see ${OUT}/next-dev.out`);
