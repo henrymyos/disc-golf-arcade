@@ -21,6 +21,8 @@ export const SAFE_ENV = {
   NEXT_PUBLIC_SUPABASE_ANON_KEY: "dead",
   SUPABASE_SERVICE_ROLE_KEY: "dead",
   NEXT_TELEMETRY_DISABLED: "1",
+  // Production sets it, and its home link takes ~45 px on phones: check the home fit with it on.
+  NEXT_PUBLIC_SUPPORT_URL: "https://example.com/support",
 };
 
 const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
