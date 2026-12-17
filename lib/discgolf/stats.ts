@@ -14,6 +14,16 @@ export const C1_FT = 33;
 export const C2_FT = 66;
 export const TAP_IN_FT = 10;
 
+// Parked: a throw from outside C1 that comes to rest at a tap-in. It must stop where
+// the next throw starts: an OB throw ends at the line and the next one starts at the
+// drop lie, which can sit within 10 ft without the throw ever getting there.
+export function isParked(path: Vec[], next: Vec[] | undefined, basket: Vec): boolean {
+  const end = path[path.length - 1], start = next?.[0];
+  if (!path.length || !end || !start) return false;
+  const ft = (p: Vec) => pxToFeet(distBetween(p, basket));
+  return ft(path[0]) > C1_FT && ft(end) <= TAP_IN_FT && distBetween(end, start) < 0.5;
+}
+
 export const emptyStats = (): RoundStats => ({ c1x: [0, 0], c2: [0, 0], parked: 0, penalties: 0 });
 
 export function roundStats(paths: Vec[][][], holes: { basket: Vec }[], scores: number[]): RoundStats {
@@ -28,7 +38,7 @@ export function roundStats(paths: Vec[][][], holes: { basket: Vec }[], scores: n
       const from = ft(path[0]);
       if (from > TAP_IN_FT && from <= C1_FT) { s.c1x[1]++; if (made) s.c1x[0]++; }
       else if (from > C1_FT && from <= C2_FT) { s.c2[1]++; if (made) s.c2[0]++; }
-      if (!made && from > C1_FT && ft(shots[k + 1][0]) <= TAP_IN_FT) s.parked++;
+      if (!made && isParked(path, shots[k + 1], hole.basket)) s.parked++;
     });
     s.penalties += Math.max(0, scores[i] - shots.length);
   });

@@ -21,6 +21,12 @@ describe("roundMastery", () => {
     expect(roundMastery(paths, discs, [B, B, B], [2, 1, 2])).toEqual({ teebird: 1 + 2, aviar: 1, destroyer: 1 + 10, buzzz: 2 + 2 });
   });
 
+  it("an OB throw dropped at a tap-in isn't parked", () => {
+    // teebird goes OB at the line 40 px out; the drop lie is 4 px (7 ft) from the pin.
+    const paths = [[shot(200, 40), shot(4, 0)]];
+    expect(roundMastery(paths, [["teebird", "aviar"]], [B], [3])).toEqual({ teebird: 1, aviar: 1 });
+  });
+
   it("caps throw points at 15 per disc per round, bonuses on top", () => {
     const holes = Array.from({ length: 18 }, () => B);
     const paths = holes.map(() => [shot(200, 30), shot(30, 0)]); // 30 px = 54 ft: every make is from outside C1
