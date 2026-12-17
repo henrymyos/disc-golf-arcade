@@ -18,13 +18,13 @@ describe("roundMastery", () => {
       [shot(200, 40), shot(40, 0)], // buzzz lays up, then makes it from 72 ft
     ];
     const discs = [["teebird", "aviar"], ["destroyer"], ["buzzz", "buzzz"]];
-    expect(roundMastery(paths, discs, [B, B, B], [2, 1, 2])).toEqual({ teebird: 1 + 2, aviar: 1, destroyer: 1 + 10, buzzz: 2 + 2 });
+    expect(roundMastery(paths, discs, [B, B, B], [2, 1, 2])).toEqual({ teebird: 3 + 2, aviar: 1, destroyer: 3 + 10, buzzz: 3 + 1 + 2 });
   });
 
   it("an OB throw dropped at a tap-in isn't parked", () => {
     // teebird goes OB at the line 40 px out; the drop lie is 4 px (7 ft) from the pin.
     const paths = [[shot(200, 40), shot(4, 0)]];
-    expect(roundMastery(paths, [["teebird", "aviar"]], [B], [3])).toEqual({ teebird: 1, aviar: 1 });
+    expect(roundMastery(paths, [["teebird", "aviar"]], [B], [3])).toEqual({ teebird: 3, aviar: 1 });
   });
 
   it("caps throw points at 15 per disc per round, bonuses on top", () => {
@@ -32,6 +32,13 @@ describe("roundMastery", () => {
     const paths = holes.map(() => [shot(200, 30), shot(30, 0)]); // 30 px = 54 ft: every make is from outside C1
     const discs = holes.map(() => ["aviar", "aviar"]);
     expect(roundMastery(paths, discs, holes, holes.map(() => 2))).toEqual({ aviar: 15 + 18 * 2 });
+  });
+
+  it("a tee throw counts 3 toward the cap: 5 drives reach the 15 a putter gets", () => {
+    const holes = Array.from({ length: 6 }, () => B);
+    const paths = holes.map(() => [shot(200, 30), shot(30, 15), shot(15, 0)]);
+    const discs = holes.map(() => ["destroyer", "buzzz", "aviar"]);
+    expect(roundMastery(paths, discs, holes, holes.map(() => 3))).toEqual({ destroyer: 15, buzzz: 6, aviar: 6 });
   });
 
   it("skips holes with no recorded throws (resumed rounds) or a disc list that doesn't line up", () => {
