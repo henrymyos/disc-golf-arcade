@@ -3,7 +3,7 @@
 // looks only (rim colour, a gold finish, a title); flight never changes.
 // Pure, so finishGame, the panels and the tests share one source of truth.
 import { distBetween, pxToFeet, type Vec } from "./engine";
-import { C1_FT, TAP_IN_FT } from "./stats";
+import { C1_FT, isParked } from "./stats";
 
 export type DiscMastery = Record<string, number>; // disc key → lifetime points
 
@@ -33,7 +33,7 @@ export function masteryTier(points: number): number {
 // throw on hole h and `discs[h]` the disc key of each throw (same order). Each
 // hole ends by holing out, so its last path is the make (as in roundStats).
 //   +1 per throw (max 15 per disc per round) · +2 make from outside C1 (> 33 ft)
-//   +2 parked: from outside C1 to a tap-in (≤ 10 ft) · +10 ace (instead of the +2)
+//   +2 parked: from outside C1 to rest at a tap-in (≤ 10 ft; not an OB drop) · +10 ace (instead of the +2)
 export function roundMastery(paths: Vec[][][], discs: string[][], holes: { basket: Vec }[], scores: number[]): DiscMastery {
   const throws: DiscMastery = {}, bonus: DiscMastery = {};
   holes.forEach((hole, i) => {
@@ -50,7 +50,7 @@ export function roundMastery(paths: Vec[][][], discs: string[][], holes: { baske
       let b = 0;
       if (made && k === 0 && scores[i] === 1) b = MASTERY_POINTS.ace;
       else if (made && from > C1_FT) b = MASTERY_POINTS.longMake;
-      else if (!made && from > C1_FT && shots[k + 1]?.length && ft(shots[k + 1][0]) <= TAP_IN_FT) b = MASTERY_POINTS.parked;
+      else if (!made && isParked(path, shots[k + 1], hole.basket)) b = MASTERY_POINTS.parked;
       if (b) bonus[key] = (bonus[key] ?? 0) + b;
     });
   });

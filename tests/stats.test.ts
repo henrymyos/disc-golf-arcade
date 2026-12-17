@@ -23,6 +23,13 @@ describe("roundStats (synthetic roundPaths)", () => {
     expect(s.penalties).toBe(1);
   });
 
+  it("doesn't count an OB throw as parked when the drop lie is a tap-in", () => {
+    // Drive crosses OB 50 ft out; the drop lie is 5 ft from the pin.
+    const s = roundStats([[shot(300, 50), shot(5, 0)]], [{ basket }], [3]);
+    expect(s.parked).toBe(0);
+    expect(s.penalties).toBe(1);
+  });
+
   it("skips holes with no recorded paths (resumed rounds)", () => {
     const s = roundStats([[], [shot(40, 0)]], [{ basket }, { basket }], [3, 1]);
     expect(s).toEqual({ c1x: [0, 0], c2: [1, 1], parked: 0, penalties: 0 });
