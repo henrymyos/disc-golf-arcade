@@ -20,7 +20,10 @@ export const DIAMOND_TIER = 3;
 // Tuned 2026-12-16 from Nova's guesses (+5 make, +4 parked, +25 ace): in real play a
 // make from outside C1 ends most holes (verify bot: 16 of 18; Henry's Dailies: 9 aces
 // in 54 holes), so those rates put a disc at Gold in ~10 rounds instead of ~25.
-export const MASTERY_POINTS = { throw: 1, throwCap: 15, longMake: 2, parked: 2, ace: 10 } as const;
+// Tuned 2026-12-17 (tests/mastery-balance.sim.test.ts, 40 rounds x 3 skills): a tee throw
+// counts 3 toward the cap. At 1 a driver (mostly tee shots, ~5-9 a round) sat at 7-12 points
+// and needed 125-210 rounds for Diamond; now ~14-17 (Diamond ~90-120). Putter/mid already hit the cap.
+export const MASTERY_POINTS = { throw: 1, teeThrow: 3, throwCap: 15, longMake: 2, parked: 2, ace: 10 } as const;
 
 // Highest tier index reached (−1 = none yet).
 export function masteryTier(points: number): number {
@@ -32,7 +35,7 @@ export function masteryTier(points: number): number {
 // Points per disc for one finished round. `paths[h]` holds one flight path per
 // throw on hole h and `discs[h]` the disc key of each throw (same order). Each
 // hole ends by holing out, so its last path is the make (as in roundStats).
-//   +1 per throw (max 15 per disc per round) · +2 make from outside C1 (> 33 ft)
+//   +1 per throw, +3 off the tee (max 15 per disc per round) · +2 make from outside C1 (> 33 ft)
 //   +2 parked: from outside C1 to rest at a tap-in (≤ 10 ft; not an OB drop) · +10 ace (instead of the +2)
 export function roundMastery(paths: Vec[][][], discs: string[][], holes: { basket: Vec }[], scores: number[]): DiscMastery {
   const throws: DiscMastery = {}, bonus: DiscMastery = {};
@@ -44,7 +47,7 @@ export function roundMastery(paths: Vec[][][], discs: string[][], holes: { baske
     shots.forEach((path, k) => {
       const key = keys[k];
       if (!key || !path.length) return;
-      throws[key] = (throws[key] ?? 0) + MASTERY_POINTS.throw;
+      throws[key] = (throws[key] ?? 0) + (k === 0 ? MASTERY_POINTS.teeThrow : MASTERY_POINTS.throw);
       const made = k === shots.length - 1;
       const from = ft(path[0]);
       let b = 0;

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ADV_DISCS, DISC_PRICE, isDiscUnlocked, BAG_MAX, discByKey } from "@/lib/discgolf/engine";
 import { Coin } from "./ui";
 import { FlightShapeCard } from "./FlightShapeCard";
-import { MASTERY_TIERS, MASTERY_POINTS, masteryProgress, type DiscMastery, type MasteryGain } from "@/lib/discgolf/mastery";
+import { MASTERY_TIERS, MASTERY_POINTS, masteryProgress, masteryTier, type DiscMastery, type MasteryGain } from "@/lib/discgolf/mastery";
 
 // Disc colour dot wearing its mastery rim (none below Bronze).
 function DiscDot({ color, points }: { color: string; points: number }) {
@@ -12,23 +12,32 @@ function DiscDot({ color, points }: { color: string; points: number }) {
   return <span className="w-3 h-3 rounded-full shrink-0" style={{ background: color, boxShadow: t >= 0 ? `0 0 0 2px #0f1117, 0 0 0 3.5px ${MASTERY_TIERS[t].color}` : undefined }} />;
 }
 
-// Results screen: "Buzzz +28 · Silver!" per disc thrown, tier-ups first, and the
-// tier coins popping in under them.
-export function MasteryLine({ gains, coins }: { gains: MasteryGain[]; coins: number }) {
-  const rows = [...gains].sort((a, b) => (b.tierUp ?? -1) - (a.tierUp ?? -1) || b.gained - a.gained);
+// Results screen: a line of its own for each disc that reached a tier ("Buzzz
+// reached Gold · +500"), then "Mastery Buzzz +28 · Aviar +16" for every disc thrown.
+export function MasteryLine({ gains }: { gains: MasteryGain[] }) {
+  const rows = [...gains].sort((a, b) => b.gained - a.gained);
+  const ups = gains.filter((g) => g.tierUp != null).sort((a, b) => b.tierUp! - a.tierUp!);
   return (
     <div className="mt-1 text-xs" data-testid="mastery-line">
+      {ups.map((g) => {
+        const t = MASTERY_TIERS[g.tierUp!], from = masteryTier(g.points - g.gained);
+        const coins = MASTERY_TIERS.slice(from + 1, g.tierUp! + 1).reduce((a, x) => a + x.coins, 0);
+        const name = discByKey(g.key)?.name ?? g.key;
+        return (
+          <p key={g.key} data-testid="mastery-tierup" className="font-bold text-sm mb-0.5 motion-safe:animate-[place-pop_0.6s_ease-out_both]" style={{ color: t.color }}>
+            {name} reached {t.name}{coins > 0 ? <> · +{coins} <Coin /></> : ` · ${name} Master`}
+          </p>
+        );
+      })}
       <p className="text-gray-300">
         <span className="text-gray-500">Mastery </span>
         {rows.map((g, i) => (
           <span key={g.key} className="whitespace-nowrap">
             {i > 0 && <span className="text-gray-600"> · </span>}
             {discByKey(g.key)?.name ?? g.key} <span className="font-mono">+{g.gained}</span>
-            {g.tierUp != null && <span className="font-bold" style={{ color: MASTERY_TIERS[g.tierUp].color }}> {MASTERY_TIERS[g.tierUp].name}!</span>}
           </span>
         ))}
       </p>
-      {coins > 0 && <p className="text-[#f5d24a] font-bold mt-0.5 motion-safe:animate-[place-pop_0.6s_ease-out_both]">+{coins} <Coin /> mastery reward</p>}
     </div>
   );
 }
@@ -51,7 +60,7 @@ export function MasteryCard({ name, points }: { name: string; points: number }) 
           </li>
         ))}
       </ul>
-      <p className="text-gray-500 mt-1.5">Earn in counting rounds: +1 a throw (15 max), +{MASTERY_POINTS.parked} parked, +{MASTERY_POINTS.longMake} make from outside C1, +{MASTERY_POINTS.ace} ace. Looks only, flight never changes.</p>
+      <p className="text-gray-500 mt-1.5">Earn in counting rounds: +1 a throw, +{MASTERY_POINTS.teeThrow} off the tee (15 max), +{MASTERY_POINTS.parked} parked, +{MASTERY_POINTS.longMake} make from outside C1, +{MASTERY_POINTS.ace} ace. Looks only, flight never changes.</p>
     </div>
   );
 }
@@ -122,12 +131,21 @@ export function BagPanel({ bag, unlocked, owned, level, mastery = {}, onAdd, onR
       {bar(d.key)}
     </button>
   );
-  // Thin mastery bar toward the next tier (full and tier-coloured at Diamond).
+  // Tier in words at the end of the bar: a 1.5 px rim alone can't tell silver from white at 390 px.
+  const tierText = (key: string) => {
+    const pts = mastery[key] ?? 0, t = masteryTier(pts);
+    if (pts <= 0) return null;
+    return <span aria-hidden className="shrink-0 text-[10px] font-bold leading-none" style={{ color: t >= 0 ? MASTERY_TIERS[t].color : "#878f9e" }}>{t >= 0 ? `${MASTERY_TIERS[t].name} · ${pts}` : `${pts} pts`}</span>;
+  };
+  // Thin mastery bar toward the next tier, in the CURRENT tier's colour (grey below Bronze; full at Diamond).
   const bar = (key: string) => {
     const pts = mastery[key] ?? 0, { tier, next, frac } = masteryProgress(pts);
     return (
-      <span role="img" aria-label={`Mastery ${pts} points${tier >= 0 ? `, ${MASTERY_TIERS[tier].name}` : ""}${next ? `, next ${next.name} at ${next.points}` : ""}`} className="mt-1 block h-1 rounded bg-white/10 overflow-hidden">
-        <span className="block h-full rounded" style={{ width: `${Math.round(frac * 100)}%`, background: (next ?? MASTERY_TIERS[tier]).color }} />
+      <span className="mt-1 flex items-center gap-2">
+        <span role="img" aria-label={`Mastery ${pts} points${tier >= 0 ? `, ${MASTERY_TIERS[tier].name}` : ""}${next ? `, next ${next.name} at ${next.points}` : ""}`} className="block flex-1 h-1 rounded bg-white/10 overflow-hidden">
+          <span className="block h-full rounded" style={{ width: `${Math.round(frac * 100)}%`, background: tier >= 0 ? MASTERY_TIERS[tier].color : "#878f9e" }} />
+        </span>
+        {tierText(key)}
       </span>
     );
   };

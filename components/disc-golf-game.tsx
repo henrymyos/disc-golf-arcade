@@ -4913,7 +4913,7 @@ export function DiscGolfGame() {
                 {coinReward > 0 && (
                   <p className="text-[#f5d24a] text-sm font-bold mt-1">+{coinReward} <Coin /></p>
                 )}
-                {masteryResult && <MasteryLine gains={masteryResult.gains} coins={masteryResult.coins} />}
+                {masteryResult && <MasteryLine gains={masteryResult.gains} />}
               </>)}
               {/* Share right under the score, above the fold on phones: the moment
                   a player is most likely to share. A challenge round shares as
