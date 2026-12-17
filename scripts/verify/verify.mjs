@@ -119,6 +119,11 @@ groups.round = async size => {
   check(res.title, "results say \"Round complete!\"");
   check(res.holes === holes.size, `hole count matches the course (results ${res.holes}, played ${holes.size})`);
   check(Number.isFinite(res.total) && res.total >= throws && res.total < 6 * res.holes, `total strokes ${res.total} finite, >= ${throws} throws, < ${6 * res.holes}`);
+  // Disc Mastery: the round credits points to the discs thrown, saved and shown in one line.
+  const m = await p.evaluate(() => ({ line: document.querySelector('[data-testid="mastery-line"]')?.textContent.trim() ?? null, store: JSON.parse(localStorage.getItem("discgolf.mastery.v1") || "{}"), last: JSON.parse(localStorage.getItem("discgolf.history.v1") || "[]").at(-1) }));
+  const pts = Object.values(m.store).reduce((a, b) => a + b, 0);
+  log(`[${size.width}] mastery after one round (${throws} throws, aces ${m.last?.scores?.filter(x => x === 1).length}, stats ${JSON.stringify(m.last?.stats)}): ${JSON.stringify(m.store)}`);
+  check(!!m.line && pts >= Object.keys(m.store).length && Object.keys(m.store).every(k => m.line.includes(`+${m.store[k]}`)), `results mastery line matches the saved points ("${(m.line ?? "missing").slice(0, 60)}", ${pts} pts)`);
   // A first round can queue several level-ups (pick a disc each); then the leaderboard
   // name prompt shows. Press Skip, which posts nothing.
   let skip = false;
@@ -155,6 +160,44 @@ groups.round = async size => {
     check(opened && closed, "tapping the achievements line expands it, tapping again folds it");
   }
   check(p.errors.length === 0, `0 console errors over the round${p.errors.length ? ": " + p.errors.slice(0, 3).join(" | ") : ""}`);
+  return p;
+};
+
+// Disc Mastery screens on a seeded save: bag rims + bars, the disc card, the profile line.
+groups.mastery = async size => {
+  const storage = {
+    "discgolf.owned.v1": JSON.stringify(["teebird", "destroyer", "zone"]),
+    "discgolf.bag.v1": JSON.stringify(["aviar", "buzzz", "teebird", "destroyer", "zone"]),
+    "discgolf.mastery.v1": JSON.stringify({ aviar: 1600, buzzz: 820, teebird: 350, destroyer: 120, zone: 40 }),
+  };
+  const p = await open("/", { ...size, storage });
+  await waitText(p, "^Single Player$");
+  await p.evaluate(() => [...document.querySelectorAll("button[aria-label]")].find(b => b.getAttribute("aria-label").split(",")[0] === "Bag")?.click());
+  check(await waitText(p, "^Your Bag", 5000).then(() => true, () => false), "Bag opens");
+  const bag = await p.evaluate(() => {
+    const bars = [...document.querySelectorAll('[role="img"][aria-label^="Mastery"]')];
+    const rows = bars.map(b => b.closest("button"));
+    return {
+      labels: bars.map(b => b.getAttribute("aria-label")),
+      minH: Math.min(...rows.map(r => r.getBoundingClientRect().height)),
+      rims: rows.filter(r => r.parentElement.querySelector("span.rounded-full")?.style.boxShadow).length,
+      sw: document.documentElement.scrollWidth, iw: innerWidth,
+    };
+  });
+  check(bag.labels.length === 5 && /1600 points, Diamond$/.test(bag.labels[0]) && /820 points, Gold, next Diamond at 1500/.test(bag.labels[1]), `bag rows carry mastery bars (${bag.labels.slice(0, 2).join(" | ")})`);
+  check(bag.rims === 4, `rims on the 4 discs at Bronze or better (found ${bag.rims})`);
+  check(bag.minH >= 44, `disc row tap targets >= 44 px (min ${Math.round(bag.minH)})`);
+  check(bag.sw <= bag.iw, `no horizontal overflow (${bag.sw} <= ${bag.iw})`);
+  await clickText(p, "^Teebird");
+  const card = await p.evaluate(() => document.body.innerText);
+  check(/Silver mastery/.test(card) && /350 pts/.test(card) && /Next: Gold at 750/.test(card) && /gold finish in flight/.test(card), "disc card: tier, points, next tier and each tier's reward");
+  await p.screenshot({ path: path.join(OUT, `${size.width}-mastery-bag.png`) });
+  await p.evaluate(() => document.querySelector('button[aria-label="Close"]')?.click());
+  await clickText(p, "^🥏");
+  const prof = await waitText(p, "^Discs mastered:", 5000).then(() => p.evaluate(() => document.body.innerText), () => "");
+  check(/Discs mastered: 2 of 20 \(Gold\+\)/.test(prof), "profile: \"Discs mastered: 2 of 20 (Gold+)\"");
+  check(/💠 Aviar Master/.test(prof), "profile: Diamond title \"Aviar Master\"");
+  check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.slice(0, 3).join(" | ") : ""}`);
   return p;
 };
 

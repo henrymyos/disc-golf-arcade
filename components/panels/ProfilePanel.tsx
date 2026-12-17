@@ -6,14 +6,16 @@ import {
   AVATARS, DEFAULT_AVATAR, avatarUnlocked, playerXp, levelFromXp, type PlayerProfile,
 } from "@/lib/discgolf/profile";
 import {
-  TOTAL_PAR, WINTHROP_PAR, OLYMPUS_PAR, ACHIEVEMENTS, BAG_MAX, type Achievement,
+  TOTAL_PAR, WINTHROP_PAR, OLYMPUS_PAR, ACHIEVEMENTS, BAG_MAX, ADV_DISCS, discByKey, type Achievement,
 } from "@/lib/discgolf/engine";
 import { Coin } from "./ui";
+import { countAtTier, GOLD_TIER, DIAMOND_TIER, MASTERY_TIERS, type DiscMastery } from "@/lib/discgolf/mastery";
+
 import { focusAndRestore } from "@/lib/discgolf/gamepad";
 
 
 // Player profile — pick an avatar, set a name, see your level and badges.
-export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, bestScore, winthropBest, olympusBest, bagCount, onSave, onBuyAvatar, onBag, onShop, onStats, hasAuth, user, onAccount, onSignOut, onClose }: {
+export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, bestScore, winthropBest, olympusBest, bagCount, mastery = {}, onSave, onBuyAvatar, onBag, onShop, onStats, hasAuth, user, onAccount, onSignOut, onClose }: {
   profile: PlayerProfile;
   coins: number;
   owned: string[];
@@ -23,6 +25,7 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
   winthropBest: number | null;
   olympusBest: number | null;
   bagCount: number;
+  mastery?: DiscMastery;
   onSave: (p: PlayerProfile) => void;
   onBuyAvatar: (key: string, price: number) => void;
   onBag: () => void;
@@ -38,6 +41,9 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
   const lvl = levelFromXp(playerXp(roundsPlayed, unlocked.length, discsOwned));
   const pct = lvl.need ? Math.round((lvl.into / lvl.need) * 100) : 100;
   const over = (n: number) => (n === 0 ? "E" : n > 0 ? `+${n}` : `${n}`);
+  // Diamond discs earn a "<Disc> Master" title; the most-thrown one shows.
+  const topDiamond = Object.entries(mastery).filter(([, p]) => p >= MASTERY_TIERS[DIAMOND_TIER].points).sort((a, b) => b[1] - a[1])[0];
+  const title = topDiamond ? `${discByKey(topDiamond[0])?.name ?? topDiamond[0]} Master` : null;
   const [badgeInfo, setBadgeInfo] = useState<Achievement | null>(null); // tapped badge → its how-to-earn card
   return (
     <div className="absolute inset-0 z-30 overflow-y-auto bg-[#0f1117]/95 backdrop-blur-sm px-4 pt-[max(env(safe-area-inset-top),1rem)] pb-[max(env(safe-area-inset-bottom),1rem)] flex items-start justify-center rounded-lg">
@@ -65,6 +71,8 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
             <div className="mt-1 h-1.5 bg-white/10 rounded overflow-hidden">
               <div className="h-full bg-[#36D7B7] rounded" style={{ width: `${pct}%` }} />
             </div>
+            {title && <p className="text-[11px] font-bold mt-1" style={{ color: MASTERY_TIERS[DIAMOND_TIER].color }}>💠 {title}</p>}
+            <p className="text-gray-400 text-[11px] mt-1" data-testid="discs-mastered">Discs mastered: {countAtTier(mastery, GOLD_TIER)} of {ADV_DISCS.length} (Gold+)</p>
           </div>
         </div>
 
