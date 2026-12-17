@@ -970,6 +970,10 @@ const ACHIEVEMENTS: Achievement[] = [
   { id: "veteran", name: "Veteran", emoji: "🎖", desc: "Finish 25 rounds", coins: 150 },
   { id: "centurion", name: "Centurion", emoji: "💯", desc: "Finish 100 rounds", coins: 600 },
   { id: "natty", name: "National Champion", emoji: "🏟", desc: "Win the Winthrop Lake tournament", coins: 500 },
+  // Disc Mastery (lib/discgolf/mastery.ts): earned from a disc's mastery tier, not the scorecard
+  { id: "gold1", name: "Golden Touch", emoji: "🥇", desc: "Master a disc to Gold", coins: 100 },
+  { id: "gold5", name: "Gold Rush", emoji: "💰", desc: "Master 5 discs to Gold", coins: 300 },
+  { id: "diamond5", name: "Diamond Bag", emoji: "💠", desc: "Master 5 discs to Diamond", coins: 600 },
 ];
 // Total coin bounty for a set of freshly-unlocked achievement ids.
 function achievementReward(ids: string[]): number {

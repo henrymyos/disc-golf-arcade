@@ -5,6 +5,7 @@
 import type { Career } from "./discgolf/career";
 import type { DailyReward } from "./discgolf/wallet";
 import type { RoundStats } from "./discgolf/stats";
+import { mergeMastery, cleanMastery, type DiscMastery } from "./discgolf/mastery";
 import { SEASON_HISTORY_MAX, type RankedState, type SeasonRecord } from "./discgolf/ranked";
 
 export const BEST_KEY = "discgolf.best.glendoveer18";
@@ -31,6 +32,7 @@ export const DAILYSTARS_KEY = "discgolf.dailystars.v1"; // Daily Challenge stars
 export const DAILYBEST_KEY = "discgolf.dailybest.v1"; // best to-par on each day's own Daily Challenge, keyed by day index
 export const COINSEARNED_KEY = "discgolf.coinsEarned.v1"; // lifetime coins earned (monotonic, for loss-free merge)
 export const COINSSPENT_KEY = "discgolf.coinsSpent.v1"; // lifetime coins spent (monotonic, for loss-free merge)
+export const MASTERY_KEY = "discgolf.mastery.v1"; // Disc Mastery points per disc key (monotonic, max-merged)
 export const UPDATEDAT_KEY = "discgolf.updatedAt.v1"; // last local change time, for newer-wins preference merge
 
 export type HistoryRow = { mode: string; total: number; date: number; scores?: number[]; pars?: number[]; stats?: RoundStats };
@@ -59,6 +61,7 @@ export type Progress = {
   coinsSpent?: number;  // monotonic lifetime spent
   updatedAt?: number;   // last local change time (ms), for newer-wins merges
   lifetime?: Lifetime;  // all-time counters (monotonic; merge keeps the larger)
+  discMastery?: DiscMastery; // Disc Mastery points per disc (monotonic; merge keeps the larger)
 };
 
 // Normalize any progress to a fixed-length array of career slots. Older progress
@@ -134,6 +137,11 @@ export function nextLifetime(prev: Lifetime | null, hist: { scores?: number[] }[
   return { rounds: prev.rounds + 1, aces: prev.aces + aces(scores) };
 }
 
+export function readMastery(): DiscMastery {
+  if (typeof localStorage === "undefined") return {};
+  return cleanMastery(parse<unknown>(localStorage.getItem(MASTERY_KEY), {}));
+}
+
 export function readLocalProgress(): Progress {
   if (typeof localStorage === "undefined") {
     return { best: null, winthropBest: null, holeBest: [], achievements: [], history: [], settings: null, career: null, coins: 0, daily: null, owned: [], profile: null, ranked: null, bag: [], bagSeen: [], levelRewarded: null };
@@ -172,9 +180,10 @@ export function readLocalProgress(): Progress {
   const csRaw = localStorage.getItem(COINSSPENT_KEY);
   const coinsSpent = csRaw != null && Number.isFinite(Number(csRaw)) ? Number(csRaw) : undefined;
   const lifetime = readLifetime() ?? undefined;
+  const discMastery = readMastery();
   const uaRaw = localStorage.getItem(UPDATEDAT_KEY);
   const updatedAt = uaRaw != null && Number.isFinite(Number(uaRaw)) ? Number(uaRaw) : undefined;
-  return { best, winthropBest, olympusBest, holeBest, courseHoleBest, achievements, history, settings, career, careers, coins, daily, owned, profile, ranked, bag, bagSeen, levelRewarded, dailyStars, dailyBests, coinsEarned, coinsSpent, updatedAt, lifetime };
+  return { best, winthropBest, olympusBest, holeBest, courseHoleBest, achievements, history, settings, career, careers, coins, daily, owned, profile, ranked, bag, bagSeen, levelRewarded, dailyStars, dailyBests, coinsEarned, coinsSpent, updatedAt, lifetime, discMastery };
 }
 
 // Wipe this device's saved progress (device SETTINGS are kept). Used on sign-out
@@ -182,7 +191,7 @@ export function readLocalProgress(): Progress {
 // account's data lives in the cloud, which logging back in restores.
 export function clearLocalProgress() {
   if (typeof localStorage === "undefined") return;
-  for (const k of [BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, UPDATEDAT_KEY, LIFETIME_KEY]) {
+  for (const k of [BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, UPDATEDAT_KEY, LIFETIME_KEY, MASTERY_KEY]) {
     try { localStorage.removeItem(k); } catch { /* ignore */ }
   }
 }
@@ -216,6 +225,8 @@ export function applyProgress(p: Progress) {
     if (p.coinsSpent != null) localStorage.setItem(COINSSPENT_KEY, String(Math.max(0, Math.round(p.coinsSpent))));
     if (p.updatedAt != null) localStorage.setItem(UPDATEDAT_KEY, String(p.updatedAt));
     if (p.lifetime) localStorage.setItem(LIFETIME_KEY, JSON.stringify(p.lifetime));
+    const mastery = cleanMastery(p.discMastery);
+    if (Object.keys(mastery).length) localStorage.setItem(MASTERY_KEY, JSON.stringify(mastery));
   } catch { /* ignore */ }
 }
 
@@ -359,5 +370,6 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
     lifetime: a.lifetime || b.lifetime
       ? { rounds: Math.max(a.lifetime?.rounds ?? 0, b.lifetime?.rounds ?? 0), aces: Math.max(a.lifetime?.aces ?? 0, b.lifetime?.aces ?? 0) }
       : undefined,
+    discMastery: mergeMastery(a.discMastery, b.discMastery),
   };
 }

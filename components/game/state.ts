@@ -33,6 +33,8 @@ export type GameState = {
   scores: number[];
   shotPaths: Vec[][]; // the actual flight path of each completed shot this hole
   roundPaths: Vec[][][]; // shotPaths of every finished hole (for the best-round ghost)
+  shotDiscs: string[]; // disc key of each throw this hole (same order as shotPaths, for Disc Mastery)
+  roundDiscs: string[][]; // shotDiscs of every finished hole
   trailBuf: Vec[]; // path of the shot currently in the air
   ghostTrees: Tree[]; // trees the lie is right behind — thrown through, drawn translucent
   holedAt: number | null;
@@ -62,6 +64,7 @@ export function freshHole(hole: Hole) {
     power: 0,
     throws: 0,
     shotPaths: [] as Vec[][],
+    shotDiscs: [] as string[],
     trailBuf: [] as Vec[],
     ghostTrees: [] as Tree[],
     holedAt: null as number | null,

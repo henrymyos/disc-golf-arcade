@@ -4,7 +4,7 @@
 // saved on the player profile. The styling fields are read by the game canvas.
 
 export type DiscKind = "solid" | "glow" | "chrome" | "galaxy";
-export type DiscSkin = { key: string; name: string; desc: string; price: number; body: string; kind: DiscKind };
+export type DiscSkin = { key: string; name: string; desc: string; price: number; body: string; kind: DiscKind; edge?: string };
 
 export type BasketSkin = { key: string; name: string; desc: string; price: number; pole: string; base: string; band: string; chains: string };
 
@@ -26,6 +26,10 @@ export const DISC_SKINS: DiscSkin[] = [
   { key: "chrome", name: "Chrome", desc: "Shiny metallic finish", price: 5500, body: "#d7dde6", kind: "chrome" },
   { key: "galaxy", name: "Galaxy", desc: "Deep-space swirl", price: 7000, body: "#6a4bd6", kind: "galaxy" },
 ];
+
+// Disc Mastery's Gold reward: a metallic gold plastic, worn only by that disc and
+// never sold (not in DISC_SKINS).
+export const GOLD_FINISH: DiscSkin = { key: "mastery-gold", name: "Gold finish", desc: "Earned at Gold mastery", price: 0, body: "#f5c534", kind: "chrome", edge: "#9a6f12" };
 
 // ── Basket skins (the target's metalwork). ──
 export const BASKET_SKINS: BasketSkin[] = [

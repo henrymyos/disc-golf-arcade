@@ -4,6 +4,57 @@ import { useState } from "react";
 import { ADV_DISCS, DISC_PRICE, isDiscUnlocked, BAG_MAX, discByKey } from "@/lib/discgolf/engine";
 import { Coin } from "./ui";
 import { FlightShapeCard } from "./FlightShapeCard";
+import { MASTERY_TIERS, MASTERY_POINTS, masteryProgress, type DiscMastery, type MasteryGain } from "@/lib/discgolf/mastery";
+
+// Disc colour dot wearing its mastery rim (none below Bronze).
+function DiscDot({ color, points }: { color: string; points: number }) {
+  const t = masteryProgress(points).tier;
+  return <span className="w-3 h-3 rounded-full shrink-0" style={{ background: color, boxShadow: t >= 0 ? `0 0 0 2px #0f1117, 0 0 0 3.5px ${MASTERY_TIERS[t].color}` : undefined }} />;
+}
+
+// Results screen: "Buzzz +28 · Silver!" per disc thrown, tier-ups first, and the
+// tier coins popping in under them.
+export function MasteryLine({ gains, coins }: { gains: MasteryGain[]; coins: number }) {
+  const rows = [...gains].sort((a, b) => (b.tierUp ?? -1) - (a.tierUp ?? -1) || b.gained - a.gained);
+  return (
+    <div className="mt-1 text-xs" data-testid="mastery-line">
+      <p className="text-gray-300">
+        <span className="text-gray-500">Mastery </span>
+        {rows.map((g, i) => (
+          <span key={g.key} className="whitespace-nowrap">
+            {i > 0 && <span className="text-gray-600"> · </span>}
+            {discByKey(g.key)?.name ?? g.key} <span className="font-mono">+{g.gained}</span>
+            {g.tierUp != null && <span className="font-bold" style={{ color: MASTERY_TIERS[g.tierUp].color }}> {MASTERY_TIERS[g.tierUp].name}!</span>}
+          </span>
+        ))}
+      </p>
+      {coins > 0 && <p className="text-[#f5d24a] font-bold mt-0.5 motion-safe:animate-[place-pop_0.6s_ease-out_both]">+{coins} <Coin /> mastery reward</p>}
+    </div>
+  );
+}
+
+// The disc card's mastery block: tier, points, what's next and every tier's reward.
+export function MasteryCard({ name, points }: { name: string; points: number }) {
+  const { tier, next } = masteryProgress(points);
+  return (
+    <div className="rounded-lg bg-white/[0.03] border border-white/10 px-2.5 py-2 text-[11px]">
+      <p className="flex items-center justify-between gap-2">
+        <span className="font-bold" style={{ color: tier >= 0 ? MASTERY_TIERS[tier].color : "#9aa4b2" }}>{tier >= 0 ? `${MASTERY_TIERS[tier].name} mastery` : "Mastery"}</span>
+        <span className="font-mono text-gray-300">{points} pts</span>
+      </p>
+      <p className="text-gray-400 mt-0.5">{next ? `Next: ${next.name} at ${next.points}` : `${name} Master`}</p>
+      <ul className="mt-1.5 space-y-0.5">
+        {MASTERY_TIERS.map((t, i) => (
+          <li key={t.key} className={`flex justify-between gap-2 ${i <= tier ? "text-gray-200" : "text-gray-500"}`}>
+            <span><span style={{ color: t.color }}>●</span> {t.name} {t.points}</span>
+            <span className="text-right">{i <= tier ? "✓ " : ""}{t.reward}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-gray-500 mt-1.5">Earn in counting rounds: +1 a throw (15 max), +{MASTERY_POINTS.parked} parked, +{MASTERY_POINTS.longMake} make from outside C1, +{MASTERY_POINTS.ace} ace. Looks only, flight never changes.</p>
+    </div>
+  );
+}
 
 
 // Level-up reward: choose 1 of 2 discs. Shown over everything; you must pick.
@@ -45,11 +96,12 @@ export function LevelUpPanel({ level, choices, bagHasRoom, onPick }: {
 
 // The bag editor — carry up to BAG_MAX discs into a round. Unlocked discs sit in
 // the collection; add/remove to curate the bag (swap = remove one, add another).
-export function BagPanel({ bag, unlocked, owned, level, onAdd, onRemove, onMove, onShop, onClose }: {
+export function BagPanel({ bag, unlocked, owned, level, mastery = {}, onAdd, onRemove, onMove, onShop, onClose }: {
   bag: string[];
   unlocked: string[];
   owned: string[];
   level: number;
+  mastery?: DiscMastery;
   onAdd: (key: string) => void;
   onRemove: (key: string) => void;
   onMove: (key: string, dir: -1 | 1) => void;
@@ -64,16 +116,26 @@ export function BagPanel({ bag, unlocked, owned, level, onAdd, onRemove, onMove,
   // Tap a disc's name to open its flight-shape card under the row.
   const [open, setOpen] = useState<string | null>(null);
   const info = (d: NonNullable<ReturnType<typeof discByKey>>) => (
-    <button type="button" onClick={() => setOpen(open === d.key ? null : d.key)} aria-expanded={open === d.key} className="min-w-0 flex-1 text-left">
+    <button type="button" onClick={() => setOpen(open === d.key ? null : d.key)} aria-expanded={open === d.key} className="min-w-0 flex-1 min-h-11 text-left">
       <p className="text-white text-sm font-bold truncate">{d.name} <span className="text-gray-500 font-normal text-[10px]">{d.brand}</span></p>
       <p className="text-[10px] font-mono text-gray-500 truncate">{nums(d)} <span className="font-sans text-[#36D7B7]">{open === d.key ? "▴ flight" : "▾ flight"}</span></p>
+      {bar(d.key)}
     </button>
   );
-  const card = (d: NonNullable<ReturnType<typeof discByKey>>) => open === d.key && <FlightShapeCard disc={d} />;
+  // Thin mastery bar toward the next tier (full and tier-coloured at Diamond).
+  const bar = (key: string) => {
+    const pts = mastery[key] ?? 0, { tier, next, frac } = masteryProgress(pts);
+    return (
+      <span role="img" aria-label={`Mastery ${pts} points${tier >= 0 ? `, ${MASTERY_TIERS[tier].name}` : ""}${next ? `, next ${next.name} at ${next.points}` : ""}`} className="mt-1 block h-1 rounded bg-white/10 overflow-hidden">
+        <span className="block h-full rounded" style={{ width: `${Math.round(frac * 100)}%`, background: (next ?? MASTERY_TIERS[tier]).color }} />
+      </span>
+    );
+  };
+  const card = (d: NonNullable<ReturnType<typeof discByKey>>) => open === d.key && <><FlightShapeCard disc={d} /><MasteryCard name={d.name} points={mastery[d.key] ?? 0} /></>;
   const row = (d: NonNullable<ReturnType<typeof discByKey>>, action: React.ReactNode) => (
     <div key={d.key} className="bg-[#1a1d23] border border-white/5 rounded-lg px-3 py-2 space-y-2">
       <div className="flex items-center gap-2.5">
-        <span className="w-3 h-3 rounded-full shrink-0" style={{ background: d.color }} />
+        <DiscDot color={d.color} points={mastery[d.key] ?? 0} />
         {info(d)}
         {action}
       </div>
@@ -94,7 +156,7 @@ export function BagPanel({ bag, unlocked, owned, level, onAdd, onRemove, onMove,
             <div key={d.key} className="bg-[#1a1d23] border border-white/5 rounded-lg px-2.5 py-2 space-y-2">
               <div className="flex items-center gap-2">
               <span className="shrink-0 w-3.5 text-center text-[10px] font-mono text-gray-500">{i + 1}</span>
-              <span className="w-3 h-3 rounded-full shrink-0" style={{ background: d.color }} />
+              <DiscDot color={d.color} points={mastery[d.key] ?? 0} />
               {info(d)}
               <div className="flex items-center gap-1 shrink-0">
                 <button type="button" onClick={() => onMove(d.key, -1)} disabled={i === 0} aria-label={`Move ${d.name} up`} className="w-6 h-7 rounded bg-white/10 hover:bg-white/15 text-gray-200 text-[11px] leading-none disabled:opacity-25">▲</button>

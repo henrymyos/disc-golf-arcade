@@ -8,7 +8,7 @@ import {
 } from "@/actions/arcade";
 import type { ArcadeScore } from "@/lib/arcade-types";
 import {
-  BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, courseHoleBestKey, readCourseHoleBest, SETTINGS_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, CAREER_SLOTS, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, UPDATEDAT_KEY, LIFETIME_KEY, readLifetime, nextLifetime, readLocalProgress, applyProgress, mergeProgress, clearLocalProgress, trimDailyStars, trimDailyBests, type Progress,
+  BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, courseHoleBestKey, readCourseHoleBest, SETTINGS_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, CAREER_SLOTS, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, UPDATEDAT_KEY, LIFETIME_KEY, MASTERY_KEY, readMastery, readLifetime, nextLifetime, readLocalProgress, applyProgress, mergeProgress, clearLocalProgress, trimDailyStars, trimDailyBests, type Progress,
 } from "@/lib/progress";
 import {
   dayNumber, claimDailyReward, dailyAvailable, coinsForRound, modeCoinMult, fmtCoins, dailyStarCoins, type DailyReward,
@@ -19,8 +19,9 @@ import {
 import { DEFAULT_TRAIL, trailByKey } from "@/lib/discgolf/trails";
 import { contrastRatio, discOutline } from "@/lib/discgolf/contrast";
 import {
-  DISC_SKINS, BASKET_SKINS, AIM_STYLES, GROUND_THEMES, CELEBRATIONS, DEFAULT_DISC_SKIN, DEFAULT_BASKET_SKIN, DEFAULT_AIM_STYLE, DEFAULT_GROUND_THEME, DEFAULT_CELEBRATION, COSMETIC_PREFIX, cosmeticOwnKey, cosmeticByKey,
+  DISC_SKINS, BASKET_SKINS, AIM_STYLES, GROUND_THEMES, CELEBRATIONS, DEFAULT_DISC_SKIN, DEFAULT_BASKET_SKIN, DEFAULT_AIM_STYLE, DEFAULT_GROUND_THEME, DEFAULT_CELEBRATION, COSMETIC_PREFIX, cosmeticOwnKey, cosmeticByKey, GOLD_FINISH,
 } from "@/lib/discgolf/cosmetics";
+import { applyMastery, roundMastery, masteryAchievements, countsForMastery, MASTERY_TIERS, GOLD_TIER, type DiscMastery, type MasteryGain } from "@/lib/discgolf/mastery";
 import {
   applyRankedRound, applyPlacementRound, rolloverSeason, tierFromRP, rankedFieldMean, RANKED_FIELD, PLACEMENT_MIN_RATING, PLACEMENT_MAX_RATING, RANKED_BOARD_KEY, encodeToParScore, TIERS, type RankedState, type RankedResult, type PlacementResult, type SeasonRecord,
 } from "@/lib/discgolf/ranked";
@@ -65,7 +66,7 @@ import { TUTORIAL_SEEN_KEY, TUTORIAL_STEPS, hasAuthSession, shouldAutoStartTutor
 import { StatsPanel, GameStatsGrid } from "./panels/StatsPanel";
 import { LeaderboardPanel } from "./panels/LeaderboardPanel";
 import { CoursesPanel } from "./panels/CoursesPanel";
-import { BagPanel, LevelUpPanel } from "./panels/BagPanels";
+import { BagPanel, LevelUpPanel, MasteryLine } from "./panels/BagPanels";
 import { RankedPanel, PlacementReveal, PlacementDots } from "./panels/RankedPanel";
 import { ChallengesPanel } from "./panels/ChallengesPanel";
 import { SettingsPanel } from "./panels/SettingsPanel";
@@ -477,6 +478,10 @@ export function DiscGolfGame() {
   const [today, setToday] = useState(0); // current day number (set on mount; avoids Date.now() in render)
   const [dailyClaim, setDailyClaim] = useState<{ coins: number; streak: number } | null>(null);
   const [coinReward, setCoinReward] = useState(0); // coins earned by the round just finished
+  // Disc Mastery: points per disc (ref for the canvas's gold finish) + the last round's gains.
+  const [mastery, setMastery] = useState<DiscMastery>({});
+  const masteryRef = useRef<DiscMastery>({});
+  const [masteryResult, setMasteryResult] = useState<{ gains: MasteryGain[]; coins: number } | null>(null);
   const [miniResult, setMiniResult] = useState<{ kind: "putt" | "target"; makes: number; best: number; points: number; coins: number } | null>(null);
   const [miniBoard, setMiniBoard] = useState<ArcadeScore[]>([]); // global board for the finished mini (putt / accuracy)
   const [miniSaving, setMiniSaving] = useState(false);
@@ -780,6 +785,7 @@ export function DiscGolfGame() {
       const csRaw = localStorage.getItem(COINSSPENT_KEY);
       coinsSpentRef.current = csRaw != null && Number.isFinite(Number(csRaw)) ? Number(csRaw) : 0;
       setDaily(JSON.parse(localStorage.getItem(DAILY_KEY) || "null"));
+      masteryRef.current = readMastery(); setMastery(masteryRef.current);
       setToday(dayNumber(Date.now()));
       const ds = JSON.parse(localStorage.getItem(DAILYSTARS_KEY) || "{}");
       setDayStars(ds && typeof ds === "object" ? ds : {});
@@ -1176,7 +1182,7 @@ export function DiscGolfGame() {
     discIndexRef.current = discIndex;
     setDiscIndex(discIndex);
     stateRef.current = {
-      holeIndex: 0, scores: [], discIndex, roundPaths: [],
+      holeIndex: 0, scores: [], discIndex, roundPaths: [], roundDiscs: [],
       mode: m, skill: IDENTITY_MODS, seed, roundHoles, ...freshHole(roundHoles[0]),
     };
     // Load this course's best-round ghost (drawn as faint gold lines).
@@ -1271,7 +1277,7 @@ export function DiscGolfGame() {
     discIndexRef.current = discIndex;
     setDiscIndex(discIndex);
     stateRef.current = {
-      holeIndex: 0, scores: [], discIndex, roundPaths: [],
+      holeIndex: 0, scores: [], discIndex, roundPaths: [], roundDiscs: [],
       mode: "ranked", skill: IDENTITY_MODS, seed, roundHoles, ...freshHole(roundHoles[0]),
     };
     ghostRef.current = null;
@@ -1328,7 +1334,7 @@ export function DiscGolfGame() {
     discIndexRef.current = discIndex;
     setDiscIndex(discIndex);
     stateRef.current = {
-      holeIndex: 0, scores: [], discIndex, roundPaths: [],
+      holeIndex: 0, scores: [], discIndex, roundPaths: [], roundDiscs: [],
       mode: ev.mode, skill: skillMods(c.skills),
       career: { eventId: ev.id, eventName: ev.name, venue: ev.venue, character: ev.character, emoji: ev.emoji },
       lenScale: careerHoleLenScale(c),
@@ -1392,7 +1398,7 @@ export function DiscGolfGame() {
     discIndexRef.current = discIndex;
     setDiscIndex(discIndex);
     stateRef.current = {
-      holeIndex, scores: snap.scores.slice(), discIndex, roundPaths: [],
+      holeIndex, scores: snap.scores.slice(), discIndex, roundPaths: [], roundDiscs: [],
       mode: snap.mode, skill: IDENTITY_MODS, seed: snap.seed, roundHoles, ...freshHole(roundHoles[holeIndex]),
     };
     try {
@@ -1432,7 +1438,7 @@ export function DiscGolfGame() {
     discIndexRef.current = discIndex;
     setDiscIndex(discIndex);
     stateRef.current = {
-      holeIndex: 0, scores: [], discIndex, roundPaths: [],
+      holeIndex: 0, scores: [], discIndex, roundPaths: [], roundDiscs: [],
       mode: m, skill: IDENTITY_MODS, seed, roundHoles, practice: true, practiceHole: holeIdx + 1, ...freshHole(roundHoles[0]),
     };
     ghostRef.current = null;
@@ -1480,7 +1486,7 @@ export function DiscGolfGame() {
     challengePlayRef.current = false; tournamentPlayRef.current = false; careerPlayRef.current = false; rankedPlayRef.current = false;
     const hole = kind === "putt" ? puttHole(0) : targetHole(0);
     stateRef.current = {
-      holeIndex: 0, scores: [], discIndex: 0, roundPaths: [],
+      holeIndex: 0, scores: [], discIndex: 0, roundPaths: [], roundDiscs: [],
       mode: "course", skill: IDENTITY_MODS, seed: 0, roundHoles: [hole], practice: true,
       mini: { kind, station: 0, makes: 0, best: 0, points: 0, attempts: 0, total: 10 },
       ...freshHole(hole),
@@ -1547,7 +1553,7 @@ export function DiscGolfGame() {
     discIndexRef.current = discIndex;
     setDiscIndex(discIndex);
     stateRef.current = {
-      holeIndex: 0, scores: [], discIndex, roundPaths: [],
+      holeIndex: 0, scores: [], discIndex, roundPaths: [], roundDiscs: [],
       mode: m, skill: IDENTITY_MODS, seed, roundHoles, practice: true,
       party: { names, current: 0, scores: names.map(() => Array(roundHoles.length).fill(null)) },
       ...freshHole(roundHoles[0]),
@@ -1597,7 +1603,7 @@ export function DiscGolfGame() {
     onlineGhostHoleRef.current = -1;
     setOnlineScores(onlineScoresRef.current);
     stateRef.current = {
-      holeIndex: 0, scores: [], discIndex, roundPaths: [],
+      holeIndex: 0, scores: [], discIndex, roundPaths: [], roundDiscs: [],
       mode: m, skill: IDENTITY_MODS, seed, roundHoles, online: true,
       ...freshHole(roundHoles[0]),
     };
@@ -1841,7 +1847,7 @@ export function DiscGolfGame() {
     ghostRef.current = null;
     ghostsRef.current = null;
     stateRef.current = {
-      holeIndex: 0, scores: [], discIndex: discIndexRef.current, roundPaths: [],
+      holeIndex: 0, scores: [], discIndex: discIndexRef.current, roundPaths: [], roundDiscs: [],
       mode: r.mode, skill: IDENTITY_MODS, seed: r.seed, roundHoles, ...freshHole(roundHoles[0]),
       replay: { data: r, clock: 0, lastT: 0, speed: 1, lastFlying: -1, ended: false },
     };
@@ -2045,6 +2051,7 @@ export function DiscGolfGame() {
     if (tutStepRef.current != null) { audioRef.current?.stopMusic(); setScreen("title"); return; }
     setReplayLink(null);
     setCoinReward(0);
+    setMasteryResult(null);
     setRankedResult(null);
     // A played Career event: record the result against the career and pop back
     // to the hub instead of the normal results / leaderboard flow.
@@ -2169,7 +2176,17 @@ export function DiscGolfGame() {
       track("round_finish", { mode });
       if (rounds === 1) track("first_round_finish", { mode });
 
-      const earned = earnedAchievements(scores, pars, mode, hist.length);
+      // Disc Mastery: each throw's disc earns points (solo rounds; party play doesn't count).
+      if (g && countsForMastery(g)) {
+        const n = g.roundHoles.length;
+        const pad = <T,>(rec: T[][]): T[][] => [...Array.from({ length: Math.max(0, n - rec.length) }, () => [] as T[]), ...rec].slice(-n);
+        const res = applyMastery(readMastery(), roundMastery(pad([...g.roundPaths, g.shotPaths]), pad([...g.roundDiscs, g.shotDiscs]), g.roundHoles, scores));
+        masteryRef.current = res.next; setMastery(res.next);
+        try { localStorage.setItem(MASTERY_KEY, JSON.stringify(res.next)); } catch { /* ignore */ }
+        if (res.coins > 0) addCoins(res.coins);
+        setMasteryResult(res.gains.length ? { gains: res.gains, coins: res.coins } : null);
+      }
+      const earned = [...earnedAchievements(scores, pars, mode, hist.length), ...masteryAchievements(masteryRef.current)];
       const fresh = earned.filter((id) => !unlockedRef.current.includes(id));
       if (fresh.length) {
         const all = [...unlockedRef.current, ...fresh];
@@ -2357,6 +2374,7 @@ export function DiscGolfGame() {
       return;
     }
     g.roundPaths.push(g.shotPaths);
+    g.roundDiscs.push(g.shotDiscs);
     g.holeIndex += 1;
     if (g.party) g.party.current = 0;
     Object.assign(g, freshHole(g.roundHoles[g.holeIndex]));
@@ -2376,7 +2394,7 @@ export function DiscGolfGame() {
       ...g,
       holeIndex: 0,
       scores: [],
-      roundPaths: [],
+      roundPaths: [], roundDiscs: [],
       momentum: 1, // fresh round → neutral momentum
       discIndex: validDiscIndex(discIndexRef.current, activeBagRef.current),
       party: g.party ? { names: g.party.names, current: 0, scores: g.party.names.map(() => Array(g.roundHoles.length).fill(null)) } : undefined,
@@ -2882,6 +2900,7 @@ export function DiscGolfGame() {
           d.y = hole.basket.y;
           g.trailBuf.push({ x: hole.basket.x, y: hole.basket.y });
           g.shotPaths.push(g.trailBuf);
+          g.shotDiscs.push(ADV_DISCS[g.discIndex].key); // the disc that flew it, for Disc Mastery
           g.trailBuf = [];
           if (g.online && onlineRef.current) sendThrows(onlineRef.current, g.holeIndex, g.shotPaths);
           audioRef.current?.sfx("basket");
@@ -2934,6 +2953,7 @@ export function DiscGolfGame() {
           g.vh = 0;
           g.rest = { x: lie.x, y: lie.y };
           g.shotPaths.push(g.trailBuf); // the curve out to where it crossed OB
+          g.shotDiscs.push(ADV_DISCS[g.discIndex].key); // the disc that flew it, for Disc Mastery
           g.trailBuf = [];
           if (g.online && onlineRef.current) sendThrows(onlineRef.current, g.holeIndex, g.shotPaths);
           g.angle = aimAt(g.rest, hole.basket);
@@ -2962,6 +2982,7 @@ export function DiscGolfGame() {
             syncHud();
           }
           g.shotPaths.push(g.trailBuf);
+          g.shotDiscs.push(ADV_DISCS[g.discIndex].key); // the disc that flew it, for Disc Mastery
           g.trailBuf = [];
           if (g.online && onlineRef.current) sendThrows(onlineRef.current, g.holeIndex, g.shotPaths);
           g.angle = aimAt(g.rest, hole.basket); // auto-aim at the basket
@@ -3393,14 +3414,15 @@ export function DiscGolfGame() {
       ctx.ellipse(g.disc.x, dscreenY, shadowR, shadowR * 0.6, 0, 0, Math.PI * 2);
       ctx.fill();
       const discY = dscreenY - g.h;
-      const skin = cosmeticByKey(DISC_SKINS, discSkinRef.current) ?? DISC_SKINS[0];
+      // A disc mastered to Gold wears the gold finish (looks only: flight never reads it).
+      const skin = (masteryRef.current[disc.key] ?? 0) >= MASTERY_TIERS[GOLD_TIER].points ? GOLD_FINISH : cosmeticByKey(DISC_SKINS, discSkinRef.current) ?? DISC_SKINS[0];
       ctx.save();
       if (skin.kind === "glow") { ctx.shadowBlur = 7; ctx.shadowColor = skin.body; }
       if (skin.kind === "chrome") {
         const grad = ctx.createRadialGradient(g.disc.x - 1.5, discY - 1.5, 0.4, g.disc.x, discY, DISC_R);
         grad.addColorStop(0, "#ffffff");
         grad.addColorStop(0.55, skin.body);
-        grad.addColorStop(1, "#878d97");
+        grad.addColorStop(1, skin.edge ?? "#878d97");
         ctx.fillStyle = grad;
       } else {
         ctx.fillStyle = skin.body;
@@ -4585,7 +4607,7 @@ export function DiscGolfGame() {
 
         {bagOpen && (
           <BagPanel
-            bag={bag} unlocked={unlocked} owned={owned} level={playerLevel}
+            bag={bag} unlocked={unlocked} owned={owned} level={playerLevel} mastery={mastery}
             onAdd={addToBag} onRemove={removeFromBag} onMove={moveInBag}
             onShop={() => { setBagOpen(false); setShopOpen(true); }}
             onClose={() => setBagOpen(false)}
@@ -4603,6 +4625,7 @@ export function DiscGolfGame() {
             winthropBest={winthropBest}
             olympusBest={olympusBest}
             bagCount={bag.length}
+            mastery={mastery}
             onSave={saveProfile}
             onBuyAvatar={buyAvatar}
             onBag={() => { setProfileOpen(false); setBagOpen(true); }}
@@ -4890,6 +4913,7 @@ export function DiscGolfGame() {
                 {coinReward > 0 && (
                   <p className="text-[#f5d24a] text-sm font-bold mt-1">+{coinReward} <Coin /></p>
                 )}
+                {masteryResult && <MasteryLine gains={masteryResult.gains} coins={masteryResult.coins} />}
               </>)}
               {/* Share right under the score, above the fold on phones: the moment
                   a player is most likely to share. A challenge round shares as
