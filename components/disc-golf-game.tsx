@@ -476,7 +476,10 @@ export function DiscGolfGame() {
   const coinsEarnedRef = useRef(0);
   const coinsSpentRef = useRef(0);
   const [daily, setDaily] = useState<DailyReward | null>(null);
-  const [today, setToday] = useState(0); // current day number (set on mount; avoids Date.now() in render)
+  // Current day number, 0 until mounted. Follows the clock: an installed app left open
+  // overnight used to keep yesterday's stars, goals and a "Claimed" daily reward.
+  const clock = useMinuteClock();
+  const today = useMemo(() => (clock == null ? 0 : dayNumber(clock)), [clock]);
   const [dailyClaim, setDailyClaim] = useState<{ coins: number; streak: number } | null>(null);
   const [coinReward, setCoinReward] = useState(0); // coins earned by the round just finished
   // Disc Mastery: points per disc (ref for the canvas's gold finish) + the last round's gains.
@@ -791,7 +794,6 @@ export function DiscGolfGame() {
       coinsSpentRef.current = csRaw != null && Number.isFinite(Number(csRaw)) ? Number(csRaw) : 0;
       setDaily(JSON.parse(localStorage.getItem(DAILY_KEY) || "null"));
       masteryRef.current = readMastery(); setMastery(masteryRef.current);
-      setToday(dayNumber(Date.now()));
       const ds = JSON.parse(localStorage.getItem(DAILYSTARS_KEY) || "{}");
       setDayStars(ds && typeof ds === "object" ? ds : {});
       const dbs = JSON.parse(localStorage.getItem(DAILYBEST_KEY) || "{}");
@@ -3962,7 +3964,6 @@ export function DiscGolfGame() {
   const finalOver = finalTotal - finalParTotal;
   const finalIsDaily = finalMode === "daily";
   const finalIsProTour = finalMode === "tour" && isProTourSeed(finalSeed);
-  const clock = useMinuteClock(); // the weekly board's time left
   // The personal best for the course just played (null for the daily).
   const finalBest = finalMode === "course" ? bestScore : finalMode === "winthrop" ? winthropBest : finalMode === "olympus" ? olympusBest : finalMode === "tour" ? (tourBests[finalSeed] ?? null) : null;
   const overStr = (n: number) => (n === 0 ? "E" : n > 0 ? `+${n}` : `${n}`);
@@ -4177,7 +4178,7 @@ export function DiscGolfGame() {
                 </div>
               )}
 
-              {wideMenu && hub === "home" && <div className="w-full mt-4 flex flex-col gap-2.5">{dailyCard}<DailyBoardPreview n={3} onOpen={() => setBoardsOpen("daily")} /></div>}
+              {wideMenu && hub === "home" && <div className="w-full mt-4 flex flex-col gap-2.5">{dailyCard}<DailyBoardPreview key={today} n={3} onOpen={() => setBoardsOpen("daily")} /></div>}
             </div>
 
             {/* Right column on desktop; on phones it simply continues the column. */}
@@ -4213,7 +4214,7 @@ export function DiscGolfGame() {
                     )}
                   </div>
 
-                  {wideMenu && <div className="w-full mt-4"><WeeklyBoardPreview onOpenBoards={() => setBoardsOpen(true)} /></div>}
+                  {wideMenu && <div className="w-full mt-4"><WeeklyBoardPreview key={today} onOpenBoards={() => setBoardsOpen(true)} /></div>}
 
                   {/* Utilities: Bag, Shop, Goals, Leaderboards as one icon row (Settings = top-right gear) */}
                   <UtilityRow
@@ -4224,7 +4225,7 @@ export function DiscGolfGame() {
                     onBoards={() => setBoardsOpen(true)}
                   />
                   {/* Phones: today's Daily board under the utilities (just below the fold on short phones). */}
-                  {!wideMenu && <div className="w-full mt-3"><DailyBoardPreview n={3} onOpen={() => setBoardsOpen("daily")} /></div>}
+                  {!wideMenu && <div className="w-full mt-3"><DailyBoardPreview key={today} n={3} onOpen={() => setBoardsOpen("daily")} /></div>}
                   <SupportLink />
                 </>
               )}
