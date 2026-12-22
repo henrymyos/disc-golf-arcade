@@ -8,7 +8,7 @@ import {
 } from "@/actions/arcade";
 import type { ArcadeScore } from "@/lib/arcade-types";
 import {
-  BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, courseHoleBestKey, readCourseHoleBest, SETTINGS_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, CAREER_SLOTS, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, LIFETIME_KEY, MASTERY_KEY, touchPrefs, writeSettings, readMastery, readLifetime, nextLifetime, readLocalProgress, applyProgress, mergeProgress, clearLocalProgress, trimDailyStars, trimDailyBests,
+  BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, courseHoleBestKey, readCourseHoleBest, SETTINGS_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, CAREER_SLOTS, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, LIFETIME_KEY, MASTERY_KEY, touchPrefs, touchAutoBag, writeSettings, readMastery, readLifetime, nextLifetime, readLocalProgress, applyProgress, mergeProgress, clearLocalProgress, trimDailyStars, trimDailyBests,
 } from "@/lib/progress";
 import {
   dayNumber, claimDailyReward, dailyAvailable, coinsForRound, modeCoinMult, fmtCoins, dailyStarCoins, type DailyReward,
@@ -90,7 +90,7 @@ import { padKeys, padPresses, cycleBag, spatialNext, menuLayer, MENU_FOCUSABLE, 
 import { weeklyStopForRound, timeLeftLabel, type WeeklyStop } from "@/lib/discgolf/weekly";
 import { WeeklyStopCard, useMinuteClock } from "./menu/WeeklyStopCard";
 import { track } from "@/lib/counters";
-import { syncProgress } from "@/lib/progress-sync";
+import { saveAndSignOut, syncProgress } from "@/lib/progress-sync";
 import { postMiniResult, postRoundResult, readBoardChoice, writeBoardChoice, type BoardChoice, type PostOutcome } from "@/lib/leaderboard/post";
 
 
@@ -697,7 +697,7 @@ export function DiscGolfGame() {
     const res = reconcileBag(bagRef.current, bagSeen, unlockedKeys);
     const bagChanged = JSON.stringify(res.bag) !== JSON.stringify(bagRef.current);
     const seenChanged = res.seen.length !== bagSeen.length;
-    if (bagChanged && bagSeen.length) touchPrefs(); // not the starter fill: a new device's default bag mustn't beat the cloud's
+    if (bagChanged && bagSeen.length) touchAutoBag(); // not the starter fill: a new device's default bag mustn't beat the cloud's
     if (bagChanged) { bagRef.current = res.bag; setBag(res.bag); try { localStorage.setItem(BAG_KEY, JSON.stringify(res.bag)); } catch { /* ignore */ } }
     if (seenChanged) { setBagSeen(res.seen); try { localStorage.setItem(BAGSEEN_KEY, JSON.stringify(res.seen)); } catch { /* ignore */ } }
   }, [bagLoaded, levelRewarded, unlocked, owned, playerLevel, bagSeen]);
@@ -1041,11 +1041,9 @@ export function DiscGolfGame() {
   const signOut = useCallback(async () => {
     if (!supa) return;
     if (saveTimer.current) clearTimeout(saveTimer.current); // the push below covers it
-    const backedUp = await pushCloud();
-    const { error } = await supa.auth.signOut();
-    if (error) {
+    if (!(await saveAndSignOut(supa, mergedForRef, loadLocal))) {
       setProfileOpen(false); setAuthMsg(null); setAuthOpen(true);
-      setAuthErr("Couldn't reach the server, so you're still logged in and your progress is safe here. Try again when you're online.");
+      setAuthErr("Couldn't finish logging out, so your progress is still on this device. Check your connection and try again.");
       return;
     }
     setUser(null);
@@ -1053,16 +1051,13 @@ export function DiscGolfGame() {
     // sign-up starts a fresh account (the cloud keeps the signed-out account's
     // data — logging back in restores it). Device settings are kept. Reload so
     // every in-memory value resets cleanly and we land on the menu as a guest.
-    // If the backup didn't go through, this copy is the only one: keep it.
-    if (backedUp) {
-      try {
-        localStorage.removeItem(ENTRY_KEY);
-        [RESUME_KEY, TOURN_KEY, TOURBEST_KEY, TOURNBEST_KEY].forEach((k) => localStorage.removeItem(k));
-      } catch { /* ignore */ }
-      clearLocalProgress();
-    }
+    try {
+      localStorage.removeItem(ENTRY_KEY);
+      [RESUME_KEY, TOURN_KEY, TOURBEST_KEY, TOURNBEST_KEY].forEach((k) => localStorage.removeItem(k));
+    } catch { /* ignore */ }
+    clearLocalProgress();
     if (typeof location !== "undefined") location.reload();
-  }, [supa, pushCloud, setAuthErr, setAuthMsg, setAuthOpen]);
+  }, [supa, loadLocal, setAuthErr, setAuthMsg, setAuthOpen]);
 
   // Open the sign-in panel (from the "Sign in to sync" chip or the profile).
   const openSignIn = useCallback(() => {

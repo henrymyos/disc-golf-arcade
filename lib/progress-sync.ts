@@ -29,3 +29,15 @@ export async function syncProgress(supa: SupabaseClient, merged: { current: stri
     return false; // offline
   }
 }
+
+// Log out, but only once this device's progress is safely in the cloud row; true if
+// signed out (the caller then wipes the device). Merges the row again first: another
+// device may have saved since this one last read it, and this copy is about to go.
+// A failed save keeps the player signed in: signing out anyway would leave this
+// account's progress here for the next account to merge into its own.
+export async function saveAndSignOut(supa: SupabaseClient, merged: { current: string | null }, onMerged: () => void): Promise<boolean> {
+  merged.current = null;
+  if (!(await syncProgress(supa, merged, onMerged))) return false;
+  const { error } = await supa.auth.signOut();
+  return !error;
+}
