@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  padHoles,
   buildReplay, validateReplay, replayFrame, replayHoleDuration, thinReplayPath,
   replayId, isReplayId, REPLAY_PAUSE, REPLAY_HOLE_TAIL,
 } from "../lib/discgolf/replay";
@@ -107,4 +108,9 @@ describe("replay ids", () => {
     expect(isReplayId("ABCDEFGHJK")).toBe(false);
     expect(isReplayId("abc0efghjk")).toBe(false); // 0 is ambiguous, never issued
   });
+});
+
+it("padHoles lines a resumed round's holes up with the card", () => {
+  expect(padHoles([["a"], ["b"]], 4)).toEqual([[], [], ["a"], ["b"]]);
+  expect(padHoles([["a"], ["b"]], 2)).toEqual([["a"], ["b"]]);
 });

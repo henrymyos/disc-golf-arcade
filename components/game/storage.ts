@@ -31,7 +31,7 @@ export function readResume(): ResumeSnap | null {
   try {
     const r = JSON.parse(localStorage.getItem(RESUME_KEY) || "null");
     if (!r || r.v !== 1 || !Array.isArray(r.scores)) return null;
-    if (r.mode !== "course" && r.mode !== "winthrop" && r.mode !== "olympus" && r.mode !== "daily") return null;
+    if (r.mode !== "course" && r.mode !== "winthrop" && r.mode !== "olympus" && r.mode !== "tour" && r.mode !== "daily") return null;
     // Nothing played yet, or already finished — not resumable.
     if (r.scores.length === 0 || r.scores.length >= holesForMode(r.mode)) return null;
     return r as ResumeSnap;

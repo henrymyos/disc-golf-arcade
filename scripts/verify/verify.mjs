@@ -293,9 +293,6 @@ groups.modes = async size => {
   return shots[1];
 };
 
-// Weekly Tour Stop: the home card plays this week's course; its results show the
-// weekly board (top 10 + time left); Leaderboards opens on it. Supabase is dead
-// here, so the board is empty and nothing posts (Skip at the name prompt).
 // Left open overnight: the home card must move to the new day without a reload.
 groups.newday = async size => {
   const p = await open("/", size);
@@ -314,6 +311,31 @@ groups.newday = async size => {
   check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.join(" | ") : ""}`);
   return p;
 };
+// A round left mid-way continues from the menu: a Pro Tour round too, and a best
+// round finished after a resume keeps its ghost lines on the right holes.
+const TOUR_SEED = 539410433; // the first built Pro Tour course (seeds never change)
+groups.resume = async size => {
+  const snap = (mode, seed, holes) => ({ "discgolf.resume.v1": JSON.stringify({ v: 1, mode, seed, scores: Array(holes).fill(3) }) });
+  const t = await open("/", { ...size, storage: snap("tour", TOUR_SEED, 3) });
+  check(await waitText(t, "Continue round .* hole 4$").then(() => clickText(t, "Continue round"), () => false), "the menu offers the Pro Tour round at hole 4");
+  check((await nextState(t).catch(() => "timeout")) === "aim" && (await lie(t)).hole === 3, "it resumes on hole 4's tee");
+  check(t.errors.length === 0, `0 console errors${t.errors.length ? ": " + t.errors.join(" | ") : ""}`);
+  await t.ctx.close();
+  const p = await open("/", { ...size, storage: snap("course", 5, 17) });
+  await waitText(p, "Continue round");
+  await clickText(p, "Continue round");
+  await nextState(p);
+  const from = (await lie(p)).disc;
+  await planAndThrow(p);
+  await discMoved(p, from);
+  await p.evaluate(() => window.__dga.finish());
+  const ghost = await p.waitForFunction(() => JSON.parse(localStorage.getItem("discgolf.ghost.course") || "null"), { timeout: 5000 }).then(h => h.jsonValue(), () => []);
+  check(ghost.length === 18 && ghost[0].length === 0 && ghost[17].length > 0, `the best round's ghost lines sit on hole 18, not hole 1 (${ghost.length} holes)`);
+  return p;
+};
+// Weekly Tour Stop: the home card plays this week's course; its results show the
+// weekly board (top 10 + time left); Leaderboards opens on it. Supabase is dead
+// here, so the board is empty and nothing posts (Skip at the name prompt).
 groups.weekly = async size => {
   const p = await open("/", size);
   const ok = await waitText(p, "^Weekly Tour Stop[A-Z]").then(() => clickText(p, "^Weekly Tour Stop[A-Z]"), () => false);
