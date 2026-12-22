@@ -296,6 +296,24 @@ groups.modes = async size => {
 // Weekly Tour Stop: the home card plays this week's course; its results show the
 // weekly board (top 10 + time left); Leaderboards opens on it. Supabase is dead
 // here, so the board is empty and nothing posts (Skip at the name prompt).
+// Left open overnight: the home card must move to the new day without a reload.
+groups.newday = async size => {
+  const p = await open("/", size);
+  await p.evaluateOnNewDocument(() => {
+    const now = Date.now.bind(Date), every = window.setInterval.bind(window);
+    window.__skew = 0; Date.now = () => now() + window.__skew;
+    window.setInterval = (f, ms, ...a) => every(f, ms === 30_000 ? 100 : ms, ...a); // the menu's minute clock
+  });
+  await p.reload({ waitUntil: "load" });
+  await waitText(p, "Daily reward$");
+  await clickText(p, "Daily reward$");
+  const claimed = () => p.evaluate(() => document.body.innerText.includes("Claimed ·"));
+  check(await p.waitForFunction(() => document.body.innerText.includes("Claimed ·"), { timeout: 5000, polling: 50 }).then(() => true, () => false), "claiming the daily reward marks it claimed");
+  await p.evaluate(() => { window.__skew = 86_400_000; });
+  check(await waitText(p, "Daily reward$", 5000).then(() => true, () => false) && !(await claimed()), "the next day's reward shows without a reload");
+  check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.join(" | ") : ""}`);
+  return p;
+};
 groups.weekly = async size => {
   const p = await open("/", size);
   const ok = await waitText(p, "^Weekly Tour Stop[A-Z]").then(() => clickText(p, "^Weekly Tour Stop[A-Z]"), () => false);
