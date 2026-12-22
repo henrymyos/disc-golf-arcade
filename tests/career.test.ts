@@ -23,6 +23,7 @@ import {
   buyTrainingPoint,
   seasonBaseTrain,
   spendSkillPoint,
+  fmtCash,
   trainBonusFor,
   seasonEnergy,
   eventEnergyCost,
@@ -770,6 +771,18 @@ describe("1:1 training + earned progression", () => {
     let s = c;
     for (let i = 0; i < 10; i++) s = advanceSeason({ ...s, age: 16, trainPts: 12 }, { power: 12 }).career;
     expect(s.skills.power).toBe(99); // potential no longer blocks the player
+  });
+});
+
+describe("season rollover and cash labels", () => {
+  it("carries unspent training points into the next season", () => {
+    const c: Career = { ...newCareer("Saver", 5), trainPts: 7 };
+    expect(advanceSeason(c, {}).career.trainPts).toBe(seasonBaseTrain(15) + 7);
+    expect(advanceSeason(c, { power: 5 }).career.trainPts).toBe(seasonBaseTrain(15) + 2);
+  });
+  it("never shows more cash than you have", () => {
+    expect([950, 1000, 1200, 2750, 2800, 14000, 999_950, 1_000_000, 1_290_000].map(fmtCash))
+      .toEqual(["$950", "$1k", "$1.2k", "$2.7k", "$2.8k", "$14k", "$999.9k", "$1M", "$1.2M"]);
   });
 });
 
