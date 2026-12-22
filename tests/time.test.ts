@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { centralDay, centralWeek, centralWeekFromDay, centralDayRange, centralWeekRange, centralMonth, centralMonthLabel } from "../lib/discgolf/time";
+import { centralDay, centralWeek, centralWeekFromDay, centralDayRange, centralWeekRange, centralMonth, centralMonthLabel, dailyCounts } from "../lib/discgolf/time";
 
 const H = 3_600_000;
 
@@ -70,5 +70,17 @@ describe("central-time month buckets (ranked seasons)", () => {
   it("labels a month index in a stable, year-qualified form", () => {
     expect(centralMonthLabel(centralMonth(Date.UTC(2026, 6, 15, 12, 0)))).toBe("July 2026");
     expect(centralMonthLabel(centralMonth(Date.UTC(2027, 0, 15, 12, 0)))).toBe("January 2027");
+  });
+});
+
+describe("dailyCounts", () => {
+  const day = centralDay(Date.UTC(2026, 11, 21, 18));
+  const { start, end } = centralDayRange(day);
+  it("counts all day and for an hour after the rollover, never early or later", () => {
+    expect(dailyCounts(day, start)).toBe(true);
+    expect(dailyCounts(day, end + 59 * 60_000)).toBe(true);
+    expect(dailyCounts(day + 1, end + 59 * 60_000)).toBe(true);
+    expect(dailyCounts(day, end + 61 * 60_000)).toBe(false);
+    expect(dailyCounts(day, start - 1)).toBe(false);
   });
 });
