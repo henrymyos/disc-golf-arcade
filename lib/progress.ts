@@ -35,6 +35,23 @@ export const COINSSPENT_KEY = "discgolf.coinsSpent.v1"; // lifetime coins spent 
 export const MASTERY_KEY = "discgolf.mastery.v1"; // Disc Mastery points per disc key (monotonic, max-merged)
 export const UPDATEDAT_KEY = "discgolf.updatedAt.v1"; // last local change time, for newer-wins preference merge
 
+// Stamp a real change to settings, profile or bag. Only those use the newer-wins
+// merge: stamping on every save (or page load) made this device always "newer",
+// so an edit from another device was never picked up.
+export function touchPrefs() {
+  try { localStorage.setItem(UPDATEDAT_KEY, String(Date.now())); } catch { /* ignore */ }
+}
+
+// Store the settings; true if that changed a saved value. A first write (nothing
+// stored yet) is just the defaults, and key order doesn't count (Postgres reorders it).
+export function writeSettings(next: Record<string, unknown>): boolean {
+  try {
+    const prev = parse<Record<string, unknown> | null>(localStorage.getItem(SETTINGS_KEY), null);
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+    return !!prev && Object.keys(next).some((k) => k in prev && prev[k] !== next[k]);
+  } catch { return false; }
+}
+
 export type HistoryRow = { mode: string; total: number; date: number; scores?: number[]; pars?: number[]; stats?: RoundStats };
 export type Progress = {
   best: number | null;
@@ -230,6 +247,10 @@ export function applyProgress(p: Progress) {
   } catch { /* ignore */ }
 }
 
+function playedLadder(r: RankedState | null | undefined): RankedState | null {
+  return r && (r.rounds > 0 || r.placeEstimates?.length || r.history?.length || r.lastSeasonRp != null) ? r : null;
+}
+
 // Combine local + cloud progress, always keeping the *better* result so nothing
 // is lost: lower scores win, achievements union, history merges.
 export function mergeProgress(a: Progress, b: Progress): Progress {
@@ -269,9 +290,11 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
   // monthly seasons, so a NEWER season wins the live ladder outright (last season's
   // data is stale); within the same season we field-wise merge as before. Past-
   // season history is always UNIONED so no device ever loses an earned badge.
-  const ra = a.ranked ?? null, rb = b.ranked ?? null;
+  // A never-played ladder counts as none: a new device opens on an empty one for
+  // THIS month, which would beat last month's cloud season and lose its payout.
+  const ra = playedLadder(a.ranked), rb = playedLadder(b.ranked);
   let ranked: RankedState | null;
-  if (!ra) ranked = rb;
+  if (!ra) ranked = rb ?? a.ranked ?? b.ranked ?? null;
   else if (!rb) ranked = ra;
   else {
     // Union finished-season records, deduped by month, newest first.

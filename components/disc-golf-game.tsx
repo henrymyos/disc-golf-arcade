@@ -8,7 +8,7 @@ import {
 } from "@/actions/arcade";
 import type { ArcadeScore } from "@/lib/arcade-types";
 import {
-  BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, courseHoleBestKey, readCourseHoleBest, SETTINGS_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, CAREER_SLOTS, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, UPDATEDAT_KEY, LIFETIME_KEY, MASTERY_KEY, readMastery, readLifetime, nextLifetime, readLocalProgress, applyProgress, mergeProgress, clearLocalProgress, trimDailyStars, trimDailyBests, type Progress,
+  BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, courseHoleBestKey, readCourseHoleBest, SETTINGS_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, CAREER_SLOTS, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, LIFETIME_KEY, MASTERY_KEY, touchPrefs, writeSettings, readMastery, readLifetime, nextLifetime, readLocalProgress, applyProgress, mergeProgress, clearLocalProgress, trimDailyStars, trimDailyBests,
 } from "@/lib/progress";
 import {
   dayNumber, claimDailyReward, dailyAvailable, coinsForRound, modeCoinMult, fmtCoins, dailyStarCoins, type DailyReward,
@@ -90,6 +90,7 @@ import { padKeys, padPresses, cycleBag, spatialNext, menuLayer, MENU_FOCUSABLE, 
 import { weeklyStopForRound, timeLeftLabel, type WeeklyStop } from "@/lib/discgolf/weekly";
 import { WeeklyStopCard, useMinuteClock } from "./menu/WeeklyStopCard";
 import { track } from "@/lib/counters";
+import { syncProgress } from "@/lib/progress-sync";
 import { postMiniResult, postRoundResult, readBoardChoice, writeBoardChoice, type BoardChoice, type PostOutcome } from "@/lib/leaderboard/post";
 
 
@@ -538,6 +539,7 @@ export function DiscGolfGame() {
   const setBagDiscs = useCallback((next: string[]) => {
     bagRef.current = next; setBag(next);
     try { localStorage.setItem(BAG_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+    touchPrefs();
   }, []);
   const addToBag = useCallback((key: string) => {
     if (bagRef.current.includes(key) || bagRef.current.length >= BAG_MAX) return;
@@ -578,6 +580,7 @@ export function DiscGolfGame() {
       const nb = [...bagRef.current, key];
       bagRef.current = nb; setBag(nb);
       try { localStorage.setItem(BAG_KEY, JSON.stringify(nb)); } catch { /* ignore */ }
+      touchPrefs();
     }
     setLevelUp((lu) => {
       const lvl = lu?.level ?? 0;
@@ -618,6 +621,7 @@ export function DiscGolfGame() {
   const saveProfile = useCallback((next: PlayerProfile) => {
     setProfile(next);
     try { localStorage.setItem(PROFILE_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+    touchPrefs();
   }, []);
   const buyAvatar = useCallback((key: string, price: number) => buyItem(avatarOwnKey(key), price), [buyItem]);
 
@@ -690,6 +694,7 @@ export function DiscGolfGame() {
     const res = reconcileBag(bagRef.current, bagSeen, unlockedKeys);
     const bagChanged = JSON.stringify(res.bag) !== JSON.stringify(bagRef.current);
     const seenChanged = res.seen.length !== bagSeen.length;
+    if (bagChanged && bagSeen.length) touchPrefs(); // not the starter fill: a new device's default bag mustn't beat the cloud's
     if (bagChanged) { bagRef.current = res.bag; setBag(res.bag); try { localStorage.setItem(BAG_KEY, JSON.stringify(res.bag)); } catch { /* ignore */ } }
     if (seenChanged) { setBagSeen(res.seen); try { localStorage.setItem(BAGSEEN_KEY, JSON.stringify(res.seen)); } catch { /* ignore */ } }
   }, [bagLoaded, levelRewarded, unlocked, owned, playerLevel, bagSeen]);
@@ -905,27 +910,15 @@ export function DiscGolfGame() {
   /* eslint-enable react-hooks/set-state-in-effect */
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Push the current local progress to the signed-in user's row in the
-  // arcade_progress table. (Previously stored in auth user_metadata, but that
-  // bloated the session JWT — which the cookie-based sister apps store in a
-  // cookie — past Vercel's request-header limit. Keep it out of metadata.)
-  const pushCloud = useCallback(async (p?: Progress) => {
-    if (!supa) return;
-    try {
-      const { data } = await supa.auth.getUser();
-      if (!data.user) return;
-      await supa.from("arcade_progress").upsert(
-        { user_id: data.user.id, data: p ?? readLocalProgress(), updated_at: new Date().toISOString() },
-        { onConflict: "user_id" },
-      );
-    } catch { /* ignore */ }
-  }, [supa]);
+  // Push this device's progress to the signed-in user's row, merging the row in
+  // first until that has worked once (lib/progress-sync). (Previously stored in
+  // auth user_metadata, but that bloated the session JWT — which the cookie-based
+  // sister apps store in a cookie — past Vercel's request-header limit.)
+  const mergedForRef = useRef<string | null>(null); // user id whose cloud row is merged into this device
+  const pushCloud = useCallback(async () => (supa ? syncProgress(supa, mergedForRef, loadLocal) : false), [supa, loadLocal]);
 
   // Debounced cloud save (called after rounds, hole bests, settings changes).
   const saveProgress = useCallback(() => {
-    // Stamp the local change time on every save (even offline) so a later merge
-    // can tell which device has the newer preferences/profile.
-    try { localStorage.setItem(UPDATEDAT_KEY, String(Date.now())); } catch { /* ignore */ }
     if (!supa || !user) return;
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => { void pushCloud(); }, 1200);
@@ -955,19 +948,8 @@ export function DiscGolfGame() {
       if (!active) return;
       if (!sessUser) { setUser(null); return; }
       setUser({ email: sessUser.email ?? "player" });
-      // Cloud progress now lives in the arcade_progress table (see pushCloud).
-      let cloud: Progress | undefined;
-      try {
-        const { data } = await supa
-          .from("arcade_progress")
-          .select("data")
-          .eq("user_id", sessUser.id)
-          .maybeSingle();
-        cloud = (data?.data as Progress | undefined) ?? undefined;
-      } catch { /* ignore */ }
-      const merged = cloud ? mergeProgress(readLocalProgress(), cloud) : readLocalProgress();
-      if (cloud) { applyProgress(merged); loadLocal(); }
-      await pushCloud(merged);
+      mergedForRef.current = null; // merge again: another device may have saved since
+      await pushCloud();
     };
     const { data: sub } = supa.auth.onAuthStateChange((event, session) => {
       if (event === "PASSWORD_RECOVERY") {
@@ -980,7 +962,7 @@ export function DiscGolfGame() {
       // ignore TOKEN_REFRESHED / USER_UPDATED to avoid update loops
     });
     return () => { active = false; sub.subscription.unsubscribe(); };
-  }, [supa, loadLocal, pushCloud]);
+  }, [supa, pushCloud]);
 
   // Progress carried over from the old `*.vercel.app` link arrives as a URL token
   // (see lib/discgolf/transfer). Merge it loss-free into this domain's progress —
@@ -1056,19 +1038,29 @@ export function DiscGolfGame() {
 
   const signOut = useCallback(async () => {
     if (!supa) return;
-    await supa.auth.signOut();
+    if (saveTimer.current) clearTimeout(saveTimer.current); // the push below covers it
+    const backedUp = await pushCloud();
+    const { error } = await supa.auth.signOut();
+    if (error) {
+      setProfileOpen(false); setAuthMsg(null); setAuthOpen(true);
+      setAuthErr("Couldn't reach the server, so you're still logged in and your progress is safe here. Try again when you're online.");
+      return;
+    }
     setUser(null);
     // Leaving the account wipes THIS DEVICE'S copy so the next guest session or
     // sign-up starts a fresh account (the cloud keeps the signed-out account's
     // data — logging back in restores it). Device settings are kept. Reload so
     // every in-memory value resets cleanly and we land on the menu as a guest.
-    try {
-      localStorage.removeItem(ENTRY_KEY);
-      [RESUME_KEY, TOURN_KEY, TOURBEST_KEY, TOURNBEST_KEY].forEach((k) => localStorage.removeItem(k));
-    } catch { /* ignore */ }
-    clearLocalProgress();
+    // If the backup didn't go through, this copy is the only one: keep it.
+    if (backedUp) {
+      try {
+        localStorage.removeItem(ENTRY_KEY);
+        [RESUME_KEY, TOURN_KEY, TOURBEST_KEY, TOURNBEST_KEY].forEach((k) => localStorage.removeItem(k));
+      } catch { /* ignore */ }
+      clearLocalProgress();
+    }
     if (typeof location !== "undefined") location.reload();
-  }, [supa]);
+  }, [supa, pushCloud, setAuthErr, setAuthMsg, setAuthOpen]);
 
   // Open the sign-in panel (from the "Sign in to sync" chip or the profile).
   const openSignIn = useCallback(() => {
@@ -1078,11 +1070,10 @@ export function DiscGolfGame() {
   // Persist settings + push the music volume to the live engine.
   useEffect(() => {
     audioRef.current?.setMusicVolume(musicVolume);
-    try {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify({ throwStyle: defaultThrowStyle, release: defaultRelease, musicVolume, leftHanded, showGhost, muted }));
-    } catch { /* ignore */ }
+    if (!bagLoaded) return; // storage not read yet: these are still the defaults
+    if (writeSettings({ throwStyle: defaultThrowStyle, release: defaultRelease, musicVolume, leftHanded, showGhost, muted })) touchPrefs();
     saveProgress();
-  }, [defaultThrowStyle, defaultRelease, musicVolume, leftHanded, showGhost, muted, saveProgress]);
+  }, [bagLoaded, defaultThrowStyle, defaultRelease, musicVolume, leftHanded, showGhost, muted, saveProgress]);
 
   // Each hole tees off with your DEFAULT shot shape. In-round stance/angle tweaks
   // last only for the hole you're on — reaching the next tee (the screen returns to
