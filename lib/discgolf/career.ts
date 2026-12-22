@@ -1065,12 +1065,14 @@ export function advanceSeason(c: Career, alloc: Partial<CareerSkills>): { career
   if (stage === "pro") rivals = proRivals(CAREER_FIRST_PRO_YEAR + Math.max(0, age - PRO_TURN_AGE), c.stage === "pro" ? c.rivals : undefined);
   const stipend = c.sponsors.reduce((s, sp) => s + sp.stipend, 0);
   const coachPts = c.sponsors.filter((sp) => sp.coach).length;
+  // Points still in hand (earned, or bought with cash) carry over; the hub never warned they'd go.
+  const unspent = Math.max(0, c.trainPts - SKILL_KEYS.reduce((n, k) => n + (alloc[k] ?? 0), 0));
 
   let career: Career = {
     ...c, age, season: c.season + 1, stage, skills, skillFrac, rivals,
     cash: c.cash + stipend,
     energy: seasonEnergy(skills.stamina), // refill the season energy pool from your (newly trained) Stamina
-    trainPts: seasonBaseTrain(age) + coachPts, done: [], seasonPoints: 0, trainBought: 0,
+    trainPts: seasonBaseTrain(age) + coachPts + unspent, done: [], seasonPoints: 0, trainBought: 0,
     rankPoints: Math.round(c.rankPoints * 0.6), // last season's results fade — staying #1 needs sustained dominance
   };
 
@@ -1285,9 +1287,10 @@ export function topRivals(c: Career): Rival[] {
   return [...c.rivals].sort((a, b) => rivalRating(b) - rivalRating(a));
 }
 
+// Rounds down: $2,750 shown as "$2.8k" next to a $2.8k disc looks affordable but isn't.
 export function fmtCash(n: number): string {
-  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(n % 1_000_000 === 0 ? 0 : 1)}M`;
-  if (n >= 1000) return `$${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}k`;
+  if (n >= 1_000_000) return `$${Math.floor(n / 100_000) / 10}M`;
+  if (n >= 1000) return `$${Math.floor(n / 100) / 10}k`;
   return `$${n}`;
 }
 
