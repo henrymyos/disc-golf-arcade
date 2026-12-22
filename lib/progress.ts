@@ -42,6 +42,13 @@ export function touchPrefs() {
   try { localStorage.setItem(UPDATEDAT_KEY, String(Date.now())); } catch { /* ignore */ }
 }
 
+// Stamp a bag refill the game did itself (a new unlock, which can also happen on page
+// load, before the cloud merge). One tick past the last real edit: it beats the cloud
+// copy it was built on, but never a later edit from another device.
+export function touchAutoBag() {
+  try { localStorage.setItem(UPDATEDAT_KEY, String((Number(localStorage.getItem(UPDATEDAT_KEY)) || 0) + 1)); } catch { /* ignore */ }
+}
+
 // Store the settings; true if that changed a saved value. A first write (nothing
 // stored yet) is just the defaults, and key order doesn't count (Postgres reorders it).
 export function writeSettings(next: Record<string, unknown>): boolean {
