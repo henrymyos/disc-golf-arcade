@@ -37,6 +37,12 @@ export function thinReplayPath(path: Vec[]): Vec[] {
     .map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }));
 }
 
+// A resumed round only recorded the holes since resuming: pad the front with empty
+// holes so entry i is hole i.
+export function padHoles<T>(rec: T[][], holes: number): T[][] {
+  return [...Array.from({ length: Math.max(0, holes - rec.length) }, () => [] as T[]), ...rec].slice(-holes);
+}
+
 export function buildReplay(o: {
   mode: Mode; seed: number; scale?: number; name: string; label?: string;
   scores: number[]; pars: number[]; paths: Vec[][][]; date?: number;

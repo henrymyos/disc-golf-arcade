@@ -37,7 +37,7 @@ import {
 } from "@/lib/discgolf/engine";
 import { parseChallenge, challengeParam, isChallengeTourSeed } from "@/lib/discgolf/challenge";
 import { cleanName } from "@/lib/leaderboard/server-core";
-import { buildReplay, replayFrame, type Replay } from "@/lib/discgolf/replay";
+import { buildReplay, padHoles, replayFrame, type Replay } from "@/lib/discgolf/replay";
 import { saveReplay, loadReplay } from "@/actions/replays";
 import { replayCard, mapHoleIndex, replayHoleSvg, svgDataUri, resultColor, shareText, dailyDateLabel } from "@/lib/discgolf/replayCard";
 import { renderShareCard } from "./game/shareCard";
@@ -2030,12 +2030,7 @@ export function DiscGolfGame() {
       setLastReplay(buildReplay({
         mode: g.mode, seed: g.seed, scale: g.lenScale, name: profileRef.current.name || "A friend",
         label: g.career?.eventName, scores, pars: g.roundHoles.map((h) => h.par),
-        // A resumed round only recorded the holes played since resuming — the
-        // earlier ones play back as an empty fly-over.
-        paths: (() => {
-          const rec = [...g.roundPaths, g.shotPaths];
-          return [...Array.from({ length: Math.max(0, g.roundHoles.length - rec.length) }, () => []), ...rec].slice(-g.roundHoles.length);
-        })(),
+        paths: padHoles([...g.roundPaths, g.shotPaths], g.roundHoles.length), // holes from before a resume play back as an empty fly-over
       }));
     } else {
       setLastReplay(null);
@@ -2096,13 +2091,8 @@ export function DiscGolfGame() {
     setFinalParty(g?.party ? { names: g.party.names, totals: g.party.scores.map((sc) => sc.reduce<number>((a, b) => a + (b ?? 0), 0)) } : null);
     setFinalOnline(online);
     // Disc golf stats need one player's own throws: not for pass-and-play, online or minis.
-    // A resumed round only recorded the holes since resuming: pad the front (as the replay does).
     const stats = g && !g.party && !g.online && !g.mini && !g.replay
-      ? (() => {
-          const rec = [...g.roundPaths, g.shotPaths];
-          const n = g.roundHoles.length;
-          return roundStats([...Array.from({ length: Math.max(0, n - rec.length) }, () => []), ...rec].slice(-n), g.roundHoles, scores);
-        })()
+      ? roundStats(padHoles([...g.roundPaths, g.shotPaths], g.roundHoles.length), g.roundHoles, scores)
       : null;
     setFinalStats(stats);
 
@@ -2129,7 +2119,7 @@ export function DiscGolfGame() {
       // downsampled to keep storage small.
       if (newBest && g) {
         try {
-          const paths = [...g.roundPaths, g.shotPaths].map((hp) =>
+          const paths = padHoles([...g.roundPaths, g.shotPaths], g.roundHoles.length).map((hp) =>
             hp.map((path) => path.filter((_, i) => i % 3 === 0 || i === path.length - 1).map((pt) => ({ x: Math.round(pt.x), y: Math.round(pt.y) }))),
           );
           localStorage.setItem(`discgolf.ghost.${mode}`, JSON.stringify(paths));
@@ -2172,8 +2162,7 @@ export function DiscGolfGame() {
       // Disc Mastery: each throw's disc earns points (solo rounds; party play doesn't count).
       if (g && countsForMastery(g)) {
         const n = g.roundHoles.length;
-        const pad = <T,>(rec: T[][]): T[][] => [...Array.from({ length: Math.max(0, n - rec.length) }, () => [] as T[]), ...rec].slice(-n);
-        const res = applyMastery(readMastery(), roundMastery(pad([...g.roundPaths, g.shotPaths]), pad([...g.roundDiscs, g.shotDiscs]), g.roundHoles, scores));
+        const res = applyMastery(readMastery(), roundMastery(padHoles([...g.roundPaths, g.shotPaths], n), padHoles([...g.roundDiscs, g.shotDiscs], n), g.roundHoles, scores));
         masteryRef.current = res.next; setMastery(res.next);
         try { localStorage.setItem(MASTERY_KEY, JSON.stringify(res.next)); } catch { /* ignore */ }
         if (res.coins > 0) addCoins(res.coins);
