@@ -308,6 +308,15 @@ groups.newday = async size => {
   check(await p.waitForFunction(() => document.body.innerText.includes("Claimed ·"), { timeout: 5000, polling: 50 }).then(() => true, () => false), "claiming the daily reward marks it claimed");
   await p.evaluate(() => { window.__skew = 86_400_000; });
   check(await waitText(p, "Daily reward$", 5000).then(() => true, () => false) && !(await claimed()), "the next day's reward shows without a reload");
+  // A Daily begun before the rollover and finished ten minutes after it still earns its day.
+  await clickText(p, "^▶ Play today's Daily");
+  await nextState(p);
+  await p.evaluate(() => {
+    const [h, m] = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Chicago", hour: "2-digit", minute: "2-digit" }).format(Date.now()).split(":").map(Number);
+    window.__skew += (1440 - h * 60 - m + 10) * 60_000;
+    window.__dga.finish(-1);
+  });
+  check(await p.waitForFunction(() => Object.values(JSON.parse(localStorage.getItem("discgolf.dailybest.v1") || "{}")).includes(-9), { timeout: 5000, polling: 50 }).then(() => true, () => false), "a Daily finished just after midnight keeps its stars and streak day");
   check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.join(" | ") : ""}`);
   return p;
 };

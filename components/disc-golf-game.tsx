@@ -25,7 +25,7 @@ import { applyMastery, roundMastery, masteryAchievements, countsForMastery, MAST
 import {
   applyRankedRound, applyPlacementRound, rolloverSeason, tierFromRP, rankedFieldMean, RANKED_FIELD, PLACEMENT_MIN_RATING, PLACEMENT_MAX_RATING, RANKED_BOARD_KEY, encodeToParScore, TIERS, type RankedState, type RankedResult, type PlacementResult, type SeasonRecord,
 } from "@/lib/discgolf/ranked";
-import { centralWeekFromDay, centralMonth, centralMonthLabel } from "@/lib/discgolf/time";
+import { centralWeekFromDay, centralMonth, centralMonthLabel, dailyCounts } from "@/lib/discgolf/time";
 import {
   isLegacyHost, transferUrl, readTransferToken, clearTransferToken, CANONICAL_HOST,
 } from "@/lib/discgolf/transfer";
@@ -2176,11 +2176,11 @@ export function DiscGolfGame() {
     }
 
     // Daily Challenge stars — three to-par goals tuned to how hard today's nine
-    // holes play (see dailyStarThresholds). Only today's own daily counts (a
-    // replayed challenge link from a past day earns nothing) and the day keeps
+    // holes play (see dailyStarThresholds). Only today's own daily counts, or
+    // yesterday's in the hour after the rollover (a link from a past day earns nothing), and the day keeps
     // its best result. Written before saveProgress below so the cloud sync
     // (readLocalProgress) picks it up.
-    if (!practice && mode === "daily" && g && g.seed === dailySeed()) {
+    if (!practice && mode === "daily" && g && dailyCounts(g.seed, Date.now())) {
       const toPar = total - pars.reduce((s, n) => s + n, 0);
       const thresholds = dailyStarThresholds(g.seed);
       const earned = dailyStarsEarned(g.seed, toPar);

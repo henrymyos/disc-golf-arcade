@@ -51,6 +51,13 @@ export function centralDay(now: number): number {
   return Math.floor(Date.UTC(y, m, d) / DAY_MS);
 }
 
+// Does a Daily on `seed` (a day index) finished at `now` still earn its stars and streak
+// day? Its own day counts, plus an hour of grace for a round begun before the rollover.
+export const DAILY_GRACE_MS = 60 * 60 * 1000;
+export function dailyCounts(seed: number, now: number): boolean {
+  return seed === centralDay(now) || seed === centralDay(now - DAILY_GRACE_MS);
+}
+
 // The [start, end) UTC ms span of Central day `day`.
 export function centralDayRange(day: number): { start: number; end: number } {
   const a = new Date(day * DAY_MS);       // decode the civil date back out of the index
