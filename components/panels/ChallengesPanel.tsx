@@ -1,9 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import { fmtCoins } from "@/lib/discgolf/wallet";
-import { weekSeed } from "@/lib/discgolf/ranked";
-import { dailyResetLabel, weeklyResetLabel } from "@/lib/discgolf/time";
+import { centralWeekFromDay, dailyResetLabel, weeklyResetLabel } from "@/lib/discgolf/time";
 import {
   dailyChallenges, weeklyChallenges, roundsThisDay, roundsThisWeek, dailyClaimKey, eventClaimKey, type Challenge, type EventRound,
 } from "@/lib/discgolf/events";
@@ -22,7 +20,7 @@ export function ChallengesPanel({ history, owned, coins, today, onClaim, onClose
   onClaim: (claimKey: string, reward: number) => void;
   onClose: () => void;
 }) {
-  const [week] = useState(() => weekSeed(Date.now()));
+  const week = centralWeekFromDay(today); // follows `today`, so both lists roll over together
   const dayRows = roundsThisDay(history, today);
   const weekRows = roundsThisWeek(history, week);
   const row = (c: Challenge, rows: EventRound[], claimKey: string) => {

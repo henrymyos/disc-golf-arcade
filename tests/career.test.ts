@@ -649,6 +649,11 @@ describe("normalizeCareer (migration)", () => {
     const d = normalizeCareer({ ...old, sponsors: [{ ...old.sponsors[0], id: "discraft", name: "Discraft", brand: "Discraft" }] });
     expect(d.sponsors[0].name).toBe("Copperline Discs");
   });
+  it("reloading a pro career keeps the rivals' PDGA ratings from their recent rounds", () => {
+    let c = normalizeCareer({ ...newCareer("Pro", 7), stage: "pro", age: 24, season: 10, energy: 99 });
+    for (const ev of seasonSchedule(c).slice(0, 4)) c = recordResult(c, ev, ev.par, false).career;
+    expect(normalizeCareer(c).rivals.map((r) => r.pdgaRating)).toEqual(c.rivals.map((r) => r.pdgaRating));
+  });
 });
 
 describe("career disc progression (separate from the account)", () => {

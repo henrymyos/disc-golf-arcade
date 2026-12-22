@@ -710,7 +710,8 @@ function proRivals(year: number, prior?: Rival[]): Rival[] {
       id, name: p.name, color: RIVAL_PALETTE[i % RIVAL_PALETTE.length],
       skills, potential: { power: 99, control: 99, putt: 99, stamina: 99 },
       titles: prev?.titles ?? 0, beat: prev?.beat ?? 0, lost: prev?.lost ?? 0,
-      pdgaRating: pdgaFromInternal(r), roundRatings: prev?.roundRatings ?? [],
+      // Same average as after an event: this also runs on every load, and must not reset it.
+      pdgaRating: computePdga(prev?.roundRatings ?? [], pdgaFromInternal(r)), roundRatings: prev?.roundRatings ?? [],
     };
   });
 }
