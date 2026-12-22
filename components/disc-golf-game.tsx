@@ -52,6 +52,7 @@ import {
   readResume, readPlaceMarks, PLACEMARKS_KEY, TOURBEST_KEY, TOURNBEST_KEY, RESUME_KEY, ENTRY_KEY, PLACEMENT_START_RP, writeLobbySession, clearLobbySession, readLobbySession, type ResumeSnap,
 } from "./game/storage";
 import {
+  catchUpMessages,
   makeClientId, ghostColorFor, makeLobbyCode, sendThrows, onlineGhostPos, replayCaption, type LobbyPlayer, type OnlineScore, type OnlineGhost,
 } from "./game/online";
 import {
@@ -1669,10 +1670,7 @@ export function DiscGolfGame() {
         // host anymore. They start fresh on hole 1 while everyone else plays on.
         // Duplicate re-sends are harmless: beginOnlineRound ignores a seed it has
         // already begun.
-        const started = onlineStartedRef.current;
-        if (started) {
-          void channel.send({ type: "broadcast", event: "start", payload: { seed: started.seed, mode: started.mode } });
-        }
+        for (const m of catchUpMessages(onlineStartedRef.current, myId, onlineScoresRef.current[myId])) void channel.send(m);
       })
       .on("broadcast", { event: "score" }, ({ payload }) => {
         const p = payload as OnlineScore & { id: string };

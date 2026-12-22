@@ -23,6 +23,15 @@ export function makeClientId(): string {
   return `${(Math.random() * 1e9) | 0}-${(Math.random() * 1e9) | 0}`;
 }
 
+// What an in-round player sends a peer who just joined: the start signal, then
+// their own card. Cards otherwise go out only when a hole ends, so a joiner never
+// saw anyone who had already finished. Start goes first: it clears the joiner's scores.
+export function catchUpMessages(started: { seed: number; mode: Mode } | null, myId: string, mine: OnlineScore | undefined) {
+  if (!started) return [];
+  const start = { type: "broadcast" as const, event: "start", payload: { seed: started.seed, mode: started.mode } };
+  return mine?.thru ? [start, { type: "broadcast" as const, event: "score", payload: { id: myId, ...mine } }] : [start];
+}
+
 // ── Online ghosts: replay friends' real throws ──────────────────────────────
 // Each player broadcasts the recorded flight path of every shot on the hole they
 // just played; peers store them and animate a small "ghost" disc tracing that
