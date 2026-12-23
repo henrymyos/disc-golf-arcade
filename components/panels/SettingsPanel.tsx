@@ -58,17 +58,17 @@ export function SettingsPanel(props: {
         <div>
           <p className="text-gray-400 text-xs font-semibold mb-1">Default stance</p>
           <div className="flex gap-1 bg-[#1a1d23] border border-white/10 rounded-lg p-1">
-            <button type="button" onClick={() => setThrowStyle("BH")} className={seg(throwStyle === "BH")}>Backhand</button>
-            <button type="button" onClick={() => setThrowStyle("FH")} className={seg(throwStyle === "FH")}>Forehand</button>
+            <button type="button" onClick={() => setThrowStyle("BH")} aria-pressed={throwStyle === "BH"} className={seg(throwStyle === "BH")}>Backhand</button>
+            <button type="button" onClick={() => setThrowStyle("FH")} aria-pressed={throwStyle === "FH"} className={seg(throwStyle === "FH")}>Forehand</button>
           </div>
         </div>
 
         <div>
           <p className="text-gray-400 text-xs font-semibold mb-1">Default shot shape</p>
           <div className="flex gap-1 bg-[#1a1d23] border border-white/10 rounded-lg p-1">
-            <button type="button" onClick={() => setRelease("hyzer")} className={seg(release === "hyzer")}>Hyzer</button>
-            <button type="button" onClick={() => setRelease("flat")} className={seg(release === "flat")}>Flat</button>
-            <button type="button" onClick={() => setRelease("anny")} className={seg(release === "anny")}>Anny</button>
+            <button type="button" onClick={() => setRelease("hyzer")} aria-pressed={release === "hyzer"} className={seg(release === "hyzer")}>Hyzer</button>
+            <button type="button" onClick={() => setRelease("flat")} aria-pressed={release === "flat"} className={seg(release === "flat")}>Flat</button>
+            <button type="button" onClick={() => setRelease("anny")} aria-pressed={release === "anny"} className={seg(release === "anny")}>Anny</button>
           </div>
         </div>
 

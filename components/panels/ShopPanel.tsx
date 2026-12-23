@@ -98,7 +98,7 @@ export function ShopPanel({ coins, unlocked, owned, level, profile, onBuy, onEqu
         </div>
         <div className="flex gap-1 bg-[#1a1d23] rounded-lg p-1 overflow-x-auto" style={{ scrollbarWidth: "thin" }}>
           {TABS.map((t) => (
-            <button key={t.id} type="button" onClick={() => setTab(t.id)} className={seg(tab === t.id)}>{t.label}</button>
+            <button key={t.id} type="button" onClick={() => setTab(t.id)} aria-pressed={tab === t.id} className={seg(tab === t.id)}>{t.label}</button>
           ))}
         </div>
 

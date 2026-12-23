@@ -6,7 +6,6 @@ import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import {
   submitArcadeScore, getArcadeLeaderboard, submitMiniScore, getMiniLeaderboard, submitWeeklyScore, getWeeklyLeaderboard,
 } from "@/actions/arcade";
-import type { ArcadeScore } from "@/lib/arcade-types";
 import {
   BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, courseHoleBestKey, readCourseHoleBest, SETTINGS_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, CAREER_SLOTS, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, LIFETIME_KEY, MASTERY_KEY, touchPrefs, touchAutoBag, writeSettings, readMastery, readLifetime, nextLifetime, readLocalProgress, applyProgress, mergeProgress, clearLocalProgress, trimDailyStars, trimDailyBests,
 } from "@/lib/progress";
@@ -59,7 +58,7 @@ import {
   CHALLENGE_COURSES, challengeKey, FIXED_COURSES, TOUR_COURSE_INFOS, type CourseInfo,
 } from "./game/courses";
 import { themeInk, treeStyleFor, drawBasket, drawTree, drawTrail, drawWeather, drawPowerRing, drawRough, drawHoleFeatures } from "./game/draw";
-import { Coin, hubCard, titleCardSm, GoalStar, Overlay, btn, ordinal } from "./panels/ui";
+import { Coin, hubCard, titleCardSm, GoalStar, Overlay, btn, ordinal, boardNote, type BoardRows } from "./panels/ui";
 import { HolePracticePicker } from "./panels/HolePracticePicker";
 import { TutorialPanel } from "./panels/TutorialPanel";
 import { TutorialCoach } from "./play/TutorialCoach";
@@ -372,7 +371,7 @@ export function DiscGolfGame() {
   const [winthropBest, setWinthropBest] = useState<number | null>(null);
   const [olympusBest, setOlympusBest] = useState<number | null>(null);
   const [isNewBest, setIsNewBest] = useState(false);
-  const [leaderboard, setLeaderboard] = useState<ArcadeScore[]>([]);
+  const [leaderboard, setLeaderboard] = useState<BoardRows>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saveErr, setSaveErr] = useState<string | null>(null);
@@ -489,8 +488,7 @@ export function DiscGolfGame() {
   const masteryRef = useRef<DiscMastery>({});
   const [masteryResult, setMasteryResult] = useState<{ gains: MasteryGain[]; coins: number } | null>(null);
   const [miniResult, setMiniResult] = useState<{ kind: "putt" | "target"; makes: number; best: number; points: number; coins: number } | null>(null);
-  const [miniBoard, setMiniBoard] = useState<ArcadeScore[]>([]); // global board for the finished mini (putt / accuracy)
-  const [miniSaving, setMiniSaving] = useState(false);
+  const [miniBoard, setMiniBoard] = useState<BoardRows>(null); // global board for the finished mini (putt / accuracy)
   // Add coins (or spend, with a negative amount): updates state, storage, cloud.
   const addCoins = useCallback((delta: number) => {
     const next = Math.max(0, Math.round(coinsRef.current + delta));
@@ -1518,7 +1516,6 @@ export function DiscGolfGame() {
   // asked once for a name (or Skip, which posts nothing); signed-in players post
   // under their account. Re-runs each time a new result appears.
   const runMiniPost = useCallback(async (res: NonNullable<typeof miniResult>, choice: BoardChoice | null, isActive: () => boolean) => {
-    setMiniSaving(true);
     let out: PostOutcome;
     try {
       out = await postMiniResult(res, { signedIn: !!userRef.current, accountName: profileRef.current?.name ?? "", choice, getToken: sessionToken }, submitMiniScore);
@@ -1529,17 +1526,16 @@ export function DiscGolfGame() {
       if (out.status === "error") { writeBoardChoice(localStorage, null); setBoardChoice(null); }
       setNamePrompt({ error: out.status === "error" ? out.error : null, resume: (c) => void runMiniPostRef.current(res, c, isActive) });
     }
-    const lb = await getMiniLeaderboard(res.kind).catch(() => [] as ArcadeScore[]);
+    const lb = await getMiniLeaderboard(res.kind).catch(() => "failed" as const);
     if (!isActive()) return;
     setMiniBoard(lb);
-    setMiniSaving(false);
   }, [sessionToken]);
   useEffect(() => { runMiniPostRef.current = runMiniPost; }, [runMiniPost]);
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
-    if (!miniResult) { setMiniBoard([]); setMiniSaving(false); setMiniPost(null); return; }
+    if (!miniResult) { setMiniBoard(null); setMiniPost(null); return; }
     let active = true;
-    setMiniBoard([]);
+    setMiniBoard(null);
     setMiniPost(null);
     void runMiniPost(miniResult, readBoardChoice(localStorage), () => active);
     return () => { active = false; };
@@ -2289,14 +2285,15 @@ export function DiscGolfGame() {
     setScreen("gameComplete");
     setFinalSeed(g?.seed ?? 0);
     setFinalChallenge(challengePlayRef.current ? challengeRef.current : null);
-    setLeaderboard([]);
+    setLeaderboard(null);
     // A full solo round on this week's Pro Tour course posts to the Weekly Tour Stop board.
     const weekly = !practice && !g?.party && mode === "tour" && isProTourSeed(g?.seed) && scores.length === pars.length ? weeklyStopForRound(g?.seed, Date.now()) : null;
     setFinalWeekly(weekly);
     // Ranked posts to a single global all-time board (handled in saveScore), not a
     // per-round course board — so skip the per-seed fetch and show the field instead.
-    if (weekly) void getWeeklyLeaderboard(weekly.week).then(setLeaderboard).catch(() => {});
-    else if (!practice && mode !== "ranked" && !(mode === "tour" && isProTourSeed(g?.seed))) void getArcadeLeaderboard(leaderboardCourse(mode, g?.seed ?? 0)).then(setLeaderboard).catch(() => {});
+    const show = (r: BoardRows) => setLeaderboard((b) => Array.isArray(r) ? r : b ?? r); // the save may already have loaded it
+    if (weekly) void getWeeklyLeaderboard(weekly.week).then(show, () => show("failed"));
+    else if (!practice && mode !== "ranked" && !(mode === "tour" && isProTourSeed(g?.seed))) void getArcadeLeaderboard(leaderboardCourse(mode, g?.seed ?? 0)).then(show, () => show("failed"));
     // Ranked round: place against the AI field → RP (placement + streak bonus), so
     // you climb or fall the tiers. Your best to-par still posts to the global board.
     if (!practice && mode === "ranked" && rankedFieldRef.current) {
@@ -2477,8 +2474,9 @@ export function DiscGolfGame() {
       setPostedAs(out.as);
       setSaved(true);
       if (!isRanked) {
-        const lb = await (weekly ? getWeeklyLeaderboard(weekly.week) : getArcadeLeaderboard(course));
-        setLeaderboard(lb);
+        // The score is in; a failed refresh keeps the board already shown and isn't a save error.
+        const lb = await (weekly ? getWeeklyLeaderboard(weekly.week) : getArcadeLeaderboard(course)).catch(() => null);
+        if (Array.isArray(lb)) setLeaderboard(lb);
       }
     } catch (e) {
       setSaveErr(e instanceof Error ? e.message : "Save failed");
@@ -2541,7 +2539,7 @@ export function DiscGolfGame() {
       daily: dailyDate ? { date: dailyDate, stars: finalDailyStars?.earned ?? 0 } : undefined,
       vs: finalChallenge && finalPracticeHole == null ? { name: finalChallenge.name, score: finalChallenge.score } : undefined,
       streak: isDaily ? dailyStreak(finishedDailyDays(dayBests, dayStars), finalSeed) : undefined,
-      weekly: finalWeekly ? { rank: saved && postedAs ? (leaderboard.findIndex((row) => row.name === postedAs) + 1 || null) : null } : undefined,
+      weekly: finalWeekly ? { rank: saved && postedAs && Array.isArray(leaderboard) ? (leaderboard.findIndex((row) => row.name === postedAs) + 1 || null) : null } : undefined,
     });
 
     const flash = (msg: string) => { setCardMsg(msg); window.setTimeout(() => setCardMsg(null), 2200); };
@@ -4845,10 +4843,8 @@ export function DiscGolfGame() {
               <p className="text-white font-bold text-sm px-4 py-2.5 border-b border-white/5">
                 🏆 {miniResult.kind === "putt" ? "Putting leaderboard" : "Accuracy leaderboard"}
               </p>
-              {miniSaving && miniBoard.length === 0 ? (
-                <p className="text-gray-400 text-sm text-center py-6">Loading the board…</p>
-              ) : miniBoard.length === 0 ? (
-                <p className="text-gray-400 text-sm text-center py-6">No scores yet — be the first!</p>
+              {!Array.isArray(miniBoard) || miniBoard.length === 0 ? (
+                <p className="text-gray-400 text-sm text-center py-6">{boardNote(miniBoard)}</p>
               ) : (
                 <ol>
                   {miniBoard.slice(0, 8).map((row, i) => {
@@ -5186,8 +5182,8 @@ export function DiscGolfGame() {
                 🏆 {finalWeekly ? `Weekly Tour Stop · ${finalWeekly.name}` : finalIsDaily ? "Today's leaderboard" : finalMode === "tour" ? `${tourVenue(finalSeed)} leaderboard` : `${finalMode === "winthrop" ? "Winthrop Lake" : finalMode === "olympus" ? "Olympus" : "Glendoveer East"} leaderboard`}
                 {finalWeekly && <span className="block text-gray-500 text-[11px] lg:text-xs font-normal mt-0.5">Top 10 · {clock == null ? "" : timeLeftLabel(finalWeekly.end, clock)}</span>}
               </p>
-              {leaderboard.length === 0 ? (
-                <p className="text-gray-400 text-sm text-center py-6">No scores yet — be the first!</p>
+              {!Array.isArray(leaderboard) || leaderboard.length === 0 ? (
+                <p className="text-gray-400 text-sm text-center py-6">{boardNote(leaderboard)}</p>
               ) : (
                 <ol>
                   {leaderboard.slice(0, 10).map((row, i) => {

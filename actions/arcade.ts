@@ -2,7 +2,7 @@
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { rateLimited, clientKey } from "@/lib/rate-limit";
-import type { ArcadeScore } from "@/lib/arcade-types";
+import type { ArcadeScore, BoardResult } from "@/lib/arcade-types";
 import { isValidCourse } from "@/lib/boards";
 import { writeScore, userIdFromToken, isMissingColumn, boardLimit, type AdminLike } from "@/lib/leaderboard/server-core";
 import { loadProTour, proTourCourseBySeed } from "@/lib/discgolf/engine";
@@ -61,11 +61,11 @@ export async function submitMiniScore(name: string, score: number, kind: string,
   return writeScore(admin, { name, strokes: MINI_BASE - v, course: kind, userId });
 }
 
-export async function getMiniLeaderboard(kind: string, limit = 15): Promise<ArcadeScore[]> {
+export async function getMiniLeaderboard(kind: string, limit = 15): Promise<BoardResult> {
   if (!isMiniBoard(kind)) return [];
   // Lowest encoded first = highest score first; decode back to the real (higher-is-better) score.
   const rows = await readBoard(kind, boardLimit(limit));
-  return rows.map((r) => ({ ...r, strokes: MINI_BASE - r.strokes }));
+  return rows === "failed" ? rows : rows.map((r) => ({ ...r, strokes: MINI_BASE - r.strokes }));
 }
 
 // Weekly Tour Stop (lib/discgolf/weekly). The client sends the per-hole card,
@@ -87,12 +87,12 @@ export async function submitWeeklyScore(name: string, week: number, scores: numb
   return writeScore(admin, { name, strokes: scores.reduce((a, b) => a + b, 0), course: stop.key, userId });
 }
 
-export async function getWeeklyLeaderboard(week: number, limit = 10): Promise<ArcadeScore[]> {
+export async function getWeeklyLeaderboard(week: number, limit = 10): Promise<BoardResult> {
   if (!Number.isInteger(week) || week < 0 || week > 1e6) return [];
   return readBoard(weeklyStop(week).key, boardLimit(limit, 10));
 }
 
-async function readBoard(course: string, limit: number): Promise<ArcadeScore[]> {
+async function readBoard(course: string, limit: number): Promise<BoardResult> {
   const { data, error } = await createAdminClient()
     .from("arcade_scores")
     .select("name, strokes, created_at")
@@ -102,12 +102,12 @@ async function readBoard(course: string, limit: number): Promise<ArcadeScore[]> 
     .limit(limit);
   if (error) {
     console.error("readBoard failed:", error.code, error.message);
-    return [];
+    return "failed";
   }
   return (data ?? []) as ArcadeScore[];
 }
 
-export async function getArcadeLeaderboard(course = "glendoveer", limit = 15): Promise<ArcadeScore[]> {
+export async function getArcadeLeaderboard(course = "glendoveer", limit = 15): Promise<BoardResult> {
   if (!isValidCourse(course)) return [];
   limit = boardLimit(limit);
   const admin = createAdminClient();
@@ -129,7 +129,7 @@ export async function getArcadeLeaderboard(course = "glendoveer", limit = 15): P
   }
   if (error) {
     console.error("getArcadeLeaderboard failed:", error.code, error.message);
-    return [];
+    return "failed";
   }
   return (data ?? []) as ArcadeScore[];
 }

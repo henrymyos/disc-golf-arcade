@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { getArcadeLeaderboard, getWeeklyLeaderboard } from "@/actions/arcade";
 import { buildRound, dailySeed } from "@/lib/discgolf/engine";
 import { currentWeeklyStop } from "@/lib/discgolf/weekly";
-import type { ArcadeScore } from "@/lib/arcade-types";
+import type { BoardResult } from "@/lib/arcade-types";
+import { boardNote, type BoardRows } from "../panels/ui";
 
 // Desktop home (>= 1024 px, Nova's UI audit 2026-11-21): two columns instead of
 // the phone column. False during SSR and on phones, so the phone home is unchanged.
@@ -36,12 +37,12 @@ export function DailyBoardPreview({ n, onOpen }: { n: number; onOpen: () => void
 
 function BoardPreview({ title, tag, label, testId, par, n, load, onOpen, openLabel }: {
   title: string; tag: string; label: string; testId: string; par: number; n: number;
-  load: () => Promise<ArcadeScore[]>; onOpen: () => void; openLabel: string;
+  load: () => Promise<BoardResult>; onOpen: () => void; openLabel: string;
 }) {
-  const [rows, setRows] = useState<ArcadeScore[] | null>(null);
+  const [rows, setRows] = useState<BoardRows>(null);
   useEffect(() => {
     let active = true;
-    load().then((r) => { if (active) setRows(r); }).catch(() => { if (active) setRows([]); });
+    load().then((r) => { if (active) setRows(r); }).catch(() => { if (active) setRows("failed"); });
     return () => { active = false; };
   }, [load]);
   return (
@@ -52,10 +53,8 @@ function BoardPreview({ title, tag, label, testId, par, n, load, onOpen, openLab
       </div>
       {/* Fixed height for n rows so the column doesn't jump when scores arrive. */}
       <div className="flex flex-col" style={{ minHeight: n * 36 }}>
-        {rows === null ? (
-          <p className="m-auto text-gray-400 text-sm">Loading…</p>
-        ) : rows.length === 0 ? (
-          <p className="m-auto text-gray-400 text-sm">No scores yet — be the first!</p>
+        {!Array.isArray(rows) || rows.length === 0 ? (
+          <p className="m-auto text-gray-400 text-sm">{boardNote(rows)}</p>
         ) : (
           <ol>
             {rows.map((row, i) => (

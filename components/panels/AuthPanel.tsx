@@ -75,8 +75,8 @@ export function AuthPanel(props: {
 
             {/* Separate Log in / Sign up modes */}
             <div className="flex gap-1 bg-[#1a1d23] border border-white/10 rounded-lg p-1">
-              <button type="button" onClick={() => switchTo("login")} className={seg(mode === "login")}>Log in</button>
-              <button type="button" onClick={() => switchTo("signup")} className={seg(mode === "signup")}>Sign up</button>
+              <button type="button" onClick={() => switchTo("login")} aria-pressed={mode === "login"} className={seg(mode === "login")}>Log in</button>
+              <button type="button" onClick={() => switchTo("signup")} aria-pressed={mode === "signup"} className={seg(mode === "signup")}>Sign up</button>
             </div>
 
             <form onSubmit={(e) => { e.preventDefault(); if (!busy && email && password) { if (mode === "login") onSignIn(); else onSignUp(); } }} className="space-y-3">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { BoardResult } from "@/lib/arcade-types";
 
 
 export const btn =
@@ -151,6 +152,13 @@ export function ordinal(n: number): string {
   const v = n % 100;
   if (v >= 11 && v <= 13) return `${n}th`;
   return `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
+}
+
+// A leaderboard's rows: null while loading.
+export type BoardRows = BoardResult | null;
+// What a board with no rows to show says. A failed read must not claim the board is empty.
+export function boardNote(rows: BoardRows): string {
+  return rows === null ? "Loading…" : rows === "failed" ? "Couldn't load the scores. Try again in a moment." : "No scores yet — be the first!";
 }
 
 // Every fixed course in the app on one page — keeps the title screen short and
