@@ -14,6 +14,9 @@ import { focusAndRestore } from "@/lib/discgolf/gamepad";
 import { FlightShapeCard } from "./FlightShapeCard";
 
 
+// Inline "Drop? Yes · No" answers: small text, full-size tap area.
+const yesNo = "min-h-11 px-2.5";
+
 // ── Career mode panel: the multi-decade journey from junior events to the pro
 // tour. Skills grow each season (you allocate training); events can be PLAYED as
 // real rounds — your skills bend the flight — or SIMULATED from your skills. ──
@@ -65,9 +68,9 @@ export function CareerSlots({ careers, onPick, onDelete, onBack }: {
                 <p className="text-gray-400 text-[11px]">{STAGE_LABEL[c.stage]} · Age {c.age} · Overall {Math.round(careerRating(c.skills))}{c.stage === "pro" && c.worldRank ? ` · World #${c.worldRank}` : ` · Rating ${c.pdgaRating}`}</p>
               </button>
               {confirmDel === slot ? (
-                <span className="shrink-0 text-[11px] text-gray-400">Delete? <button type="button" onClick={() => { onDelete(slot); setConfirmDel(null); }} className="text-[#e2453b] font-bold">Yes</button> · <button type="button" onClick={() => setConfirmDel(null)} className="text-gray-300">No</button></span>
+                <span className="shrink-0 text-[11px] text-gray-400">Delete? <button type="button" onClick={() => { onDelete(slot); setConfirmDel(null); }} className={`${yesNo} text-[#e2453b] font-bold`}>Yes</button> · <button type="button" onClick={() => setConfirmDel(null)} className={`${yesNo} text-gray-300`}>No</button></span>
               ) : (
-                <button type="button" onClick={() => setConfirmDel(slot)} title="Delete this career" className="shrink-0 w-7 h-7 flex items-center justify-center rounded-md border border-[#e2453b]/60 bg-[#e2453b]/15 hover:bg-[#e2453b]/30 text-sm leading-none transition-colors">🗑</button>
+                <button type="button" onClick={() => setConfirmDel(slot)} aria-label={`Delete ${c.name}`} title="Delete this career" className="shrink-0 w-11 h-11 flex items-center justify-center rounded-md border border-[#e2453b]/60 bg-[#e2453b]/15 hover:bg-[#e2453b]/30 text-sm leading-none transition-colors">🗑</button>
               )}
             </div>
           ) : (
@@ -242,7 +245,7 @@ export function CareerPanel({ career, lastResult, lastCoins, notes, onClose, onS
           panel BELOW scrolls. The header's Overall/cash/energy stay on every tab. */}
       <div className="shrink-0 flex gap-1 bg-[#1a1d23] border border-white/10 rounded-lg p-1 text-[11px] font-bold">
         {([["skills", "Skills"], ["bag", "Bag"], ["schedule", "Events"], ["sponsors", "Sponsors"]] as const).map(([key, label]) => (
-          <button key={key} type="button" onClick={() => setTab(key)} className={`flex-1 rounded-md py-1.5 transition ${tab === key ? "bg-[#36D7B7] text-[#0f1117]" : "text-gray-400 hover:text-white"}`}>{label}</button>
+          <button key={key} type="button" onClick={() => setTab(key)} aria-pressed={tab === key} className={`flex-1 rounded-md min-h-11 transition ${tab === key ? "bg-[#36D7B7] text-[#0f1117]" : "text-gray-400 hover:text-white"}`}>{label}</button>
         ))}
       </div>
 
@@ -278,15 +281,15 @@ export function CareerPanel({ career, lastResult, lastCoins, notes, onClose, onS
               <span className="w-7 text-right text-[11px] font-mono text-white">{val}</span>
               <span className="w-20 text-right text-[10px] font-mono text-[#36D7B7] shrink-0">{effectFor(k)}</span>
               <div className="flex gap-0.5 shrink-0">
-                <button type="button" onClick={() => onAllocateSkill(k, -1)} disabled={!canRemove} className="w-5 h-5 rounded bg-white/10 text-white text-xs leading-none disabled:opacity-30">−</button>
-                <button type="button" onClick={() => onAllocateSkill(k, 1)} disabled={!canAdd} className="w-5 h-5 rounded bg-white/10 text-white text-xs leading-none disabled:opacity-30">+</button>
+                <button type="button" onClick={() => onAllocateSkill(k, -1)} disabled={!canRemove} aria-label={`Take a point back from ${SKILL_LABEL[k]}`} className="w-9 h-11 rounded bg-white/10 text-white text-base leading-none disabled:opacity-30">−</button>
+                <button type="button" onClick={() => onAllocateSkill(k, 1)} disabled={!canAdd} aria-label={`Add a point to ${SKILL_LABEL[k]}`} className="w-9 h-11 rounded bg-white/10 text-white text-base leading-none disabled:opacity-30">+</button>
               </div>
             </div>
           );
         })}
         <div className="flex justify-end pt-1.5 border-t border-white/5">
           <button type="button" onClick={onBuyTrain} disabled={career.cash < trainCost}
-            className="rounded bg-[#36D7B7]/15 border border-[#36D7B7]/40 text-[#36D7B7] text-[11px] font-bold px-2 py-1 disabled:opacity-30 disabled:border-white/10 disabled:text-gray-500">
+            className="rounded bg-[#36D7B7]/15 border border-[#36D7B7]/40 text-[#36D7B7] text-[11px] font-bold px-3 min-h-11 disabled:opacity-30 disabled:border-white/10 disabled:text-gray-500">
             +1 pt · {fmtCash(trainCost)}
           </button>
         </div>
@@ -308,7 +311,7 @@ export function CareerPanel({ career, lastResult, lastCoins, notes, onClose, onS
             const inBag = career.bag.includes(key);
             return (
               <button key={key} type="button" onClick={() => setDiscInfo(key)}
-                className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${inBag ? "border-[#36D7B7]/70 bg-[#36D7B7]/10 text-white" : "border-white/10 bg-white/[0.02] text-gray-500"}`}>
+                className={`rounded-lg border px-2.5 min-h-11 text-[11px] font-semibold transition ${inBag ? "border-[#36D7B7]/70 bg-[#36D7B7]/10 text-white" : "border-white/10 bg-white/[0.02] text-gray-500"}`}>
                 <span className="w-2 h-2 rounded-full inline-block mr-1 align-[-1px]" style={{ background: d.color }} />{d.name}
               </button>
             );
@@ -329,7 +332,7 @@ export function CareerPanel({ career, lastResult, lastCoins, notes, onClose, onS
                   if (!d) return null;
                   return (
                     <div key={key} className="flex items-center justify-between gap-2 text-[11px]">
-                      <button type="button" onClick={() => setDiscInfo(key)} className="flex items-center gap-1.5 min-w-0 text-left hover:opacity-80">
+                      <button type="button" onClick={() => setDiscInfo(key)} className="flex flex-1 min-h-11 items-center gap-1.5 min-w-0 text-left hover:opacity-80">
                         <span className="w-2 h-2 rounded-full shrink-0" style={{ background: d.color }} />
                         <span className="text-white font-semibold truncate">{d.name}</span>
                         <span className="text-gray-500 truncate hidden xs:inline">{d.brand}</span>
@@ -344,14 +347,14 @@ export function CareerPanel({ career, lastResult, lastCoins, notes, onClose, onS
                   if (!d) return null;
                   return (
                     <div key={key} className="flex items-center justify-between gap-2 text-[11px]">
-                      <button type="button" onClick={() => setDiscInfo(key)} className="flex items-center gap-1.5 min-w-0 text-left hover:opacity-80">
+                      <button type="button" onClick={() => setDiscInfo(key)} className="flex flex-1 min-h-11 items-center gap-1.5 min-w-0 text-left hover:opacity-80">
                         <span className="w-2 h-2 rounded-full shrink-0" style={{ background: d.color }} />
                         <span className="text-white font-semibold truncate">{d.name}</span>
                         <span className="text-gray-500 truncate hidden xs:inline">{d.brand}</span>
                         <span className="text-gray-600 shrink-0">ⓘ</span>
                       </button>
                       <button type="button" onClick={() => onBuyDisc(key)} disabled={career.cash < cost}
-                        className="shrink-0 rounded bg-[#e0923b] hover:brightness-110 text-[#0f1117] font-bold px-2 py-0.5 disabled:bg-white/10 disabled:text-gray-500">
+                        className="shrink-0 rounded bg-[#e0923b] hover:brightness-110 text-[#0f1117] font-bold px-3 min-h-11 disabled:bg-white/10 disabled:text-gray-500">
                         {fmtCash(cost)}
                       </button>
                     </div>
@@ -378,7 +381,7 @@ export function CareerPanel({ career, lastResult, lastCoins, notes, onClose, onS
             <div className="flex flex-wrap gap-1">
               {CAREER_STYLE_CATS.map((cat, i) => (
                 <button key={cat.slot} type="button" onClick={() => setStyleTab(i)}
-                  className={`rounded-md px-2 py-1 text-[10px] font-semibold uppercase tracking-wide transition ${styleTab === i ? "bg-white/10 text-white" : "text-gray-500 hover:text-gray-300"}`}>
+                  aria-pressed={styleTab === i} className={`rounded-md px-2 min-h-11 text-[10px] font-semibold uppercase tracking-wide transition ${styleTab === i ? "bg-white/10 text-white" : "text-gray-500 hover:text-gray-300"}`}>
                   {cat.label}
                 </button>
               ))}
@@ -396,7 +399,7 @@ export function CareerPanel({ career, lastResult, lastCoins, notes, onClose, onS
                       <button key={it.key} type="button"
                         onClick={() => (owned ? onEquipLook(cat.slot, it.key) : career.cash >= cost ? onBuyCosmetic(ownKey, cost) : undefined)}
                         disabled={!owned && career.cash < cost}
-                        className={`rounded-lg border px-2 py-1 flex items-center gap-1 transition ${equipped ? "border-[#36D7B7]/70 bg-[#36D7B7]/10" : owned ? "border-white/15 bg-white/[0.02] hover:border-white/30" : "border-white/10 bg-white/[0.02] disabled:opacity-40"}`}>
+                        className={`rounded-lg border px-2.5 min-h-11 flex items-center gap-1 transition ${equipped ? "border-[#36D7B7]/70 bg-[#36D7B7]/10" : owned ? "border-white/15 bg-white/[0.02] hover:border-white/30" : "border-white/10 bg-white/[0.02] disabled:opacity-40"}`}>
                         <span className="w-2.5 h-2.5 rounded-full shrink-0 border border-black/30" style={{ background: it.color }} />
                         <span className="text-[10px] text-white font-semibold whitespace-nowrap">{it.name}</span>
                         {equipped ? <span className="text-[9px] text-[#36D7B7]">✓</span> : !owned && <span className="text-[9px] text-[#e0923b] font-mono whitespace-nowrap">{fmtCash(cost)}</span>}
@@ -436,9 +439,9 @@ export function CareerPanel({ career, lastResult, lastCoins, notes, onClose, onS
                   <span className="shrink-0 flex items-center gap-2">
                     <span className={held.brand ? "font-mono" : "text-gray-400 font-mono"}>{fmtCash(held.stipend)}/yr</span>
                     {dropId === held.id ? (
-                      <span className="text-[10px] text-gray-400">Drop? <button type="button" onClick={() => { onUnsign(held.id); setDropId(null); }} className="text-[#e2453b] font-bold">Yes</button> · <button type="button" onClick={() => setDropId(null)} className="text-gray-300">No</button></span>
+                      <span className="text-[10px] text-gray-400">Drop? <button type="button" onClick={() => { onUnsign(held.id); setDropId(null); }} className={`${yesNo} text-[#e2453b] font-bold`}>Yes</button> · <button type="button" onClick={() => setDropId(null)} className={`${yesNo} text-gray-300`}>No</button></span>
                     ) : (
-                      <button type="button" onClick={() => setDropId(held.id)} title="Drop this sponsor" className="text-gray-500 hover:text-[#e2453b] text-sm leading-none">×</button>
+                      <button type="button" onClick={() => setDropId(held.id)} aria-label={`Drop ${held.name}`} title="Drop this sponsor" className="w-11 h-11 -my-2 -mr-3 text-gray-500 hover:text-[#e2453b] text-sm leading-none">×</button>
                     )}
                   </span>
                 </div>
@@ -454,7 +457,7 @@ export function CareerPanel({ career, lastResult, lastCoins, notes, onClose, onS
                       {s.brand && <p className="text-[#e0923b] text-[10px] font-semibold">Exclusive — locks your bag to {s.name}’ lineup.</p>}
                       {isSwap && <p className="text-gray-500 text-[10px]">Swaps out {held!.name}.</p>}
                     </div>
-                    <button type="button" onClick={() => onSign(s.id)} className="shrink-0 rounded bg-[#e0923b] hover:brightness-110 text-[#0f1117] text-[11px] font-bold px-2.5 py-1">{isSwap ? "Swap" : "Sign"}</button>
+                    <button type="button" onClick={() => onSign(s.id)} className="shrink-0 rounded bg-[#e0923b] hover:brightness-110 text-[#0f1117] text-[11px] font-bold px-3 min-h-11">{isSwap ? "Swap" : "Sign"}</button>
                   </div>
                 );
               })}
@@ -505,8 +508,8 @@ export function CareerPanel({ career, lastResult, lastCoins, notes, onClose, onS
                   <span className="shrink-0 text-[10px] text-gray-500 text-right leading-tight">out of<br />energy</span>
                 ) : (
                   <div className="shrink-0 flex gap-1">
-                    <button type="button" onClick={() => onPlay(ev)} className="rounded bg-[#36D7B7] hover:bg-[#2ec2a6] text-[#0f1117] text-xs font-bold px-2.5 py-1">Play</button>
-                    <button type="button" onClick={() => onSim(ev)} className="rounded bg-white/10 hover:bg-white/20 text-white text-xs font-bold px-2.5 py-1">⚡ Sim</button>
+                    <button type="button" onClick={() => onPlay(ev)} className="rounded bg-[#36D7B7] hover:bg-[#2ec2a6] text-[#0f1117] text-xs font-bold px-2.5 min-h-11">Play</button>
+                    <button type="button" onClick={() => onSim(ev)} className="rounded bg-white/10 hover:bg-white/20 text-white text-xs font-bold px-2.5 min-h-11">⚡ Sim</button>
                   </div>
                 )}
               </div>
@@ -528,15 +531,15 @@ export function CareerPanel({ career, lastResult, lastCoins, notes, onClose, onS
       <div className="flex items-center justify-between pt-0.5">
         {career.stage === "pro" ? (
           confirm === "retire" ? (
-            <span className="text-xs text-gray-400">Retire? <button type="button" onClick={onRetire} className="text-[#e2453b] font-bold">Yes</button> · <button type="button" onClick={() => setConfirm(null)} className="text-gray-300">No</button></span>
+            <span className="text-xs text-gray-400">Retire? <button type="button" onClick={onRetire} className={`${yesNo} text-[#e2453b] font-bold`}>Yes</button> · <button type="button" onClick={() => setConfirm(null)} className={`${yesNo} text-gray-300`}>No</button></span>
           ) : (
-            <button type="button" onClick={() => setConfirm("retire")} className="text-gray-500 hover:text-gray-300 text-xs">Retire</button>
+            <button type="button" onClick={() => setConfirm("retire")} className="min-h-11 pr-3 text-gray-500 hover:text-gray-300 text-xs">Retire</button>
           )
         ) : <span />}
         {confirm === "abandon" ? (
-          <span className="text-xs text-gray-400">Delete? <button type="button" onClick={onAbandon} className="text-[#e2453b] font-bold">Yes</button> · <button type="button" onClick={() => setConfirm(null)} className="text-gray-300">No</button></span>
+          <span className="text-xs text-gray-400">Delete? <button type="button" onClick={onAbandon} className={`${yesNo} text-[#e2453b] font-bold`}>Yes</button> · <button type="button" onClick={() => setConfirm(null)} className={`${yesNo} text-gray-300`}>No</button></span>
         ) : (
-          <button type="button" onClick={() => setConfirm("abandon")} className="text-gray-600 hover:text-gray-400 text-xs">Abandon</button>
+          <button type="button" onClick={() => setConfirm("abandon")} className="min-h-11 pl-3 text-gray-600 hover:text-gray-400 text-xs">Abandon</button>
         )}
       </div>
       </div>

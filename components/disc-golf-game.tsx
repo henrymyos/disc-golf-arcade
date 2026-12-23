@@ -1372,9 +1372,13 @@ export function DiscGolfGame() {
     setCareerCoins(0); // simmed rounds pay no account coins
   }, [saveCareer]);
 
+  const lastAdvanceRef = useRef(0);
   const advanceCareerSeason = useCallback((alloc: Partial<CareerSkills>) => {
     const c = careerRef.current;
-    if (!c) return;
+    // Most seasons have no wrap-up card, so the button stays under the finger: a
+    // double tap would skip the whole next season.
+    if (!c || Date.now() - lastAdvanceRef.current < 800) return;
+    lastAdvanceRef.current = Date.now();
     const { career: nc, notes } = advanceSeason(c, alloc);
     saveCareer(nc);
     setCareerLastResult(null);

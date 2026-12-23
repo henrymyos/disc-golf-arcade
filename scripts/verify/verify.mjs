@@ -332,6 +332,13 @@ groups.menu = async size => {
   await p.screenshot({ path: path.join(OUT, `${size.width}-menu-career.png`) });
   await press(p, "Sim");
   check(await p.waitForFunction(() => window.__dga.screen() === "title" && !document.querySelector('[data-testid="round-menu"]'), { timeout: 5000, polling: 50 }).then(() => true, () => false), "Sim: one click ends the event and opens the Career hub");
+  // A quiet season has no wrap-up card, so a double tap lands on Advance twice.
+  await clickText(p, "^Advance to next season"); await clickText(p, "^Advance to next season");
+  await new Promise(r => setTimeout(r, 200));
+  const season = await p.evaluate(() => document.body.innerText.match(/· Season (\d+)/)?.[1]);
+  check(season === "2", `a double tap on Advance moves one season, not two (Season ${season})`);
+  const low = await p.evaluate(() => [...document.querySelectorAll(".z-30 button:not([aria-label='Close'])")].filter(b => b.offsetHeight && b.offsetHeight < 44).map(b => b.textContent.trim()));
+  check(!low.length, `Career hub buttons are 44 px tall${low.length ? ": " + low.slice(0, 4).join(", ") : ""}`);
   check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.slice(0, 3).join(" | ") : ""}`);
   return p;
 };
