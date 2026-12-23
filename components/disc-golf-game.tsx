@@ -46,7 +46,7 @@ import {
   newCareer, normalizeCareer, skillMods, momentumAfter, simEvent, recordResult, advanceSeason, retire, IDENTITY_MODS, signSponsor, unsignSponsor, buyTrainingPoint, spendSkillPoint, careerCoins as coinsForFinish, buyCareerDisc, toggleCareerBag, buyCareerCosmetic, equipCareerLook, DEFAULT_CAREER_LOOK, type CareerLook, careerFieldForRound, careerCardRacers, careerLiveStandings, careerHoleLenScale, rankedFieldForRound, rankedPlacementField, rankedCardRacers, type Career, type CareerEvent, type EventResult, type CareerSkills, type FieldPlayer,
 } from "@/lib/discgolf/career";
 import {
-  freshHole, puttHole, targetHole, puttFeet, targetRadiusPx, type GameState, type Screen, type HudInfo,
+  freshHole, puttHole, targetHole, puttFeet, targetRadiusPx, type GameState, type Screen, type HudInfo, type RoundMenu,
 } from "./game/state";
 import {
   readResume, readPlaceMarks, PLACEMARKS_KEY, TOURBEST_KEY, TOURNBEST_KEY, RESUME_KEY, ENTRY_KEY, PLACEMENT_START_RP, writeLobbySession, clearLobbySession, readLobbySession, type ResumeSnap,
@@ -238,7 +238,7 @@ export function DiscGolfGame() {
   const [boardsOpen, setBoardsOpen] = useState<boolean | "daily">(false); // "daily" opens on the Daily board
   const [coursesOpen, setCoursesOpen] = useState(false);
   const [proTourOpen, setProTourOpen] = useState(false);
-  const [pauseMenu, setPauseMenu] = useState<{ canRestart: boolean; isCareer: boolean } | null>(null); // in-round menu (restart / sim / home / continue)
+  const [pauseMenu, setPauseMenu] = useState<RoundMenu | null>(null); // in-round menu (restart / sim / home / continue)
   const [tournamentOpen, setTournamentOpen] = useState(false);
   const [tournament, setTournament] = useState<Tournament | null>(null);
   const tournamentRef = useRef<Tournament | null>(null);
@@ -412,10 +412,11 @@ export function DiscGolfGame() {
     screenRef.current = screen;
   }, [screen]);
   useEffect(() => { pausedRef.current = pauseMenu != null; }, [pauseMenu]);
-  const openPauseMenu = useCallback(() => {
+  const roundMenu = useCallback((): RoundMenu => {
     const g = stateRef.current;
-    setPauseMenu({ canRestart: !!g && !g.online && !g.mini && !tournamentPlayRef.current && !careerPlayRef.current, isCareer: careerPlayRef.current });
+    return { canRestart: !!g && !g.online && !g.mini && !tournamentPlayRef.current && !careerPlayRef.current, isCareer: careerPlayRef.current };
   }, []);
+  const openPauseMenu = useCallback(() => setPauseMenu(roundMenu()), [roundMenu]);
 
   const discIndexRef = useRef(1);
   useEffect(() => {
@@ -1129,8 +1130,9 @@ export function DiscGolfGame() {
       course: g.mode === "tour" ? proTourCourseBySeed(g.seed)?.course.name : undefined,
       windMph: Math.round(((hole.windMag ?? 0) / 0.018) * 15),
       windAng: Math.atan2(hole.wind?.y ?? 0, hole.wind?.x ?? 0),
+      menu: roundMenu(),
     });
-  }, []);
+  }, [roundMenu]);
 
   // Auto-caddie: equip the disc the current lie calls for — a straight driver
   // off the tee, a midrange/putter as the basket gets close. The player can
@@ -1221,7 +1223,8 @@ export function DiscGolfGame() {
     const seed = rd.seed ?? ((t.seed + t.myTotals.length * 1013904223) | 0);
     startGame(rd.mode, seed);
     tournamentPlayRef.current = true;
-  }, [startGame]);
+    syncHud(); // startGame synced before the flag was set: no Restart in the desktop menu
+  }, [startGame, syncHud]);
 
   // Leaving a tournament before it's finished abandons it: the moment we're back on
   // the title with an unfinished event in hand (Home from the results, quitting a
@@ -3997,8 +4000,14 @@ export function DiscGolfGame() {
   if (HoleSheet && holeSheetId) return <HoleSheet courseId={holeSheetId} />;
   return (
     <div className={`app-root w-full bg-[#0f1117] flex select-none overflow-hidden ${sideLayout ? "flex-row" : "flex-col"}`}>
-      {/* Desktop: live scorecard + wind in a left column during a round */}
-      {sideLayout && <RoundSidebar hud={hud} width={sideLayout.left} />}
+      {/* Desktop: live scorecard, wind and the round menu in a left column during a round */}
+      {sideLayout && (
+        <RoundSidebar
+          hud={hud} width={sideLayout.left} paused={!!pauseMenu}
+          onPause={pauseMenu ? () => setPauseMenu(null) : openPauseMenu}
+          onSim={simCurrentCareerRound} onRestart={restartRound} onExit={exitToHome}
+        />
+      )}
       {/* Play area — canvas fills the available space, keeping its aspect ratio.
           Phones: the board sits flush on the controls and full width; any spare
           height above it is letterboxed in the course's own rough colour (set

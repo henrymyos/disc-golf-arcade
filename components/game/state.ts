@@ -112,4 +112,7 @@ export type HudInfo = {
   practiceHole?: number; // the course's real hole number in a one-hole practice round (hole is always 1 there)
   scores: (number | null)[]; pars: number[];
   pinFt?: number; holeFt?: number; windMph?: number; windAng?: number;
+  menu?: RoundMenu;
 };
+// Which optional in-round menu actions this round allows (Continue and Exit always show).
+export type RoundMenu = { canRestart: boolean; isCareer: boolean };

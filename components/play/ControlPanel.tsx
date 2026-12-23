@@ -3,7 +3,7 @@
 import { ADV_DISCS, BAG_MAX, discByKey, discIndexByKey, type Release } from "@/lib/discgolf/engine";
 
 // The in-round control panel: the disc rack (your bag), release angle, stance
-// and the round menu. Normally a bar under the board; in the three-column
+// and the round menu icon. Normally a bar under the board; in the three-column
 // desktop layout (`side` = the column's width, see lib/discgolf/layout) it's the
 // right-hand column, with a legend of the keyboard shortcuts the game supports.
 export function ControlPanel({ side, activeBag, discIndex, onSelectDisc, release, onRelease, throwStyle, onThrowStyle, onMenu }: {
@@ -78,7 +78,7 @@ export function ControlPanel({ side, activeBag, discIndex, onSelectDisc, release
           </div>
         </div>
 
-        {/* Stance + mute */}
+        {/* Stance + menu */}
         <div className={side ? "flex flex-wrap items-center gap-x-2 gap-y-1" : "flex items-center gap-2"}>
           <span className={`${side ? "w-full" : "w-12 shrink-0"} text-[10px] font-bold uppercase tracking-[0.1em] text-gray-500`}>Stance</span>
           <div className="flex-1 flex gap-1 bg-[#0f1117] border border-white/10 rounded-lg p-1" data-tut="stance">
@@ -99,14 +99,15 @@ export function ControlPanel({ side, activeBag, discIndex, onSelectDisc, release
               </button>
             ))}
           </div>
-          <button
+          {/* Desktop: the menu's buttons are always on screen in RoundSidebar instead. */}
+          {!side && <button
             type="button"
             onClick={onMenu}
             aria-label="Menu"
             className="shrink-0 w-10 h-[34px] flex items-center justify-center bg-[#0f1117] border border-white/10 hover:border-white/25 text-white rounded-lg active:bg-white/10 transition"
           >
             ☰
-          </button>
+          </button>}
         </div>
 
         {/* Keyboard shortcuts (desktop column only). Only keys the game handles. */}
@@ -117,7 +118,7 @@ export function ControlPanel({ side, activeBag, discIndex, onSelectDisc, release
             <dt><Kbd>B</Kbd> <Kbd>F</Kbd></dt><dd className="text-gray-300">Backhand / forehand</dd>
             <dt><Kbd>←</Kbd><Kbd>→</Kbd> <Kbd>↑</Kbd><Kbd>↓</Kbd></dt><dd className="text-gray-300">Aim · power (<Kbd>Esc</Kbd> cancels)</dd>
             <dt><Kbd>Space</Kbd> <Kbd>Enter</Kbd></dt><dd className="text-gray-300">Throw · fast-forward a flight · next hole</dd>
-            <dt><Kbd>P</Kbd></dt><dd className="text-gray-300">Menu (pause)</dd>
+            <dt><Kbd>P</Kbd></dt><dd className="text-gray-300">Pause / continue</dd>
             <dt className="text-gray-500">Gamepad</dt><dd className="text-gray-300">D-pad or stick aims · A throws · B cancels · LB/RB disc · X/Y backhand/forehand</dd>
             <dt className="text-gray-500">Mouse</dt><dd className="text-gray-300">Drag back from anywhere to aim and throw</dd>
           </dl>
@@ -127,6 +128,6 @@ export function ControlPanel({ side, activeBag, discIndex, onSelectDisc, release
   );
 }
 
-function Kbd({ children }: { children: React.ReactNode }) {
+export function Kbd({ children }: { children: React.ReactNode }) {
   return <kbd className="inline-block min-w-[1.4rem] rounded border border-white/20 bg-white/5 px-1 py-px text-center font-mono text-[11px] text-white">{children}</kbd>;
 }
