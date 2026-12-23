@@ -26,7 +26,7 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import type { Hole } from "../lib/discgolf/engine";
 import type { ProHole } from "../lib/discgolf/protour/types";
-import { SEASON_2026, BUILT_COURSE_IDS } from "../lib/discgolf/protour/season2026";
+import { SEASON_2026, SEASON_EVENTS, BUILT_COURSE_IDS, playableStops } from "../lib/discgolf/protour/season2026";
 import { MAPLE_HILL } from "../lib/discgolf/protour/maple-hill";
 import { BREWSTER_RIDGE } from "../lib/discgolf/protour/brewster-ridge";
 import { IDLEWILD } from "../lib/discgolf/protour/idlewild";
@@ -256,8 +256,8 @@ const PILOT_IDS = ["maple-hill", "brewster-ridge", "idlewild"];
 const lineFt = (h: ProHole) => h.line.reduce((s, p, i) => (i ? s + Math.hypot(p.x - h.line[i - 1].x, p.y - h.line[i - 1].y) : 0), 0);
 
 describe("2026 season list", () => {
-  it("lists all 23 stops in schedule order with dates, tier, city, courses and an event link", () => {
-    expect(SEASON_2026).toHaveLength(23);
+  it("lists the 21 playable stops in schedule order with dates, tier, city, courses and an event link", () => {
+    expect(SEASON_2026).toHaveLength(21);
     SEASON_2026.forEach((s, i) => {
       expect(s.stop).toBe(i + 1);
       expect(s.event.length).toBeGreaterThan(3);
@@ -267,17 +267,27 @@ describe("2026 season list", () => {
       expect(s.pdgaEventUrl).toMatch(/^https:\/\/www\.(pdga|dgpt)\.com\/(tour\/)?event\//);
       expect(s.courses.length).toBeGreaterThan(0);
     });
-    expect(SEASON_2026.filter((s) => s.tier === "Major")).toHaveLength(5);
+    expect(SEASON_2026.filter((s) => s.tier === "Major")).toHaveLength(3);
+  });
+
+  it("skips courses that aren't built, and adds them back in order once they are", () => {
+    expect(SEASON_2026.every((s) => s.courses.every((c) => c.built))).toBe(true);
+    const shown = new Set(SEASON_2026.map((s) => s.event));
+    expect(SEASON_EVENTS.filter((e) => !shown.has(e.event)).map((e) => e.event)).toEqual(["Champions Cup", "European Open"]);
+    expect(SEASON_2026.find((s) => s.event.startsWith("US Women's"))!.courses.map((c) => c.id)).toEqual(["brighton-majestic"]);
+    const later = playableStops(SEASON_EVENTS.map((e) => (e.event === "Champions Cup" ? { ...e, courses: e.courses.map((c) => ({ ...c, built: true })) } : e)));
+    expect(later).toHaveLength(22);
+    expect(later[3]).toMatchObject({ stop: 4, event: "Champions Cup" });
+    expect(later[21]).toMatchObject({ stop: 22, event: "Powerball Cup" });
   });
 
   it("marks exactly the built courses as built (Brighton un-held Nov 12, so nothing is held)", () => {
     expect([...BUILT_COURSE_IDS].sort()).toEqual(COURSES.map((c) => c.id).sort());
     expect(BUILT_COURSE_IDS).toHaveLength(28);
-    expect(SEASON_2026.filter((s) => s.courses.some((c) => c.built))).toHaveLength(21); // hub: 21 of 23 stops (wave 5 adds stops 1–3, wave 6 stops 8, 9 and 17, wave 7 stops 11–13, Brighton stop 14; wave 8 and Glendoveer East add second courses only)
   });
 
   it("names the USDGC course Winthrop Gold (Henry's call; the book says 'Winthrop Arena')", () => {
-    const usdgc = SEASON_2026.find((s) => s.stop === 22)!;
+    const usdgc = SEASON_2026.find((s) => s.event === "United States Disc Golf Championship")!;
     expect(usdgc.courses).toEqual([{ id: "winthrop-gold", name: "Winthrop Gold", built: true }]);
   });
 
@@ -729,7 +739,7 @@ describe("wave 8 course specifics", () => {
   });
 
   it("Glendoveer East: built from the book as its own Pro Tour course; the hand-made course is untouched", () => {
-    const nw = SEASON_2026.find((s) => s.stop === 9)!;
+    const nw = SEASON_2026.find((s) => s.event === "Northwest Championship")!;
     expect(nw.courses).toEqual([{ id: "milo-mciver", name: "Milo McIver", built: true }, { id: "glendoveer-east", name: "Glendoveer East", built: true }]);
     expect(proTourCourseById("glendoveer-east")!.seed).toBe(0x2026c01c);
     const g = GLENDOVEER_EAST.holes;
@@ -745,8 +755,8 @@ describe("wave 8 course specifics", () => {
 });
 
 describe("season stop cards", () => {
-  const gmc = SEASON_2026.find((s) => s.stop === 20)!;
-  const usdgc = SEASON_2026.find((s) => s.stop === 22)!;
+  const gmc = SEASON_2026.find((s) => s.event === "Green Mountain Championship")!;
+  const usdgc = SEASON_2026.find((s) => s.event === "United States Disc Golf Championship")!;
   const seed = (id: string) => proTourCourseById(id)!.seed;
 
   it("a one-course stop shows its par and length and its own best", () => {

@@ -119,7 +119,7 @@ const loadCareer = () => import("./panels/CareerPanel");
 const loadShop = () => import("./panels/ShopPanel");
 const loadProfile = () => import("./panels/ProfilePanel");
 const loadAuth = () => import("./panels/AuthPanel");
-// The Pro Tour panel draws every hole, so it waits for the course data too.
+// The Pro Tour panel counts water holes and island greens, so it waits for the course data too.
 const loadProTourPanel = () => Promise.all([import("./panels/ProTourPanel"), loadProTour()]).then(([m]) => m);
 const ChallengePanel = dynamic(() => loadOnline().then((m) => m.ChallengePanel), { ssr: false });
 const PartyPanel = dynamic(() => loadOnline().then((m) => m.PartyPanel), { ssr: false });
