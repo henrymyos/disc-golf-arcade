@@ -7,7 +7,7 @@
 // "daily:<day>:<id>" / "event:<week>:<id>" key so they cloud-sync and can't be
 // double-claimed.
 
-import { centralDayRange, centralWeekRange } from "./time";
+import { centralDayRange, centralWeekFromDay, centralWeekRange } from "./time";
 
 // A finished round as stored in history (the fields challenges care about).
 export type EventRound = { mode: string; total: number; date: number; scores?: number[]; pars?: number[] };
@@ -124,4 +124,22 @@ export function dailyClaimKey(day: number, id: string): string {
 }
 export function eventClaimKey(week: number, id: string): string {
   return `event:${week}:${id}`;
+}
+
+// Goals finished in the past week's days, or last week, whose reward was never
+// claimed. The Goals panel only lists the current day and week, so without this
+// a goal finished just before the rollover would lose its coins.
+export function missedClaims(history: EventRound[], owned: string[], today: number): { key: string; reward: number }[] {
+  const out: { key: string; reward: number }[] = [];
+  const add = (c: Challenge, rows: EventRound[], key: string) => {
+    if (challengeDone(c, rows) && !owned.includes(key)) out.push({ key, reward: c.reward });
+  };
+  for (let day = today - 7; day < today; day++) {
+    const rows = roundsThisDay(history, day);
+    if (rows.length) dailyChallenges(day).forEach((c) => add(c, rows, dailyClaimKey(day, c.id)));
+  }
+  const week = centralWeekFromDay(today) - 1;
+  const rows = roundsThisWeek(history, week);
+  weeklyChallenges(week).forEach((c) => add(c, rows, eventClaimKey(week, c.id)));
+  return out;
 }
