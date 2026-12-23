@@ -48,7 +48,7 @@ import {
   freshHole, puttHole, targetHole, puttFeet, targetRadiusPx, type GameState, type Screen, type HudInfo, type RoundMenu,
 } from "./game/state";
 import {
-  readResume, readPlaceMarks, PLACEMARKS_KEY, TOURBEST_KEY, TOURNBEST_KEY, RESUME_KEY, ENTRY_KEY, PLACEMENT_START_RP, writeLobbySession, clearLobbySession, readLobbySession, type ResumeSnap,
+  readResume, readGhost, saveGhost, readPlaceMarks, PLACEMARKS_KEY, TOURBEST_KEY, TOURNBEST_KEY, RESUME_KEY, ENTRY_KEY, PLACEMENT_START_RP, writeLobbySession, clearLobbySession, readLobbySession, type ResumeSnap,
 } from "./game/storage";
 import {
   catchUpMessages,
@@ -1191,9 +1191,7 @@ export function DiscGolfGame() {
       mode: m, skill: IDENTITY_MODS, seed, roundHoles, ...freshHole(roundHoles[0]),
     };
     // Load this course's best-round ghost (drawn as faint gold lines).
-    try {
-      ghostRef.current = m === "course" || m === "winthrop" || m === "olympus" ? JSON.parse(localStorage.getItem(`discgolf.ghost.${m}`) || "null") : null;
-    } catch { ghostRef.current = null; }
+    ghostRef.current = readGhost(m, seed);
     setSaved(false); setPostStatus(null);
     setSaveErr(null);
     setIsNewBest(false);
@@ -1411,9 +1409,7 @@ export function DiscGolfGame() {
       holeIndex, scores: snap.scores.slice(), discIndex, roundPaths: [], roundDiscs: [],
       mode: snap.mode, skill: IDENTITY_MODS, seed: snap.seed, roundHoles, ...freshHole(roundHoles[holeIndex]),
     };
-    try {
-      ghostRef.current = snap.mode === "course" || snap.mode === "winthrop" || snap.mode === "olympus" ? JSON.parse(localStorage.getItem(`discgolf.ghost.${snap.mode}`) || "null") : null;
-    } catch { ghostRef.current = null; }
+    ghostRef.current = readGhost(snap.mode, snap.seed);
     setSaved(false); setPostStatus(null);
     setSaveErr(null);
     setIsNewBest(false);
@@ -2127,16 +2123,7 @@ export function DiscGolfGame() {
       else if (mode === "winthrop") setWinthropBest(best);
       else setOlympusBest(best);
       setIsNewBest(newBest);
-      // A new best round becomes the course ghost: every shot's flight path,
-      // downsampled to keep storage small.
-      if (newBest && g) {
-        try {
-          const paths = padHoles([...g.roundPaths, g.shotPaths], g.roundHoles.length).map((hp) =>
-            hp.map((path) => path.filter((_, i) => i % 3 === 0 || i === path.length - 1).map((pt) => ({ x: Math.round(pt.x), y: Math.round(pt.y) }))),
-          );
-          localStorage.setItem(`discgolf.ghost.${mode}`, JSON.stringify(paths));
-        } catch { /* ignore */ }
-      }
+      if (newBest && g) saveGhost(mode, g.seed, padHoles([...g.roundPaths, g.shotPaths], g.roundHoles.length));
     } else if (!practice && mode === "tour" && g) {
       // Standalone pro-tour venues track a personal best per seed.
       const seed = g.seed;
@@ -2148,6 +2135,7 @@ export function DiscGolfGame() {
         map[seed] = total;
         try { localStorage.setItem(TOURBEST_KEY, JSON.stringify(map)); } catch { /* ignore */ }
         setTourBests(map);
+        saveGhost(mode, seed, padHoles([...g.roundPaths, g.shotPaths], g.roundHoles.length));
       }
       setIsNewBest(newBest);
     } else {
@@ -3100,9 +3088,9 @@ export function DiscGolfGame() {
       if (ghostRef.current && showGhostRef.current && !g.practice) {
         const hp = ghostRef.current[g.holeIndex];
         if (Array.isArray(hp)) {
-          ctx.strokeStyle = "rgba(245,210,74,0.35)";
+          ctx.strokeStyle = "rgba(245,210,74,0.7)";
           ctx.setLineDash([2, 4]);
-          ctx.lineWidth = 1;
+          ctx.lineWidth = 1.25;
           for (const path of hp) {
             if (!Array.isArray(path) || path.length < 2) continue;
             ctx.beginPath();
@@ -3110,7 +3098,7 @@ export function DiscGolfGame() {
             for (let i = 1; i < path.length; i++) ctx.lineTo(path[i].x, path[i].y - cam);
             ctx.stroke();
             const end = path[path.length - 1];
-            ctx.fillStyle = "rgba(245,210,74,0.55)";
+            ctx.fillStyle = "rgba(245,210,74,0.9)";
             ctx.fillRect(end.x - 1.5, end.y - cam - 1.5, 3, 3);
           }
           ctx.setLineDash([]);
