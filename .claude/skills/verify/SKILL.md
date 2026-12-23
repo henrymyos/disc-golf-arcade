@@ -9,7 +9,7 @@ Run from the repo root (a worktree is fine):
 
 - `npm run verify`: smoke run, about 1.5 min. After each change.
 - `npm run verify -- --full`: tsc, eslint, vitest and `next build --webpack` first, then the smoke run. Before every merge to main.
-- `node scripts/verify/verify.mjs round pause`: only some groups (boot, round, keyboard, pause, modes, offline-safe).
+- `node scripts/verify/verify.mjs round pause`: only some groups (boot, round, keyboard, pause, menu, modes, offline-safe).
 
 It installs `scripts/verify/node_modules` (puppeteer-core, dev-only, git-ignored) on first use, uses system Chrome headless with a throwaway profile, dark mode, and never touches Henry's browser window. Every browser request that would leave this Mac is aborted and logged, and Supabase is pointed at a dead local address, so a run can never write to the live leaderboard. Not fully offline: the Next server and build still GET Google Fonts (`next/font/google`, read-only), and the first-run `npm ci` reaches the npm registry. The dev server, Chrome and its throwaway profile are cleaned up on exit, on failure and on Ctrl-C (the log keeps the partial run and ends with the SIGINT line).
 

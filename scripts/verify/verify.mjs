@@ -264,6 +264,78 @@ groups.pause = async size => {
   return p;
 };
 
+// Desktop round menu: every ☰ action is a one-click button in the left column, and the
+// icon stays on phones. Real mouse clicks, because a click must not leave Space on Restart.
+groups.menu = async size => {
+  const wide = size.width >= 1024;
+  const read = p => p.evaluate(() => {
+    const m = document.querySelector('[data-testid="round-menu"]'), bs = [...(m?.querySelectorAll("button") ?? [])], r = m?.getBoundingClientRect();
+    const c = document.querySelector("canvas:not([data-attract])").getBoundingClientRect();
+    return { icon: !!document.querySelector('button[aria-label="Menu"]'), items: bs.map(b => b.firstChild.textContent.trim()), minH: Math.min(...bs.map(b => b.getBoundingClientRect().height)),
+      fits: !!r && r.top >= 0 && r.bottom <= innerHeight && r.right <= c.left && bs.every(b => b.scrollWidth <= b.clientWidth) };
+  });
+  const press = async (p, name) => { for (const b of await p.$$('[data-testid="round-menu"] button')) if ((await b.evaluate(e => e.textContent)).includes(name)) return b.click(); throw new Error(`no ${name} button`); };
+  const items = async (p, want, where) => { const got = (await read(p)).items; check(got.join() === want.join(), `${where}: ${got.join(", ")}`); };
+  const p = await open(CHALLENGE, size);
+  await startChallenge(p);
+  let m = await read(p);
+  if (!wide) {
+    check(m.icon && !m.items.length, "phone: ☰ icon, no side menu");
+    await p.click('button[aria-label="Menu"]');
+    check(await waitDialog(p, "Paused", true).then(() => true, () => false), "☰ opens the Paused dialog");
+    return p;
+  }
+  // Landscape tablet and short laptop windows: still beside the board and fully on screen.
+  for (const [width, height] of [[1024, 768], [1024, 600], [1366, 625], [size.width, size.height]]) {
+    await p.setViewport({ width, height });
+    await p.waitForFunction(w => innerWidth === w, { timeout: 5000, polling: 50 }, width);
+    m = await read(p);
+    check(!m.icon && m.fits && m.minH >= 44, `${width}x${height}: no ☰, buttons on screen left of the board, >= 44 px (min ${Math.round(m.minH)})`);
+    await p.screenshot({ path: path.join(OUT, `${width}x${height}-menu-round.png`) });
+  }
+  await items(p, ["Pause", "Restart round", "Exit to home"], "solo round");
+  await p.setViewport({ width: 1024, height: 1366 });
+  check(await p.waitForSelector('button[aria-label="Menu"]', { timeout: 5000 }).then(async () => !(await read(p)).items.length, () => false), "1024x1366 (portrait): back to ☰, no side menu");
+  await p.setViewport(size);
+  await p.waitForSelector('[data-testid="round-menu"]', { timeout: 5000 });
+  await press(p, "Pause");
+  check(await waitDialog(p, "Paused", true).then(() => true, () => false), "Pause: one click opens the Paused dialog");
+  await p.screenshot({ path: path.join(OUT, `${size.width}-menu-paused.png`) });
+  await press(p, "Continue");
+  check(await waitDialog(p, "Paused", false).then(() => true, () => false), "Continue in the side menu closes it");
+  await planAndThrow(p);
+  await p.keyboard.press("Space");
+  let st = await nextState(p);
+  if (st === "card") { await p.keyboard.press("Space"); st = await nextState(p); }
+  const before = await lie(p);
+  await press(p, "Restart");
+  await p.waitForFunction(b => { const l = window.__dga.lie(); return l.hole === 0 && l.phase === "aim" && (b.hole > 0 || l.disc.y !== b.disc.y); }, { timeout: T, polling: 50 }, before);
+  check(true, "Restart round: one click is back on hole 1's tee");
+  await p.keyboard.press("ArrowUp"); await p.keyboard.press("Space");
+  check((await lie(p)).phase === "fly", "Space still throws after clicking Restart");
+  await press(p, "Exit");
+  check(await waitText(p, "^Single Player$").then(async () => !(await p.$('[data-testid="round-menu"]')), () => false), "Exit to home: one click is home, menu gone");
+  // Rounds that can't restart: a tournament round, and a Career event (Sim instead).
+  await clickText(p, "^Single Player$"); await waitText(p, "^Tournaments"); await clickText(p, "^Tournaments");
+  await waitText(p, "^Play$"); await clickText(p, "^Play$");
+  await nextState(p);
+  await items(p, ["Pause", "Exit to home"], "tournament");
+  await press(p, "Exit");
+  await p.waitForFunction(() => window.__dga.screen() === "title", { timeout: 5000, polling: 50 });
+  await p.goto(`${BASE}/`); await waitText(p, "^Single Player$");
+  await clickText(p, "^Single Player$"); await waitText(p, "^Career"); await clickText(p, "^Career");
+  await waitText(p, "Empty slot"); await clickText(p, "Empty slot");
+  await p.waitForSelector('input[aria-label="Your name"]'); await p.type('input[aria-label="Your name"]', "Tester");
+  await clickText(p, "^Begin career$"); await waitText(p, "^Events$"); await clickText(p, "^Events$"); await waitText(p, "^Play$"); await clickText(p, "^Play$");
+  await nextState(p);
+  await items(p, ["Pause", "⚡ Sim rest of round", "Exit to home"], "Career event");
+  await p.screenshot({ path: path.join(OUT, `${size.width}-menu-career.png`) });
+  await press(p, "Sim");
+  check(await p.waitForFunction(() => window.__dga.screen() === "title" && !document.querySelector('[data-testid="round-menu"]'), { timeout: 5000, polling: 50 }).then(() => true, () => false), "Sim: one click ends the event and opens the Career hub");
+  check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.slice(0, 3).join(" | ") : ""}`);
+  return p;
+};
+
 groups.modes = async size => {
   const shots = [];
   let dailyFailed = false;
