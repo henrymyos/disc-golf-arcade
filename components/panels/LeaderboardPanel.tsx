@@ -6,7 +6,7 @@ import { currentWeeklyStop, weeklyStop, timeLeftLabel } from "@/lib/discgolf/wee
 import type { ArcadeScore } from "@/lib/arcade-types";
 import { TOTAL_PAR, WINTHROP_PAR, OLYMPUS_PAR, dailySeed, buildRound } from "@/lib/discgolf/engine";
 import { TOUR_COURSE_INFOS } from "../game/courses";
-import { StyledDropdown } from "./ui";
+import { StyledDropdown, boardNote, type BoardRows } from "./ui";
 import { useMinuteClock } from "../menu/WeeklyStopCard";
 
 
@@ -29,7 +29,7 @@ export function LeaderboardPanel({ onClose, initialDaily = false }: { onClose: (
     ];
   });
   const [pick, setPick] = useState<Board>(() => (initialDaily && boards.find((b) => b.daily)) || boards[0]);
-  const [rows, setRows] = useState<ArcadeScore[] | null>(null);
+  const [rows, setRows] = useState<BoardRows>(null);
   // Last week's Tour Stop winner, shown under the weekly board.
   const [lastWinner, setLastWinner] = useState<{ row: ArcadeScore; name: string; par: number } | null>(null);
   const clock = useMinuteClock();
@@ -39,10 +39,10 @@ export function LeaderboardPanel({ onClose, initialDaily = false }: { onClose: (
     let active = true;
     setRows(null);
     const week = pick.week;
-    (week != null ? getWeeklyLeaderboard(week, 10) : getArcadeLeaderboard(pick.courseKey, 25)).then((r) => { if (active) setRows(r); }).catch(() => { if (active) setRows([]); });
+    (week != null ? getWeeklyLeaderboard(week, 10) : getArcadeLeaderboard(pick.courseKey, 25)).then((r) => { if (active) setRows(r); }).catch(() => { if (active) setRows("failed"); });
     if (week != null) {
       const prev = weeklyStop(week - 1);
-      getWeeklyLeaderboard(prev.week, 1).then((r) => { if (active) setLastWinner(r[0] ? { row: r[0], name: prev.name, par: prev.par } : null); }).catch(() => {});
+      getWeeklyLeaderboard(prev.week, 1).then((r) => { if (active) setLastWinner(Array.isArray(r) && r[0] ? { row: r[0], name: prev.name, par: prev.par } : null); }).catch(() => {});
     }
     return () => { active = false; };
   }, [pick]);
@@ -65,10 +65,8 @@ export function LeaderboardPanel({ onClose, initialDaily = false }: { onClose: (
           {pick.end != null ? `This week · top 10 · ${timeLeftLabel(pick.end, clock ?? pick.end)} · par ` : pick.daily ? "Today's course · par " : "All-time · par "}{pick.par}
         </p>
         <div className="bg-[#1a1d23] border border-white/5 rounded-2xl overflow-hidden">
-          {rows === null ? (
-            <p className="text-gray-400 text-sm text-center py-6">Loading…</p>
-          ) : rows.length === 0 ? (
-            <p className="text-gray-400 text-sm text-center py-6">No scores yet — be the first!</p>
+          {!Array.isArray(rows) || rows.length === 0 ? (
+            <p role="status" className="text-gray-400 text-sm text-center py-6">{boardNote(rows)}</p>
           ) : (
             <ol>
               {rows.map((row, i) => (

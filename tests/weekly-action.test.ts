@@ -2,13 +2,16 @@
 // the week itself, refuse closed weeks and implausible cards, and post the total.
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+let read: { data: unknown; error: { code: string; message: string } | null };
+const board = { select: () => board, eq: () => board, order: () => board, limit: async () => read, insert: async () => ({ error: null }) };
 const rpc = vi.fn(async () => ({ data: "ok", error: null }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-forwarded-for": "203.0.113.9" }) }));
 vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: () => ({ rpc, from: () => ({ insert: async () => ({ error: null }) }), auth: { getUser: async () => ({ data: { user: null }, error: "bad" }) } }),
+  createAdminClient: () => ({ rpc, from: () => board, auth: { getUser: async () => ({ data: { user: null }, error: "bad" }) } }),
 }));
 
-const { submitWeeklyScore } = await import("../actions/arcade");
+const { submitWeeklyScore, getArcadeLeaderboard, getMiniLeaderboard, getWeeklyLeaderboard } = await import("../actions/arcade");
+const { boardNote } = await import("../components/panels/ui");
 const { currentWeeklyStop } = await import("../lib/discgolf/weekly");
 const { proTourCourseBySeed } = await import("../lib/discgolf/engine");
 
@@ -32,5 +35,17 @@ describe("submitWeeklyScore", () => {
     expect((await submitWeeklyScore("Sam", stop.week, pars.slice(1))).error).toBe("Invalid score");
     expect((await submitWeeklyScore("Sam", stop.week, pars, "forged-token")).ok).toBe(false);
     expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("board reads", () => {
+  it("say failed on a database error, and only an empty board says No scores yet", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const reads = [() => getArcadeLeaderboard("winthrop"), () => getWeeklyLeaderboard(1), () => getMiniLeaderboard("putt")];
+    read = { data: null, error: { code: "57014", message: "timeout" } };
+    for (const get of reads) expect(await get()).toBe("failed");
+    read = { data: [], error: null };
+    for (const get of reads) expect(boardNote(await get())).toContain("No scores yet");
+    expect(boardNote("failed")).not.toContain("No scores yet");
   });
 });

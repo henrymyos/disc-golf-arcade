@@ -137,14 +137,14 @@ export function PartyPanel({ onClose, onStart }: { onClose: () => void; onStart:
         </div>
         <p className="text-gray-500 text-[11px]">Take turns on each hole, one phone. Doesn&apos;t count toward records.</p>
         <div className="flex gap-1 bg-[#1a1d23] border border-white/10 rounded-lg p-1">
-          <button type="button" onClick={() => setCourse("course")} className={seg(course === "course")}>Glendoveer</button>
-          <button type="button" onClick={() => setCourse("winthrop")} className={seg(course === "winthrop")}>Winthrop</button>
-          <button type="button" onClick={() => setCourse("olympus")} className={seg(course === "olympus")}>Olympus</button>
-          <button type="button" onClick={() => setCourse("daily")} className={seg(course === "daily")}>Daily</button>
+          <button type="button" onClick={() => setCourse("course")} aria-pressed={course === "course"} className={seg(course === "course")}>Glendoveer</button>
+          <button type="button" onClick={() => setCourse("winthrop")} aria-pressed={course === "winthrop"} className={seg(course === "winthrop")}>Winthrop</button>
+          <button type="button" onClick={() => setCourse("olympus")} aria-pressed={course === "olympus"} className={seg(course === "olympus")}>Olympus</button>
+          <button type="button" onClick={() => setCourse("daily")} aria-pressed={course === "daily"} className={seg(course === "daily")}>Daily</button>
         </div>
         <div className="flex gap-1 bg-[#1a1d23] border border-white/10 rounded-lg p-1">
           {[2, 3, 4].map((n) => (
-            <button key={n} type="button" onClick={() => setCount(n)} className={seg(count === n)}>{n} players</button>
+            <button key={n} type="button" onClick={() => setCount(n)} aria-pressed={count === n} className={seg(count === n)}>{n} players</button>
           ))}
         </div>
         <div className="space-y-1.5">

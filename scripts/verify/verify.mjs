@@ -365,6 +365,14 @@ groups.modes = async size => {
       // Henry 2026-12-16, 12-23: the Pro Tour plays whole courses only, no single holes.
       if (ok && s === "STOP") check(await waitText(p, "^Play 18$", 15_000).then(() => p.evaluate(() => !document.querySelector("[data-hole]") && !/practice a hole|hole \d/i.test(document.querySelector("[data-testid=protour-panel]").innerText)), () => false), "Pro Tour: course detail has no hole list or single-hole play");
       if (ok && s === "STOP") await p.screenshot({ path: path.join(OUT, `${size.width}-modes-protour-course.png`) });
+      if (ok && s === "STOP" && size.width < 1024) { // the list and the course share one pane
+        await clickText(p, "^‹ Season$");
+        await p.waitForSelector("[data-stop='17']").then(b => b.click());
+        await waitText(p, "^‹ Season$"); await clickText(p, "^‹ Season$");
+        await p.waitForSelector("[data-stop='17']"); await new Promise(r => setTimeout(r, 100));
+        check(await p.evaluate(() => { const r = document.querySelector("[data-stop='17']").getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight && document.activeElement?.dataset.stop === "17"; }), "Pro Tour: back from a course returns to its stop in the list");
+        await p.$eval("[data-stop='1']", b => b.click());
+      }
     }
     const st = ok ? await nextState(p).catch(() => "timeout") : "menu";
     if (check(st === "aim", `${name} loads to the first tee${st === "aim" ? "" : ` (got ${st})`}`)) {

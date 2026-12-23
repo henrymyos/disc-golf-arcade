@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { courseStars, proTourCourseById } from "@/lib/discgolf/engine";
 import { builtCourses, stopSummary } from "@/lib/discgolf/protour/stopSummary";
 import { SEASON_2026, type ProStop, type ProTier } from "@/lib/discgolf/protour/season2026";
@@ -121,6 +121,15 @@ export function ProTourPanel({ bests, onClose, onPlay }: {
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);
   }, []);
+  // Phones swap the list for the course, so "‹ Season" would land back on stop 1.
+  const listRef = useRef<HTMLDivElement>(null);
+  const lastStop = useRef<number | null>(null);
+  useEffect(() => {
+    if (open) { lastStop.current = open.stop; return; }
+    const card = listRef.current?.querySelector<HTMLElement>(`[data-stop="${lastStop.current}"]`);
+    card?.scrollIntoView({ block: "center" });
+    card?.focus({ preventScroll: true });
+  }, [open]);
   const stops = useMemo(() => SEASON_2026.filter((s) => filter === "all" || s.tier === "Major"), [filter]);
   const openStop = (s: ProStop) => setOpen({ stop: s.stop, courseId: s.courses[0].id });
   // Desktop opens the first stop on the right so the pane is never empty.
@@ -139,7 +148,7 @@ export function ProTourPanel({ bests, onClose, onPlay }: {
         <button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")} className={seg(filter === "all")}>All</button>
         <button type="button" aria-pressed={filter === "majors"} onClick={() => setFilter("majors")} className={seg(filter === "majors")}>Majors</button>
       </div>
-      <div className="flex-1 min-h-0 overflow-y-auto mt-2 space-y-2 pr-0.5" data-testid="pt-stops">
+      <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto mt-2 space-y-2 pr-0.5" data-testid="pt-stops">
         {stops.map((s) => <StopCard key={s.stop} s={s} bests={bests} active={!!shown && shown.stop === s.stop} onOpen={openStop} />)}
         <p className="text-gray-500 text-[10px] text-center pt-2 pb-1">{FAN_NOTE}</p>
       </div>
