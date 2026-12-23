@@ -320,6 +320,24 @@ groups.newday = async size => {
   check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.join(" | ") : ""}`);
   return p;
 };
+// Goals finished yesterday but never claimed pay out on the next visit, once.
+groups["missed-goals"] = async size => {
+  const date = Date.now() - 86_400_000;
+  const scores = Array.from({ length: 18 }, (_, i) => (i < 6 ? 1 : 2)), pars = Array(18).fill(3);
+  const history = [...Array(8).fill("ranked"), "daily", "daily"].map(mode => ({ mode, total: 30, date, scores, pars }));
+  const p = await open("/", { ...size, storage: { "discgolf.history.v1": JSON.stringify(history) } });
+  check(await p.waitForFunction(() => document.querySelector('[role="status"]')?.textContent.includes("Goals you finished: +"), { timeout: 20_000, polling: 50 }).then(() => true, () => false), "a toast says how many coins yesterday's unclaimed goals paid");
+  const read = () => p.evaluate(() => ({ coins: Number(localStorage.getItem("discgolf.coins.v1")), daily: JSON.parse(localStorage.getItem("discgolf.owned.v1") || "[]").filter(k => k.startsWith("daily:")).length }));
+  const paid = await read();
+  check(paid.coins > 0 && paid.daily === 3, `yesterday's three goals are claimed (${paid.daily} claimed, ${paid.coins} coins)`);
+  await p.screenshot({ path: path.join(OUT, `${size.width}-missed-goals-toast.png`) });
+  await p.reload({ waitUntil: "load" });
+  await waitText(p, "^Single Player$");
+  const again = await read();
+  check(again.coins === paid.coins, `a second visit pays nothing more (${again.coins})`);
+  check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.join(" | ") : ""}`);
+  return p;
+};
 // A round left mid-way continues from the menu: a Pro Tour round too, and a best
 // round finished after a resume keeps its ghost lines on the right holes.
 const TOUR_SEED = 539410433; // the first built Pro Tour course (seeds never change)
