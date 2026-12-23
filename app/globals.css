@@ -97,3 +97,9 @@ html[data-pad] :focus { outline: 2px solid #36D7B7; outline-offset: 2px; }
 
 /* Keyboard focus (Nova's UI audit 2026-11-21): 2px accent ring, 2px offset. Taps don't trigger :focus-visible. */
 :focus-visible { outline: 2px solid #36D7B7; outline-offset: 2px; }
+
+/* The panels' × is a 14 x 24 px glyph; this invisible 44 px square around it takes the tap. */
+@layer base {
+  button[aria-label="Close"] { position: relative; }
+  button[aria-label="Close"]::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+}
