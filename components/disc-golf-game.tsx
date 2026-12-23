@@ -30,7 +30,7 @@ import {
   isLegacyHost, transferUrl, readTransferToken, clearTransferToken, CANONICAL_HOST,
 } from "@/lib/discgolf/transfer";
 import {
-  dailyChallenges, weeklyChallenges, roundsThisDay, roundsThisWeek, challengeDone, dailyClaimKey, eventClaimKey, type EventRound,
+  dailyChallenges, weeklyChallenges, roundsThisDay, roundsThisWeek, challengeDone, dailyClaimKey, eventClaimKey, missedClaims, type EventRound,
 } from "@/lib/discgolf/events";
 import {
   W, H, DISC_R, CATCH_R, MAX_DRAG, CANCEL_R, CANCEL_POWER, HOLES, leaderboardCourse, TOURN_KEY, TOURNAMENTS, tournDef, tournRoundPlayHoles, tournPlace, tournFieldRound, tournLiveStandings, ACHIEVEMENTS, earnedAchievements, achievementReward, scoreLabel, STRAIGHT_SPEED_MUL, releaseSpeedMul, ADV_DISCS, levelUpChoices, validDiscIndex, DEFAULT_DISC_INDEX, BAG_MAX, discIndexByKey, unlockedDiscKeys, reconcileBag, tourVenue, isProTourSeed, proTourCourseBySeed, loadProTour, needsProTour, aimAt, camXFor, buildTournGhosts, buildRacerGhosts, ghostPosAt, AudioEngine, dailySeed, dailyStarThresholds, dailyStarsEarned, buildRound, withWindMph, elevAt, vibrate, pxToFeet, distBetween, autoDiscIndex, windAlong, resolvePenalty, isTeeLie, catchRFor, treesAtLie, stepFlight, type Vec, type Hole, type Mode, type Tournament, type TournLiveRow, type Achievement, type FlightPath, type Release, type Flight, type GhostState,
@@ -715,6 +715,22 @@ export function DiscGolfGame() {
     const weeklyN = weeklyChallenges(wk).filter((c) => challengeDone(c, weekRows) && !owned.includes(eventClaimKey(wk, c.id))).length;
     return dailyN + weeklyN;
   })();
+
+  // Goals finished but not claimed before the day or week turned over pay out by
+  // themselves, with a toast saying how much.
+  const [missedCoins, setMissedCoins] = useState(0);
+  useEffect(() => {
+    if (!bagLoaded || !today) return; // wait for storage and the clock
+    const missed = missedClaims(history as EventRound[], ownedRef.current, today);
+    if (!missed.length) return;
+    missed.forEach((m) => claimChallenge(m.key, m.reward));
+    setMissedCoins(missed.reduce((s, m) => s + m.reward, 0));
+  }, [bagLoaded, today, history, claimChallenge]);
+  useEffect(() => {
+    if (!missedCoins) return;
+    const t = window.setTimeout(() => setMissedCoins(0), 5000);
+    return () => window.clearTimeout(t);
+  }, [missedCoins]);
 
   // An interrupted solo round shows as a resume banner above the menu. The Daily is
   // deliberately excluded — it's one-and-done, so exiting it means starting over.
@@ -4435,7 +4451,8 @@ export function DiscGolfGame() {
 
         {tutorialOpen && <TutorialPanel onClose={() => setTutorialOpen(false)} onTry={startTutorial} />}
 
-        {goalToast && <GoalToast goal={goalToast} />}
+        {goalToast ? <GoalToast emoji={goalToast.emoji} text={`Goal complete: ${goalToast.title}`} />
+          : missedCoins > 0 && <GoalToast emoji="🎯" text={`Goals you finished: +${fmtCoins(missedCoins)} coins`} />}
 
         {/* Mounted only once the level-up disc pick is closed, so the two never
             stack (and the name field's autofocus doesn't land behind the picker). */}
