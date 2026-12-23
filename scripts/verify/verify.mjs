@@ -325,14 +325,19 @@ groups["missed-goals"] = async size => {
   const date = Date.now() - 86_400_000;
   const scores = Array.from({ length: 18 }, (_, i) => (i < 6 ? 1 : 2)), pars = Array(18).fill(3);
   const history = [...Array(8).fill("ranked"), "daily", "daily"].map(mode => ({ mode, total: 30, date, scores, pars }));
-  const p = await open("/", { ...size, storage: { "discgolf.history.v1": JSON.stringify(history) } });
+  const today = Date.parse(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(Date.now())) / 86_400_000;
+  const p = await open("/", { ...size, storage: { "discgolf.history.v1": JSON.stringify(history), "discgolf.dailybest.v1": JSON.stringify({ [today]: -3 }) } });
   check(await p.waitForFunction(() => document.querySelector('[role="status"]')?.textContent.includes("Goals you finished: +"), { timeout: 20_000, polling: 50 }).then(() => true, () => false), "a toast says how many coins yesterday's unclaimed goals paid");
   const read = () => p.evaluate(() => ({ coins: Number(localStorage.getItem("discgolf.coins.v1")), daily: JSON.parse(localStorage.getItem("discgolf.owned.v1") || "[]").filter(k => k.startsWith("daily:")).length }));
   const paid = await read();
   check(paid.coins > 0 && paid.daily === 3, `yesterday's three goals are claimed (${paid.daily} claimed, ${paid.coins} coins)`);
   await p.screenshot({ path: path.join(OUT, `${size.width}-missed-goals-toast.png`) });
   await p.reload({ waitUntil: "load" });
-  await waitText(p, "^Single Player$");
+  // Today's best shows once both the save and the clock are in, which is what the payout waits for;
+  // opening Goals then makes React run any effect still pending, so a second payment is already stored.
+  await p.waitForFunction(() => document.body.innerText.includes("Best today -3"), { timeout: 20_000, polling: 50 });
+  await p.evaluate(() => [...document.querySelectorAll("button[aria-label]")].find(b => b.getAttribute("aria-label").split(",")[0] === "Goals").click());
+  await waitText(p, "^Goals$");
   const again = await read();
   check(again.coins === paid.coins, `a second visit pays nothing more (${again.coins})`);
   check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.join(" | ") : ""}`);
