@@ -3858,9 +3858,14 @@ export function DiscGolfGame() {
     let acc = 0;
     const flyingFast = () => fastRef.current && stateRef.current?.phase === "fly" && !stateRef.current.replay && screenRef.current === "playing" && !pausedRef.current;
     function frame(now: number) {
-      acc = simFrame(acc, now - prev, update, flyingFast);
+      let stepped = false;
+      acc = simFrame(acc, now - prev, () => { stepped = true; update(); }, flyingFast);
       prev = now;
-      draw();
+      // Repaint only what can have changed: menus, results and the pause screen cover a
+      // still picture (their blur is redone on every repaint), and on a 120 Hz screen
+      // half the frames have no new 60 Hz step. The aim line still follows the finger at full rate.
+      const live = (screenRef.current === "playing" || screenRef.current === "holeComplete") && !pausedRef.current;
+      if (live && (stepped || dragRef.current.active)) draw();
       rafRef.current = requestAnimationFrame(frame);
     }
     rafRef.current = requestAnimationFrame(frame);

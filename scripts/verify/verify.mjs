@@ -247,8 +247,18 @@ groups.pause = async size => {
   await startChallenge(p);
   await p.keyboard.press("p");
   check(await waitDialog(p, "Paused", true).then(() => true, () => false), "P opens the Paused dialog");
+  // The picture under the pause screen is still: repainting it only drains the battery.
+  const repaints = () => p.evaluate(() => new Promise(done => {
+    const c = document.querySelector("canvas:not([data-attract])").getContext("2d"), save = c.save;
+    let n = 0;
+    c.save = function () { n++; return save.call(this); };
+    setTimeout(() => { delete c.save; done(n); }, 400);
+  }));
+  const still = await repaints();
   await p.keyboard.press("Escape");
   check(await waitDialog(p, "Paused", false).then(() => true, () => false), "Esc closes it");
+  const moving = await repaints();
+  check(still === 0 && moving > 0, `the board repaints in play, not under the pause screen (${moving} vs ${still} in 0.4 s)`);
   // Stubbed pad: Start (9) opens, B (1) closes. The game polls the pad every frame.
   const tap = async btn => {
     await p.evaluate(b => window.__pad(b, true), btn);
