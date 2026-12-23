@@ -457,6 +457,9 @@ groups.resume = async size => {
   const t = await open("/", { ...size, storage: snap("tour", TOUR_SEED, 3) });
   check(await waitText(t, "Continue round .* hole 4$").then(() => clickText(t, "Continue round"), () => false), "the menu offers the Pro Tour round at hole 4");
   check((await nextState(t).catch(() => "timeout")) === "aim" && (await lie(t)).hole === 3, "it resumes on hole 4's tee");
+  await t.evaluate(() => window.__dga.finish());
+  const tour = await t.waitForFunction(k => localStorage.getItem(k), { timeout: 5000 }, `discgolf.ghost.tour-${TOUR_SEED}`).then(h => h.jsonValue(), () => null);
+  check(!!tour && JSON.parse(tour).length === 18, `a Pro Tour best round is kept as a ghost (${tour?.length ?? 0} characters)`);
   check(t.errors.length === 0, `0 console errors${t.errors.length ? ": " + t.errors.join(" | ") : ""}`);
   await t.ctx.close();
   const p = await open("/", { ...size, storage: snap("course", 5, 17) });

@@ -1,4 +1,5 @@
-import type { Mode } from "@/lib/discgolf/engine";
+import { isProTourSeed, type Mode, type Vec } from "@/lib/discgolf/engine";
+import { GHOST_PREFIX, courseHoleBestKey } from "@/lib/progress";
 
 // ── Resume an interrupted round. A plain solo round (not practice / party /
 // online / tournament / challenge) is deterministic from its seed, so the only
@@ -59,4 +60,27 @@ export function writeLobbySession(s: Omit<LobbySnap, "ts">) {
 }
 export function clearLobbySession() {
   try { localStorage.removeItem(LOBBY_KEY); } catch { /* ignore */ }
+}
+
+// ── Best-round ghost: every flight path of your record round on a course that is
+// the same each time (the three home courses and the Pro Tour stops). ──
+export function ghostKey(mode: Mode, seed: number): string | null {
+  if (mode === "tour" && !isProTourSeed(seed)) return null; // a random layout: it won't be played again
+  const course = mode === "course" ? mode : courseHoleBestKey(mode, seed);
+  return course && GHOST_PREFIX + course;
+}
+export function readGhost(mode: Mode, seed: number): Vec[][][] | null {
+  const key = ghostKey(mode, seed);
+  if (!key) return null;
+  try {
+    const g = JSON.parse(localStorage.getItem(key) || "null");
+    return Array.isArray(g) ? g : null;
+  } catch { return null; }
+}
+// Every third point is plenty for a faint line, and keeps storage small.
+export function saveGhost(mode: Mode, seed: number, paths: Vec[][][]) {
+  const key = ghostKey(mode, seed);
+  if (!key) return;
+  const thin = paths.map((hole) => hole.map((path) => path.filter((_, i) => i % 3 === 0 || i === path.length - 1).map((pt) => ({ x: Math.round(pt.x), y: Math.round(pt.y) }))));
+  try { localStorage.setItem(key, JSON.stringify(thin)); } catch { /* ignore */ }
 }
