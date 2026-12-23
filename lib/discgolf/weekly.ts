@@ -17,7 +17,7 @@ export const WEEKLY_GRACE_MS = 60 * 60 * 1000;
 // shortcut: building a new course reshuffles the rotation from that deploy on;
 // the board key carries the seed, so a mid-week change starts a fresh board
 // instead of mixing two courses.
-const ROTATION: ProTourCourse[] = SEASON_2026.flatMap((s) => s.courses.filter((c) => c.built))
+const ROTATION: ProTourCourse[] = SEASON_2026.flatMap((s) => s.courses)
   .map((c) => proTourCourseById(c.id))
   .filter((c): c is ProTourCourse => !!c);
 

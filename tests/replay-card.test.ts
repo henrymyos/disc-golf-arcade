@@ -30,7 +30,7 @@ describe("replay share card", () => {
     const r = round("tour", brighton.seed, (p, i) => (i === 6 ? p - 1 : i === 3 ? p + 1 : p));
     const c = replayCard(r);
     expect(c.headline).toBe("Birdie on Hole 7");
-    expect(c.stop).toMatch(/^Stop 14 · /);
+    expect(c.stop).toMatch(/^Stop 12 · /);
     expect(c.toPar).toBe("E");
     expect(c.title).toBe(`Henry: Birdie on Hole 7 at ${brighton.course.name}, even par`);
     expect(c.play).toEqual({ mode: "tour", seed: brighton.seed });

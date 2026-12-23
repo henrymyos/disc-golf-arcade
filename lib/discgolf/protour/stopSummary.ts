@@ -7,18 +7,18 @@ import type { ProStop } from "./season2026";
 
 export type StopSummary = {
   built: ProTourCourse[]; // playable courses, in the stop's listed order
-  courseLabel: string | null; // "par 61 · 9,293 ft", or "2 courses"; null if nothing is built
+  courseLabel: string; // "par 61 · 9,293 ft", or "2 courses"
   best: { course: ProTourCourse; best: number; stars: number } | null; // null: none played yet
   bestNamed: boolean; // name the course next to the best (multi-course stops)
 };
 
 export function builtCourses(s: ProStop): ProTourCourse[] {
-  return s.courses.filter((c) => c.built).map((c) => proTourCourseById(c.id)).filter((c): c is ProTourCourse => !!c);
+  return s.courses.map((c) => proTourCourseById(c.id)).filter((c): c is ProTourCourse => !!c);
 }
 
 export function stopSummary(s: ProStop, bests: Record<number, number>): StopSummary {
   const built = builtCourses(s);
-  const courseLabel = built.length === 0 ? null : built.length > 1 ? `${built.length} courses` : `par ${built[0].par} · ${built[0].lengthFt.toLocaleString("en-US")} ft`;
+  const courseLabel = built.length > 1 ? `${built.length} courses` : `par ${built[0].par} · ${built[0].lengthFt.toLocaleString("en-US")} ft`;
   let best: StopSummary["best"] = null;
   for (const c of built) {
     const b = bests[c.seed];

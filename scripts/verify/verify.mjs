@@ -345,10 +345,19 @@ groups.modes = async size => {
     let ok = true; // both start from the home screen
     for (const s of route) {
       if (!ok) break;
-      if (s === "STOP") ok = await p.waitForSelector("button[data-stop]", { timeout: 15_000 }).then(b => b.click()).then(() => true, () => false);
-      else ok = await waitText(p, s, 15_000).then(() => clickText(p, s), () => false);
-      // Henry 2026-12-16: the Pro Tour plays whole courses only, no single holes.
-      if (ok && s === "STOP") check(await waitText(p, "^Play 18$", 15_000).then(() => p.evaluate(() => !document.querySelector("[data-testid=pt-holes] button") && ![...document.querySelectorAll("button")].some(b => /practice a hole/i.test(b.textContent))), () => false), "Pro Tour: course detail has no single-hole play");
+      if (s === "STOP") {
+        // Henry 2026-12-23: only playable stops, numbered 1..21, no "coming later" cards.
+        const list = await p.waitForSelector("[data-stop]", { timeout: 15_000 }).then(() => p.evaluate(() => ({
+          stops: [...document.querySelectorAll("[data-testid=pt-stops] [data-stop]")].map(b => `${b.tagName}${b.dataset.stop}`).join(),
+          later: /coming (later|soon)|· later/i.test(document.querySelector("[data-testid=protour-panel]").innerText),
+        })), () => null);
+        check(list?.stops === Array.from({ length: 21 }, (_, i) => `BUTTON${i + 1}`).join() && !list.later, `Pro Tour lists 21 playable stops, 1 to 21, none "coming later"${list ? "" : " (no list)"}`);
+        await p.screenshot({ path: path.join(OUT, `${size.width}-modes-protour.png`) });
+        ok = await p.waitForSelector("button[data-stop]", { timeout: 15_000 }).then(b => b.click()).then(() => true, () => false);
+      } else ok = await waitText(p, s, 15_000).then(() => clickText(p, s), () => false);
+      // Henry 2026-12-16, 12-23: the Pro Tour plays whole courses only, no single holes.
+      if (ok && s === "STOP") check(await waitText(p, "^Play 18$", 15_000).then(() => p.evaluate(() => !document.querySelector("[data-hole]") && !/practice a hole|hole \d/i.test(document.querySelector("[data-testid=protour-panel]").innerText)), () => false), "Pro Tour: course detail has no hole list or single-hole play");
+      if (ok && s === "STOP") await p.screenshot({ path: path.join(OUT, `${size.width}-modes-protour-course.png`) });
     }
     const st = ok ? await nextState(p).catch(() => "timeout") : "menu";
     if (check(st === "aim", `${name} loads to the first tee${st === "aim" ? "" : ` (got ${st})`}`)) {
