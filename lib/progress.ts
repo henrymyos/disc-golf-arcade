@@ -24,6 +24,7 @@ export const COINS_KEY = "discgolf.coins.v1";
 export const DAILY_KEY = "discgolf.dailyreward.v1";
 export const OWNED_KEY = "discgolf.owned.v1"; // unlocked discs + cosmetics
 export const PROFILE_KEY = "discgolf.profile.v1";
+export const PENDING_KEY = "discgolf.pendingposts.v1"; // rounds finished offline, waiting to post (lib/leaderboard/pending)
 export const RANKED_KEY = "discgolf.ranked.v1";
 export const BAG_KEY = "discgolf.bag.v1"; // the ≤5 disc keys carried into rounds
 export const BAGSEEN_KEY = "discgolf.bagseen.v1"; // disc keys already auto-processed for the bag
@@ -234,7 +235,7 @@ export function readLocalProgress(): Progress {
 export function clearLocalProgress() {
   if (typeof localStorage === "undefined") return;
   const ghosts = Object.keys(localStorage).filter((k) => k.startsWith(GHOST_PREFIX));
-  for (const k of [...ghosts, BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, UPDATEDAT_KEY, LIFETIME_KEY, MASTERY_KEY, TOURBEST_KEY, GOLDSTAMPS_KEY]) {
+  for (const k of [...ghosts, BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, UPDATEDAT_KEY, LIFETIME_KEY, MASTERY_KEY, TOURBEST_KEY, GOLDSTAMPS_KEY, PENDING_KEY]) {
     try { localStorage.removeItem(k); } catch { /* ignore */ }
   }
 }
