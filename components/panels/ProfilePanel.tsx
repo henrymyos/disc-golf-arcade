@@ -45,8 +45,16 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
   // Diamond discs earn a "<Disc> Master" title; the most-thrown one shows.
   const topDiamond = Object.entries(mastery).filter(([, p]) => p >= MASTERY_TIERS[DIAMOND_TIER].points).sort((a, b) => b[1] - a[1])[0];
   const title = topDiamond ? `${discByKey(topDiamond[0])?.name ?? topDiamond[0]} Master` : null;
+  // How far along the badges with a count to reach are; the rest take a single round.
+  const counts: Record<string, number> = {
+    regular: roundsPlayed, veteran: roundsPlayed, centurion: roundsPlayed,
+    gold5: countAtTier(mastery, GOLD_TIER), diamond5: countAtTier(mastery, DIAMOND_TIER),
+  };
+  const progressOf = (a: Achievement) =>
+    a.goal && !unlocked.includes(a.id) ? { have: Math.min(counts[a.id] ?? 0, a.goal), goal: a.goal } : null;
   const [badgeInfo, setBadgeInfo] = useState<Achievement | null>(null); // tapped badge → its how-to-earn card
   return (
+    <>
     <div className="absolute inset-0 z-30 overflow-y-auto bg-[#0f1117]/95 backdrop-blur-sm px-4 pt-[max(env(safe-area-inset-top),1rem)] pb-[max(env(safe-area-inset-bottom),1rem)] flex items-start justify-center rounded-lg">
       <div className="w-full max-w-xs lg:max-w-md space-y-3.5 my-auto text-left">
         <div className="flex items-center justify-between">
@@ -146,17 +154,20 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
           <div className="grid grid-cols-3 gap-1.5">
             {ACHIEVEMENTS.map((a) => {
               const earned = unlocked.includes(a.id);
+              const p = progressOf(a);
               return (
                 <button
                   type="button"
                   key={a.id}
                   onClick={() => setBadgeInfo(a)}
+                  aria-label={`${a.name}, ${earned ? "earned" : p ? `${p.have} of ${p.goal}` : "not earned"}`}
                   className={`rounded-lg px-1.5 py-2 text-center border transition hover:border-white/30 ${
                     earned ? "bg-[#f5d24a]/10 border-[#f5d24a]/30" : "bg-white/5 border-white/5"
                   }`}
                 >
                   <div className={`text-lg leading-none ${earned ? "" : "grayscale opacity-40"}`}>{a.emoji}</div>
                   <div className={`text-[8px] mt-1 leading-tight ${earned ? "text-gray-300" : "text-gray-600"}`}>{a.name}</div>
+                  {p && <div className="text-[10px] leading-tight font-mono text-gray-400">{p.have}/{p.goal}</div>}
                 </button>
               );
             })}
@@ -180,16 +191,25 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
         )}
 
       </div>
+    </div>
 
-      {/* Badge detail — how it's earned (and the coin bounty), tapped from the grid */}
+      {/* Badge detail — how it's earned (and the coin bounty), tapped from the grid. Beside the
+          panel, not in it: inside, it scrolled with the list and opened off screen. */}
       {badgeInfo && (() => {
         const earned = unlocked.includes(badgeInfo.id);
+        const p = progressOf(badgeInfo);
         return (
           <div className="absolute inset-0 z-[70] flex items-center justify-center bg-black/70 backdrop-blur-sm p-5" onClick={() => setBadgeInfo(null)}>
             <div role="dialog" aria-modal="true" aria-label={badgeInfo.name} className="w-full max-w-[280px] rounded-2xl bg-gradient-to-b from-[#1c2233] to-[#0f1117] border border-white/10 p-5 text-center shadow-2xl" onClick={(e) => e.stopPropagation()}>
               <div className={`text-4xl leading-none ${earned ? "" : "grayscale opacity-50"}`}>{badgeInfo.emoji}</div>
               <h3 className="text-white font-black text-lg mt-2">{badgeInfo.name}</h3>
               <p className="text-gray-300 text-sm mt-1">{badgeInfo.desc}</p>
+              {p && (
+                <div className="mt-3">
+                  <div aria-hidden className="h-1.5 bg-white/10 rounded overflow-hidden"><div className="h-full bg-[#36D7B7] rounded" style={{ width: `${(p.have / p.goal) * 100}%` }} /></div>
+                  <p className="text-gray-400 text-xs mt-1">{p.have} of {p.goal}</p>
+                </div>
+              )}
               <p className={`text-xs font-bold mt-3 inline-flex items-center gap-1 ${earned ? "text-[#36D7B7]" : "text-[#f5d24a]"}`}>
                 {earned ? "✓ Earned" : <>Reward +{badgeInfo.coins} <Coin className="!w-3 !h-3" /></>}
               </p>
@@ -198,6 +218,6 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
           </div>
         );
       })()}
-    </div>
+    </>
   );
 }

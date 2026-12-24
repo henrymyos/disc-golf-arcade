@@ -944,7 +944,7 @@ type Mode = "daily" | "academy" | "course" | "winthrop" | "olympus" | "tour" | "
 // Achievements — evaluated from a finished round's per-hole scores. Each pays a
 // one-time coin bounty (`coins`) the first time it's unlocked, scaled to how
 // hard it is to pull off.
-type Achievement = { id: string; name: string; emoji: string; desc: string; coins: number };
+type Achievement = { id: string; name: string; emoji: string; desc: string; coins: number; goal?: number }; // goal: a count to reach, shown as progress
 const ACHIEVEMENTS: Achievement[] = [
   // Single-hole feats
   { id: "birdie", name: "First Birdie", emoji: "🐦", desc: "Score a birdie", coins: 25 },
@@ -966,14 +966,14 @@ const ACHIEVEMENTS: Achievement[] = [
   { id: "daily", name: "Daily Grinder", emoji: "🔥", desc: "Complete a Daily Challenge", coins: 40 },
   { id: "tourstop", name: "Tour Pro", emoji: "⛳", desc: "Finish a pro-tour course", coins: 60 },
   { id: "ranked", name: "Ranked Up", emoji: "🏅", desc: "Play a ranked round", coins: 60 },
-  { id: "regular", name: "Regular", emoji: "📅", desc: "Finish 5 rounds", coins: 50 },
-  { id: "veteran", name: "Veteran", emoji: "🎖", desc: "Finish 25 rounds", coins: 150 },
-  { id: "centurion", name: "Centurion", emoji: "💯", desc: "Finish 100 rounds", coins: 600 },
+  { id: "regular", name: "Regular", emoji: "📅", desc: "Finish 5 rounds", coins: 50, goal: 5 },
+  { id: "veteran", name: "Veteran", emoji: "🎖", desc: "Finish 25 rounds", coins: 150, goal: 25 },
+  { id: "centurion", name: "Centurion", emoji: "💯", desc: "Finish 100 rounds", coins: 600, goal: 100 },
   { id: "natty", name: "National Champion", emoji: "🏟", desc: "Win the Winthrop Lake tournament", coins: 500 },
   // Disc Mastery (lib/discgolf/mastery.ts): earned from a disc's mastery tier, not the scorecard
   { id: "gold1", name: "Golden Touch", emoji: "🥇", desc: "Master a disc to Gold", coins: 100 },
-  { id: "gold5", name: "Gold Rush", emoji: "💰", desc: "Master 5 discs to Gold", coins: 300 },
-  { id: "diamond5", name: "Diamond Bag", emoji: "💠", desc: "Master 5 discs to Diamond", coins: 600 },
+  { id: "gold5", name: "Gold Rush", emoji: "💰", desc: "Master 5 discs to Gold", coins: 300, goal: 5 },
+  { id: "diamond5", name: "Diamond Bag", emoji: "💠", desc: "Master 5 discs to Diamond", coins: 600, goal: 5 },
 ];
 // Total coin bounty for a set of freshly-unlocked achievement ids.
 function achievementReward(ids: string[]): number {
