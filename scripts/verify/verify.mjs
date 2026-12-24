@@ -208,6 +208,14 @@ groups.mastery = async size => {
   check(/Discs mastered: 2 of 20 \(Gold\+\)/.test(prof), "profile: \"Discs mastered: 2 of 20 (Gold+)\"");
   check(/💠 Aviar Master/.test(prof), "profile: Diamond title \"Aviar Master\"");
   await tallButtons(p, "Profile");
+  const badge = await p.evaluate(() => {
+    const b = document.querySelector('button[aria-label^="Gold Rush"]');
+    b?.scrollIntoView({ block: "center" }); b?.click(); return b?.getAttribute("aria-label");
+  });
+  check(badge === "Gold Rush, 2 of 5" && await waitText(p, "^2 of 5$", 5000).then(() => true, () => false), `profile: a counted badge shows its progress (${badge})`);
+  check(await p.evaluate(() => { const r = document.querySelector('[role="dialog"]').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), "profile: a badge low on the list opens its popup on screen");
+  await p.screenshot({ path: path.join(OUT, `${size.width}-badge-progress.png`) });
+  await p.keyboard.press("Escape");
   await clickText(p, "^🛒 Shop");
   await waitText(p, "^Every disc is buyable");
   await tallButtons(p, "Shop");
