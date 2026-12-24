@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { roundStats, totalStats, pctLabel, toParSummary, toParLabel } from "../lib/discgolf/stats";
+import { countLongMakes, roundStats, totalStats, pctLabel, toParSummary, toParLabel } from "../lib/discgolf/stats";
 import type { Vec } from "../lib/discgolf/engine";
 
 // FEET_PER_PX is 1.8: a point `ft` feet straight below the basket.
@@ -33,6 +33,13 @@ describe("roundStats (synthetic roundPaths)", () => {
   it("skips holes with no recorded paths (resumed rounds)", () => {
     const s = roundStats([[], [shot(40, 0)]], [{ basket }, { basket }], [3, 1]);
     expect(s).toEqual({ c1x: [0, 0], c2: [1, 1], parked: 0, penalties: 0 });
+  });
+});
+
+describe("countLongMakes", () => {
+  it("counts holes finished from outside 33 ft, aces included, and skips unrecorded ones", () => {
+    const paths = [[shot(300, 0)], [shot(300, 80), shot(80, 0)], [shot(300, 40), shot(40, 0)], [shot(300, 40), shot(40, 20), shot(20, 0)], []];
+    expect(countLongMakes(paths, paths.map(() => ({ basket })))).toBe(3);
   });
 });
 

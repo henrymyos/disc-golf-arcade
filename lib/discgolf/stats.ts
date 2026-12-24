@@ -45,6 +45,14 @@ export function roundStats(paths: Vec[][][], holes: { basket: Vec }[], scores: n
   return s;
 }
 
+// Holes finished from outside C1 (33 ft), aces and 66+ ft makes included, which c2 leaves out.
+export function countLongMakes(paths: Vec[][][], holes: { basket: Vec }[]): number {
+  return holes.filter((hole, i) => {
+    const start = paths[i]?.filter((p) => p.length > 0).at(-1)?.[0];
+    return !!start && pxToFeet(distBetween(start, hole.basket)) > C1_FT;
+  }).length;
+}
+
 // Career totals across history rows. Rows come from local storage and the cloud
 // save, so anything malformed (or an old row with no stats) is skipped.
 export function totalStats(rows: { stats?: unknown }[]): { stats: RoundStats; rounds: number } {

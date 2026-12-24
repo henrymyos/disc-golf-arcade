@@ -8,8 +8,16 @@ import {
   dailyClaimKey,
   eventClaimKey,
   missedClaims,
+  countPutterBirdies,
+  DAILY_POOL,
+  WEEKLY_POOL,
+  NEW_GOALS_DAY,
+  NEW_GOALS_WEEK,
+  type Challenge,
   type EventRound,
 } from "../lib/discgolf/events";
+import { PROTOUR_COURSES } from "../lib/discgolf/engine";
+import { weeklyStop } from "../lib/discgolf/weekly";
 import { centralDayRange, centralWeekFromDay, centralWeekRange } from "../lib/discgolf/time";
 
 const DAY_MS = 86_400_000;
@@ -115,5 +123,96 @@ describe("missedClaims", () => {
     expect(keys).toEqual(expect.arrayContaining(weeklyChallenges(week).map((c) => eventClaimKey(week, c.id)).slice(0, 1)));
     expect(missedClaims(rounds("course", centralWeekRange(week - 1).start + 1000, 40), [], today)).toEqual([]);
     expect(missedClaims([], [], today)).toEqual([]);
+  });
+});
+
+// One solid round: a nine with a birdie run, one putter birdie and two long makes.
+const card = (o: Partial<EventRound>): EventRound => {
+  const pars = Array(9).fill(3), scores = [2, 2, 2, 3, 3, 2, 3, 3, 2];
+  return { mode: "course", seed: 0, total: scores.reduce((a, b) => a + b, 0), date: 0, scores, pars, putterBirdies: 1, longMakes: 2, stats: { c1x: [3, 4], c2: [2, 4], parked: 0, penalties: 0 }, ...o };
+};
+
+describe("goals you can finish", () => {
+  const day = NEW_GOALS_DAY, at = centralDayRange(day).start + 1000;
+  const week = NEW_GOALS_WEEK, wk = centralWeekRange(week).start + 1000;
+  const D = 86_400_000, tour = (i: number, date = wk) => card({ mode: "tour", seed: PROTOUR_COURSES[i].seed, date });
+  const eagles = card({ date: wk, total: 24, scores: [1, 2, 3, 3, 3, 3, 3, 3, 3] });
+  // The fewest ordinary rounds that finish each goal.
+  const daily: Record<string, EventRound[]> = {
+    daily1: [card({ mode: "daily", seed: day, date: at })],
+    putter1: [card({})], birdierow3: [card({})], clean1: [card({})], under1: [card({})], nobogey6: [card({})],
+    long4: [card({}), card({})],
+    courses2: [card({}), card({ mode: "winthrop" })],
+    protour1: [tour(0)],
+    ranked1: [card({ mode: "ranked" })],
+  };
+  const weekly: Record<string, EventRound[]> = {
+    wprotour3: [tour(0), tour(1), tour(2)],
+    wstop1: [card({ mode: "tour", seed: weeklyStop(week).seed, date: wk })],
+    wdaily3: [0, 1, 2].map((i) => card({ mode: "daily", seed: NEW_GOALS_DAY + 2 + i, date: wk + i * D })),
+    wunder3: [card({}), tour(0), tour(1)],
+    wlong15: Array.from({ length: 8 }, () => card({})),
+    wputter5: Array.from({ length: 5 }, () => card({})),
+    wlow5: [card({ total: 22, scores: [2, 2, 2, 2, 2, 3, 3, 3, 3] })],
+    wranked3: Array.from({ length: 3 }, () => card({ mode: "ranked" })),
+    wnobogey9: [card({})],
+    weagle2: [eagles, eagles],
+  };
+  it("every goal can be finished: 3 rounds at most for a daily one, 8 for a weekly one", () => {
+    const check = (pool: Challenge[], rounds: Record<string, EventRound[]>, max: number) => {
+      expect(Object.keys(rounds).sort()).toEqual(pool.map((c) => c.id).sort());
+      for (const c of pool) {
+        expect(rounds[c.id].length, c.id).toBeLessThanOrEqual(max);
+        expect(challengeDone(c, rounds[c.id]), c.id).toBe(true);
+        expect(challengeDone(c, []), c.id).toBe(false);
+        expect(challengeDone(c, rounds[c.id].slice(1)), `${c.id} needs all of them`).toBe(false);
+      }
+    };
+    check(DAILY_POOL, daily, 3);
+    check(WEEKLY_POOL, weekly, 8);
+  });
+  it("counts distinct courses, only today's own Daily, and only Pro Tour stops", () => {
+    const by = (pool: Challenge[], id: string, rows: EventRound[]) => pool.find((c) => c.id === id)!.measure(rows);
+    expect(by(WEEKLY_POOL, "wprotour3", [tour(0), tour(0), card({ mode: "tour", seed: 5 })])).toBe(1);
+    expect(by(DAILY_POOL, "daily1", [card({ mode: "daily", seed: day - 3, date: at })])).toBe(0);
+    expect(by(WEEKLY_POOL, "wdaily3", [daily.daily1[0], daily.daily1[0]])).toBe(1);
+    expect(by(WEEKLY_POOL, "wunder3", [card({ mode: "tour", seed: PROTOUR_COURSES[0].seed, total: 27 })])).toBe(0);
+  });
+  it("ignores rows from before the update and rows with junk in them", () => {
+    const old: EventRound[] = [{ mode: "tour", total: 54, date: wk }, { mode: "daily", total: 27, date: at, scores: [3], pars: [] }];
+    for (const c of [...DAILY_POOL, ...WEEKLY_POOL].filter((g) => g.id !== "courses2")) expect(challengeDone(c, old), c.id).toBe(false); // those two are 2 courses
+  });
+  it("counts putter tee shots that led to a birdie on a par 3", () => {
+    const discs = [["aviar", "aviar"], ["buzzz", "aviar"], ["zone"], ["harp", "harp", "harp"], ["pure", "aviar"], []];
+    expect(countPutterBirdies(discs, [2, 2, 1, 3, 2, 2], [3, 3, 3, 3, 4, 3])).toBe(2);
+  });
+  it("the bonus is done once the other three are, and pays under its own key", () => {
+    const list = dailyChallenges(day);
+    expect(list.map((c) => c.id)).toEqual([...new Set(list.map((c) => c.id))]);
+    const bonus = list[3];
+    expect(bonus.goal).toBe(3);
+    const rows = list.slice(0, 3).flatMap((c) => daily[c.id]).map((r) => ({ ...r, date: at }));
+    expect(challengeDone(bonus, rows)).toBe(true);
+    expect(challengeDone(bonus, [])).toBe(false);
+    const paid = missedClaims(rows, [], day + 1);
+    expect(paid).toContainEqual({ key: `daily:${day}:all`, reward: bonus.reward });
+    expect(missedClaims(rows, paid.map((m) => m.key), day + 1).filter((m) => m.key.startsWith("daily:"))).toEqual([]);
+  });
+  it("days and weeks from before the update keep their old goals, so old claims still match", () => {
+    const old = dailyChallenges(NEW_GOALS_DAY - 1), oldWeek = weeklyChallenges(NEW_GOALS_WEEK - 1);
+    expect(old.map((c) => c.id)).toEqual(["underpar", "play4", "daily1"]);
+    expect(oldWeek.map((c) => c.id)).toEqual(["wplay20", "wbirdies20", "wranked3"]);
+  });
+  it("offers within 10% of the coins it used to", () => {
+    const avg = (f: (i: number) => Challenge[], from: number) => {
+      let n = 0;
+      for (let i = 0; i < 1000; i++) n += f(from + i).reduce((s, c) => s + c.reward, 0);
+      return n / 1000;
+    };
+    const day0 = avg(dailyChallenges, NEW_GOALS_DAY - 1000), day1 = avg(dailyChallenges, NEW_GOALS_DAY);
+    const week0 = avg(weeklyChallenges, NEW_GOALS_WEEK - 1000), week1 = avg(weeklyChallenges, NEW_GOALS_WEEK);
+    expect(Math.abs(day1 / day0 - 1)).toBeLessThan(0.1);
+    expect(Math.abs(week1 / week0 - 1)).toBeLessThan(0.1);
+    expect(Math.abs((day1 + week1 / 7) / (day0 + week0 / 7) - 1)).toBeLessThan(0.1);
   });
 });

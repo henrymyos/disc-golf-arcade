@@ -7,6 +7,7 @@ import { BASE, OUT, log, closeLog, check, laneFails, lane, summary, step, startS
 
 const SIZES = [{ width: 390, height: 844 }, { width: 1440, height: 900 }];
 const CHALLENGE = "/?ch=course.1.60.Tester";
+const TOUR_SEED = 539410433; // the first built Pro Tour course (seeds never change)
 const T = 30_000; // per-wait ceiling; every wait is condition-based
 
 // ── in-page helpers ─────────────────────────────────────────────────────
@@ -129,6 +130,7 @@ groups.round = async size => {
   const pts = Object.values(m.store).reduce((a, b) => a + b, 0);
   log(`[${size.width}] mastery after one round (${throws} throws, aces ${m.last?.scores?.filter(x => x === 1).length}, stats ${JSON.stringify(m.last?.stats)}): ${JSON.stringify(m.store)}`);
   check(!!m.line && pts >= Object.keys(m.store).length && Object.keys(m.store).every(k => m.line.includes(`+${m.store[k]}`)), `results mastery line matches the saved points ("${(m.line ?? "missing").slice(0, 60)}", ${pts} pts)`);
+  check(m.last?.seed === 1 && m.last.longMakes > 0 && m.last.putterBirdies >= 0, `history keeps what the Goals read (seed ${m.last?.seed}, ${m.last?.longMakes} long makes, ${m.last?.putterBirdies} putter birdies)`);
   // A first round can queue several level-ups (pick a disc each); then the leaderboard
   // name prompt shows. Press Skip, which posts nothing.
   let skip = false;
@@ -440,24 +442,55 @@ groups.newday = async size => {
   check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.join(" | ") : ""}`);
   return p;
 };
+// Rounds that finish every daily and weekly goal in the pools of the day they're dated.
+const dayOf = date => Date.parse(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(date)) / 86_400_000;
+const goalRounds = date => {
+  const scores = Array.from({ length: 18 }, (_, i) => (i < 6 ? 1 : 2)), pars = Array(18).fill(3);
+  const row = (mode, seed) => ({ mode, seed, total: 30, date, scores, pars, putterBirdies: 2, longMakes: 2, stats: { c1x: [2, 2], c2: [4, 4], parked: 0, penalties: 0 } });
+  return [...Array(8).fill(["ranked", 7]), ["daily", dayOf(date)], ["daily", dayOf(date)], ["tour", TOUR_SEED], ["tour", TOUR_SEED + 1], ["tour", TOUR_SEED + 2]].map(([m, seed]) => row(m, seed));
+};
+const openGoals = async p => {
+  await waitText(p, "^Single Player$");
+  await p.evaluate(() => [...document.querySelectorAll("button[aria-label]")].find(b => b.getAttribute("aria-label").split(",")[0] === "Goals").click());
+  await waitText(p, "^Goals$");
+};
+// The Goals panel in the first full week of finish-in-a-sitting goals (or today, once that's past).
+groups.goals = async size => {
+  const at = Math.max(Date.now(), Date.parse("2026-12-29T18:00:00Z"));
+  const p = await open("/", { ...size, storage: { "discgolf.history.v1": JSON.stringify(goalRounds(at)) } });
+  await p.evaluateOnNewDocument(skew => { const now = Date.now.bind(Date); Date.now = () => now() + skew; }, at - Date.now());
+  await p.reload({ waitUntil: "load" });
+  await openGoals(p);
+  const read = () => p.evaluate(() => ({ rows: document.querySelectorAll(".z-30 .bg-\\[\\#1a1d23\\]").length, sw: document.documentElement.scrollWidth, iw: innerWidth, coins: Number(localStorage.getItem("discgolf.coins.v1")), text: document.querySelector(".z-30").innerText }));
+  const a = await read();
+  check(a.rows === 8 && (a.text.match(/Bonus: finish all three/g) ?? []).length === 2, `three goals and a bonus, daily and weekly (${a.rows} rows)`);
+  check(!/\d+ rounds (today|this week)|birdies this week/.test(a.text), "no \"play N rounds\" goals");
+  check(a.sw <= a.iw, `no horizontal overflow (${a.sw} <= ${a.iw})`);
+  await tallButtons(p, "Goals");
+  await p.screenshot({ path: path.join(OUT, `${size.width}-goals-ready.png`) });
+  const claim = () => p.evaluate(() => { const b = document.querySelector('.z-30 button[aria-label^="Claim 150 coins, Bonus"]'); b?.click(); return !!b; });
+  check(await claim(), "the daily bonus is ready once all three goals are done");
+  const b = await read();
+  check(b.coins === a.coins + 150 && !(await claim()), `it pays 150 coins, once (${a.coins} -> ${b.coins})`);
+  check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.join(" | ") : ""}`);
+  return p;
+};
 // Goals finished yesterday but never claimed pay out on the next visit, once.
 groups["missed-goals"] = async size => {
   const date = Date.now() - 86_400_000;
-  const scores = Array.from({ length: 18 }, (_, i) => (i < 6 ? 1 : 2)), pars = Array(18).fill(3);
-  const history = [...Array(8).fill("ranked"), "daily", "daily"].map(mode => ({ mode, total: 30, date, scores, pars }));
-  const today = Date.parse(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(Date.now())) / 86_400_000;
+  const history = goalRounds(date), today = dayOf(Date.now());
+  const goals = today - 1 >= 20812 ? 4 : 3; // the all-three bonus starts Dec 25 2026
   const p = await open("/", { ...size, storage: { "discgolf.history.v1": JSON.stringify(history), "discgolf.dailybest.v1": JSON.stringify({ [today]: -3 }) } });
   check(await p.waitForFunction(() => document.querySelector('[role="status"]')?.textContent.includes("Goals you finished: +"), { timeout: 20_000, polling: 50 }).then(() => true, () => false), "a toast says how many coins yesterday's unclaimed goals paid");
   const read = () => p.evaluate(() => ({ coins: Number(localStorage.getItem("discgolf.coins.v1")), daily: JSON.parse(localStorage.getItem("discgolf.owned.v1") || "[]").filter(k => k.startsWith("daily:")).length }));
   const paid = await read();
-  check(paid.coins > 0 && paid.daily === 3, `yesterday's three goals are claimed (${paid.daily} claimed, ${paid.coins} coins)`);
+  check(paid.coins > 0 && paid.daily === goals, `yesterday's goals are claimed (${paid.daily} claimed, ${paid.coins} coins)`);
   await p.screenshot({ path: path.join(OUT, `${size.width}-missed-goals-toast.png`) });
   await p.reload({ waitUntil: "load" });
   // Today's best shows once both the save and the clock are in, which is what the payout waits for;
   // opening Goals then makes React run any effect still pending, so a second payment is already stored.
   await p.waitForFunction(() => document.body.innerText.includes("Best today -3"), { timeout: 20_000, polling: 50 });
-  await p.evaluate(() => [...document.querySelectorAll("button[aria-label]")].find(b => b.getAttribute("aria-label").split(",")[0] === "Goals").click());
-  await waitText(p, "^Goals$");
+  await openGoals(p);
   const again = await read();
   check(again.coins === paid.coins, `a second visit pays nothing more (${again.coins})`);
   check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.join(" | ") : ""}`);
@@ -465,7 +498,6 @@ groups["missed-goals"] = async size => {
 };
 // A round left mid-way continues from the menu: a Pro Tour round too, and a best
 // round finished after a resume keeps its ghost lines on the right holes.
-const TOUR_SEED = 539410433; // the first built Pro Tour course (seeds never change)
 groups.resume = async size => {
   const snap = (mode, seed, holes) => ({ "discgolf.resume.v1": JSON.stringify({ v: 1, mode, seed, scores: Array(holes).fill(3) }) });
   const t = await open("/", { ...size, storage: snap("tour", TOUR_SEED, 3) });

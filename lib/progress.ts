@@ -60,7 +60,7 @@ export function writeSettings(next: Record<string, unknown>): boolean {
   } catch { return false; }
 }
 
-export type HistoryRow = { mode: string; total: number; date: number; scores?: number[]; pars?: number[]; stats?: RoundStats };
+export type HistoryRow = { mode: string; total: number; date: number; scores?: number[]; pars?: number[]; stats?: RoundStats; seed?: number; putterBirdies?: number; longMakes?: number };
 export type Progress = {
   best: number | null;
   winthropBest: number | null;

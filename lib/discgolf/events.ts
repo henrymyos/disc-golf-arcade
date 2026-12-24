@@ -1,16 +1,21 @@
 // Recurring challenges that pay coins. There are two cadences:
-//   • DAILY  — three easy objectives that refresh every day.
-//   • WEEKLY — three harder objectives that refresh every week.
-// Which three show up is a deterministic function of the day/week number, and
+//   • DAILY  — three objectives (3 rounds at most each) that refresh every day.
+//   • WEEKLY — three objectives (8 rounds at most each) that refresh every week.
+// Finishing all three pays a bonus, listed as a fourth challenge. Which three
+// show up is a deterministic function of the day/week number, and
 // progress is read straight from saved round history — no extra per-challenge
 // counters to persist. Claimed rewards live in the shared `owned` set under a
 // "daily:<day>:<id>" / "event:<week>:<id>" key so they cloud-sync and can't be
 // double-claimed.
 
-import { centralDayRange, centralWeekFromDay, centralWeekRange } from "./time";
+import { ADV_DISCS, isProTourSeed } from "./engine";
+import type { RoundStats } from "./stats";
+import { centralDayRange, centralWeekFromDay, centralWeekRange, dailyCounts } from "./time";
+import { weeklyStopForRound } from "./weekly";
 
 // A finished round as stored in history (the fields challenges care about).
-export type EventRound = { mode: string; total: number; date: number; scores?: number[]; pars?: number[] };
+// `seed`, `putterBirdies` and `longMakes` are missing on rounds from before 2026-12-24.
+export type EventRound = { mode: string; total: number; date: number; scores?: number[]; pars?: number[]; seed?: number; putterBirdies?: number; longMakes?: number; stats?: RoundStats };
 
 export type Challenge = {
   id: string;
@@ -46,9 +51,13 @@ function isUnderPar(r: EventRound): boolean {
   return d != null && d < 0;
 }
 
-// ── Daily pool: three surfaced per day. (ids kept stable across difficulty
-// tweaks so in-progress claims aren't disrupted.) ──
-const DAILY_POOL: Challenge[] = [
+// The finish-in-a-sitting goals start here; earlier windows keep the pools they
+// were played under, so nothing a player finished or claimed shifts underneath them.
+export const NEW_GOALS_DAY = 20812; // Fri Dec 25 2026, Central
+export const NEW_GOALS_WEEK = 2973; // Sun Dec 27 2026, Central
+// shortcut: missedClaims looks back one week, so both OLD_ pools (and the pick on
+// NEW_GOALS_*) can be deleted after Jan 10 2027.
+const OLD_DAILY_POOL: Challenge[] = [
   { id: "play2", emoji: "🏌", title: "Range Day", desc: "Play 4 rounds today", reward: 160, goal: 4, measure: (rows) => rows.length },
   { id: "play4", emoji: "💪", title: "Marathon", desc: "Play 8 rounds today", reward: 300, goal: 8, measure: (rows) => rows.length },
   { id: "underpar", emoji: "🔽", title: "Go Low", desc: "Finish 2 rounds under par", reward: 250, goal: 2, measure: (rows) => rows.filter(isUnderPar).length },
@@ -60,8 +69,7 @@ const DAILY_POOL: Challenge[] = [
   { id: "daily1", emoji: "🔥", title: "Daily Devotee", desc: "Play the Daily Challenge twice", reward: 200, goal: 2, measure: (rows) => rows.filter((r) => r.mode === "daily").length },
 ];
 
-// ── Weekly pool: heavier, longer-haul objectives, three surfaced per week. ──
-const WEEKLY_POOL: Challenge[] = [
+const OLD_WEEKLY_POOL: Challenge[] = [
   { id: "wplay10", emoji: "🏌", title: "Frequent Flyer", desc: "Play 20 rounds this week", reward: 800, goal: 20, measure: (rows) => rows.length },
   { id: "wplay20", emoji: "💪", title: "Iron Arm", desc: "Play 40 rounds this week", reward: 1600, goal: 40, measure: (rows) => rows.length },
   { id: "wunderpar3", emoji: "🔽", title: "Under Pressure", desc: "Finish 6 rounds under par this week", reward: 900, goal: 6, measure: (rows) => rows.filter(isUnderPar).length },
@@ -71,6 +79,65 @@ const WEEKLY_POOL: Challenge[] = [
   { id: "wlow10", emoji: "💎", title: "Double Digits", desc: "Finish 2 rounds 10-under or better", reward: 1400, goal: 2, measure: (rows) => rows.filter((r) => { const d = toPar(r); return d != null && d <= -10; }).length },
   { id: "wranked3", emoji: "🏅", title: "Ladder Climber", desc: "Play 6 ranked rounds this week", reward: 750, goal: 6, measure: (rows) => rows.filter((r) => r.mode === "ranked").length },
   { id: "wdaily5", emoji: "🔥", title: "Daily Streak", desc: "Complete 10 Daily Challenges this week", reward: 1000, goal: 10, measure: (rows) => rows.filter((r) => r.mode === "daily").length },
+];
+
+// Par 3s birdied (or better) with a putter off the tee. `discs[h]` holds the disc
+// key of each throw on hole h; a hole from before a resume has none and is skipped.
+export function countPutterBirdies(discs: string[][], scores: number[], pars: number[]): number {
+  return pars.filter((par, i) => par === 3 && scores[i] < 3 && PUTTERS.has(discs[i]?.[0])).length;
+}
+const PUTTERS = new Set(ADV_DISCS.filter((d) => d.flightNums && d.flightNums.speed <= 4).map((d) => d.key));
+
+const sum = (rows: EventRound[], f: (r: EventRound) => number) => rows.reduce((n, r) => n + f(r), 0);
+const longMakes = (r: EventRound) => r.longMakes ?? 0;
+const isProTour = (r: EventRound) => r.mode === "tour" && isProTourSeed(r.seed);
+const isTodaysDaily = (r: EventRound) => r.mode === "daily" && r.seed != null && dailyCounts(r.seed, r.date);
+// Different courses: the Daily and tour stops are one course per seed.
+const courses = (rows: EventRound[]) => new Set(rows.map((r) => (r.mode === "daily" || r.mode === "tour" ? `${r.mode}-${r.seed}` : r.mode))).size;
+// Longest run of holes in one round at `max` to par or better.
+function bestRun(rows: EventRound[], max: number): number {
+  let best = 0;
+  for (const r of rows) {
+    let run = 0;
+    r.scores?.forEach((s, i) => { run = s - (r.pars?.[i] ?? -Infinity) <= max ? run + 1 : 0; best = Math.max(best, run); });
+  }
+  return best;
+}
+
+// ── Daily pool: three surfaced per day. Goals ask for skill or variety, never a
+// pile of rounds; the rates behind them come from the mastery sim's bots
+// (average player, Daily nine: 4.7 birdies, 2+ long makes, half the rounds penalty-free). ──
+export const DAILY_POOL: Challenge[] = [
+  { id: "daily1", emoji: "🔥", title: "Daily Devotee", desc: "Finish today's Daily Challenge", reward: 180, goal: 1, measure: (rows) => rows.filter(isTodaysDaily).length },
+  { id: "putter1", emoji: "🥏", title: "Putt and Approach", desc: "Birdie a par 3 with a putter off the tee", reward: 260, goal: 1, measure: (rows) => sum(rows, (r) => r.putterBirdies ?? 0) },
+  { id: "birdierow3", emoji: "🐦", title: "Heating Up", desc: "Birdie 3 holes in a row", reward: 260, goal: 3, measure: (rows) => bestRun(rows, -1) },
+  { id: "clean1", emoji: "🧼", title: "Clean Card", desc: "Finish a round with no penalty strokes", reward: 220, goal: 1, measure: (rows) => rows.filter((r) => r.stats?.penalties === 0).length },
+  { id: "long4", emoji: "⛓️", title: "From Downtown", desc: "Hole out 4 times from outside 33 ft", reward: 200, goal: 4, measure: (rows) => sum(rows, longMakes) },
+  { id: "under1", emoji: "🔽", title: "Go Low", desc: "Finish a round under par", reward: 220, goal: 1, measure: (rows) => rows.filter(isUnderPar).length },
+  { id: "nobogey6", emoji: "🟢", title: "Steady", desc: "Play 6 holes in a row without a bogey", reward: 220, goal: 6, measure: (rows) => bestRun(rows, 0) },
+  { id: "courses2", emoji: "🧭", title: "Change of Scenery", desc: "Finish 2 different courses", reward: 170, goal: 2, measure: courses },
+  { id: "protour1", emoji: "🗺️", title: "On Tour", desc: "Finish a Pro Tour course", reward: 230, goal: 1, measure: (rows) => rows.filter(isProTour).length },
+  { id: "ranked1", emoji: "🏅", title: "On the Ladder", desc: "Finish a ranked round", reward: 190, goal: 1, measure: (rows) => rows.filter((r) => r.mode === "ranked").length },
+];
+
+// ── Weekly pool: three surfaced per week. ──
+export const WEEKLY_POOL: Challenge[] = [
+  { id: "wprotour3", emoji: "🗺️", title: "Road Trip", desc: "Finish 3 different Pro Tour courses", reward: 1100, goal: 3, measure: (rows) => courses(rows.filter(isProTour)) },
+  { id: "wstop1", emoji: "🚩", title: "Tour Stop", desc: "Finish this week's Tour Stop", reward: 800, goal: 1, measure: (rows) => rows.filter((r) => r.mode === "tour" && weeklyStopForRound(r.seed, r.date)).length },
+  { id: "wdaily3", emoji: "🔥", title: "Regular", desc: "Finish the Daily on 3 different days", reward: 800, goal: 3, measure: (rows) => courses(rows.filter(isTodaysDaily)) },
+  { id: "wunder3", emoji: "🔽", title: "Under Pressure", desc: "Go under par on 3 different courses", reward: 1100, goal: 3, measure: (rows) => courses(rows.filter(isUnderPar)) },
+  { id: "wlong15", emoji: "⛓️", title: "Chain Reaction", desc: "Hole out 15 times from outside 33 ft", reward: 900, goal: 15, measure: (rows) => sum(rows, longMakes) },
+  { id: "wputter5", emoji: "🥏", title: "Short Game", desc: "Birdie 5 par 3s with a putter off the tee", reward: 1000, goal: 5, measure: (rows) => sum(rows, (r) => r.putterBirdies ?? 0) },
+  { id: "wlow5", emoji: "💎", title: "Red Numbers", desc: "Finish a round 5 under or better", reward: 950, goal: 1, measure: (rows) => rows.filter((r) => { const d = toPar(r); return d != null && d <= -5; }).length },
+  { id: "wranked3", emoji: "🏅", title: "Ladder Climber", desc: "Finish 3 ranked rounds", reward: 800, goal: 3, measure: (rows) => rows.filter((r) => r.mode === "ranked").length },
+  { id: "wnobogey9", emoji: "🟢", title: "Bogey-Free", desc: "Play 9 holes in a row without a bogey", reward: 900, goal: 9, measure: (rows) => bestRun(rows, 0) },
+  { id: "weagle2", emoji: "🦅", title: "Sky High", desc: "Score 2 eagles or better", reward: 950, goal: 2, measure: (rows) => countHoles(rows, (s, p) => s - p <= -2) },
+];
+
+// The bonus for finishing all three, listed last.
+const withBonus = (list: Challenge[], reward: number): Challenge[] => [
+  ...list,
+  { id: "all", emoji: "🎁", title: "Clean Sweep", desc: "Bonus: finish all three", reward, goal: list.length, measure: (rows) => list.filter((c) => challengeDone(c, rows)).length },
 ];
 
 // Deterministic small PRNG (same family as the engine's mulberry32).
@@ -95,12 +162,14 @@ function pick(pool: Challenge[], seed: number, n: number): Challenge[] {
     .map((o) => o.c);
 }
 
-// The three challenges for a given day / week (stable within that window).
+// The three challenges for a given day / week (stable within that window), then their bonus.
 export function dailyChallenges(day: number): Challenge[] {
-  return pick(DAILY_POOL, (day ^ 0x85ebca6b) >>> 0, 3);
+  const seed = (day ^ 0x85ebca6b) >>> 0;
+  return day < NEW_GOALS_DAY ? pick(OLD_DAILY_POOL, seed, 3) : withBonus(pick(DAILY_POOL, seed, 3), 150);
 }
 export function weeklyChallenges(week: number): Challenge[] {
-  return pick(WEEKLY_POOL, (week ^ 0x9e3779b9) >>> 0, 3);
+  const seed = (week ^ 0x9e3779b9) >>> 0;
+  return week < NEW_GOALS_WEEK ? pick(OLD_WEEKLY_POOL, seed, 3) : withBonus(pick(WEEKLY_POOL, seed, 3), 700);
 }
 
 // Rounds played within the current Central day / week window, from history.

@@ -8,8 +8,8 @@ import {
 import { Coin } from "./ui";
 
 
-// Recurring challenges that pay coins: easy DAILY objectives (reset each day)
-// and harder WEEKLY ones (reset each week). Progress is read from saved round
+// Recurring challenges that pay coins: DAILY objectives (reset each day) and
+// WEEKLY ones (reset each week), each list ending in its all-three bonus. Progress is read from saved round
 // history; claims are marked in the owned set so they survive a refresh and
 // can't be claimed twice.
 export function ChallengesPanel({ history, owned, coins, today, onClaim, onClose }: {
@@ -29,30 +29,31 @@ export function ChallengesPanel({ history, owned, coins, today, onClaim, onClose
     const claimed = owned.includes(claimKey);
     const pct = Math.round((have / c.goal) * 100);
     return (
-      <div key={c.id} className="bg-[#1a1d23] border border-white/10 rounded-lg px-2.5 py-1.5">
-        <div className="flex items-center gap-2">
-          <span className="text-base leading-none shrink-0">{c.emoji}</span>
-          <span className="text-white font-semibold text-xs flex-1 truncate">{c.desc}</span>
-          <span className="text-[#f5d24a] font-bold text-[10px] shrink-0 inline-flex items-center gap-0.5">+{c.reward} <Coin className="!w-2 !h-2" /></span>
-        </div>
-        <div className="flex items-center gap-2 mt-1">
-          <div className="flex-1 h-1 bg-white/10 rounded overflow-hidden">
-            <div className="h-full rounded bg-[#36D7B7]" style={{ width: `${pct}%` }} />
+      <div key={c.id} className="flex items-center gap-2 bg-[#1a1d23] border border-white/10 rounded-lg px-2.5 py-1.5">
+        <span className="text-base leading-none shrink-0">{c.emoji}</span>
+        <div className="flex-1 min-w-0">
+          <p className="text-white font-semibold text-xs leading-snug">{c.desc}</p>
+          <div className="flex items-center gap-2 mt-1">
+            <div className="flex-1 h-1 bg-white/10 rounded overflow-hidden">
+              <div className="h-full rounded bg-[#36D7B7]" style={{ width: `${pct}%` }} />
+            </div>
+            <span className="text-gray-400 font-mono text-[10px]">{have}/{c.goal}</span>
           </div>
-          <span className="text-gray-400 font-mono text-[9px] w-8 text-right">{have}/{c.goal}</span>
-          {claimed ? (
-            <span className="shrink-0 text-[10px] font-bold text-[#36D7B7] w-14 text-center">Claimed ✓</span>
-          ) : (
-            <button
-              type="button"
-              onClick={() => onClaim(claimKey, c.reward)}
-              disabled={!done}
-              className="shrink-0 w-14 rounded-md bg-[#36D7B7] hover:bg-[#2bc4a6] text-[#0f1117] text-[10px] font-bold py-1 disabled:opacity-30 disabled:bg-white/10 disabled:text-gray-500"
-            >
-              {done ? "Claim" : "Locked"}
-            </button>
-          )}
         </div>
+        {claimed ? (
+          <span className="shrink-0 w-16 text-center text-xs font-bold text-[#36D7B7]">Claimed ✓</span>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onClaim(claimKey, c.reward)}
+            disabled={!done}
+            aria-label={`${done ? "Claim" : "Not finished yet:"} ${c.reward} coins, ${c.desc}`}
+            className="shrink-0 w-16 min-h-11 rounded-md bg-[#36D7B7] hover:bg-[#2bc4a6] text-[#0f1117] text-xs font-bold leading-tight disabled:bg-white/5 disabled:text-[#f5d24a]"
+          >
+            {done && <span className="block">Claim</span>}
+            <span className="inline-flex items-center gap-0.5">+{c.reward} <Coin className="!w-2 !h-2" /></span>
+          </button>
+        )}
       </div>
     );
   };
@@ -67,11 +68,11 @@ export function ChallengesPanel({ history, owned, coins, today, onClaim, onClose
           </div>
         </div>
 
-        {/* Daily — light objectives, reset every day */}
+        {/* Daily: one or two sittings, reset every day */}
         <p className="text-gray-400 text-[10px] font-semibold uppercase tracking-wide">Daily · {dailyResetLabel(today)}</p>
         {dailyChallenges(today).map((c) => row(c, dayRows, dailyClaimKey(today, c.id)))}
 
-        {/* Weekly — harder objectives, reset every week */}
+        {/* Weekly: a few rounds, reset every week */}
         <p className="text-gray-400 text-[10px] font-semibold uppercase tracking-wide pt-0.5">Weekly · {weeklyResetLabel(week)}</p>
         {weeklyChallenges(week).map((c) => row(c, weekRows, eventClaimKey(week, c.id)))}
 
