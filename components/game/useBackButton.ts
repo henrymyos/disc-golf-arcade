@@ -1,5 +1,8 @@
 import { useEffect, useRef } from "react";
 
+// next build type-checks with TypeScript 6, which has no CloseWatcher type yet.
+declare class CloseWatcher { onclose: (() => void) | null; destroy(): void }
+
 // Android's Back button / gesture (Chrome's CloseWatcher). `action` says what Back
 // does right now, or null to let it leave the site as usual. Asked again after every
 // render, and after each Back (a popup can sit on top of a panel).
