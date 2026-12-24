@@ -7,7 +7,7 @@ import {
   submitArcadeScore, getArcadeLeaderboard, submitMiniScore, getMiniLeaderboard, submitWeeklyScore, getWeeklyLeaderboard,
 } from "@/actions/arcade";
 import {
-  BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, courseHoleBestKey, readCourseHoleBest, SETTINGS_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, CAREER_SLOTS, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, LIFETIME_KEY, MASTERY_KEY, touchPrefs, touchAutoBag, writeSettings, readMastery, readLifetime, nextLifetime, readLocalProgress, applyProgress, mergeProgress, clearLocalProgress, trimDailyStars, trimDailyBests,
+  BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, courseHoleBestKey, readCourseHoleBest, SETTINGS_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, CAREER_SLOTS, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, LIFETIME_KEY, MASTERY_KEY, touchPrefs, touchAutoBag, writeSettings, readMastery, readLifetime, nextLifetime, readLocalProgress, applyProgress, mergeProgress, clearLocalProgress, trimDailyStars, trimDailyBests, type HistoryRow,
 } from "@/lib/progress";
 import {
   dayNumber, claimDailyReward, dailyAvailable, coinsForRound, modeCoinMult, fmtCoins, dailyStarCoins, type DailyReward,
@@ -29,7 +29,7 @@ import {
   isLegacyHost, transferUrl, readTransferToken, clearTransferToken, CANONICAL_HOST,
 } from "@/lib/discgolf/transfer";
 import {
-  dailyChallenges, weeklyChallenges, roundsThisDay, roundsThisWeek, challengeDone, dailyClaimKey, eventClaimKey, missedClaims, type EventRound,
+  dailyChallenges, weeklyChallenges, roundsThisDay, roundsThisWeek, challengeDone, dailyClaimKey, eventClaimKey, missedClaims, countPutterBirdies, type EventRound,
 } from "@/lib/discgolf/events";
 import {
   W, H, DISC_R, CATCH_R, MAX_DRAG, CANCEL_R, CANCEL_POWER, HOLES, leaderboardCourse, TOURN_KEY, TOURNAMENTS, tournDef, tournRoundPlayHoles, tournPlace, tournFieldRound, tournLiveStandings, ACHIEVEMENTS, earnedAchievements, achievementReward, scoreLabel, STRAIGHT_SPEED_MUL, releaseSpeedMul, ADV_DISCS, levelUpChoices, validDiscIndex, DEFAULT_DISC_INDEX, BAG_MAX, discIndexByKey, unlockedDiscKeys, reconcileBag, tourVenue, isProTourSeed, proTourCourseBySeed, loadProTour, needsProTour, aimAt, camXFor, buildTournGhosts, buildRacerGhosts, ghostPosAt, AudioEngine, dailySeed, dailyStarThresholds, dailyStarsEarned, buildRound, withWindMph, elevAt, vibrate, pxToFeet, distBetween, autoDiscIndex, windAlong, resolvePenalty, isTeeLie, catchRFor, treesAtLie, stepFlight, type Vec, type Hole, type Mode, type Tournament, type TournLiveRow, type Achievement, type FlightPath, type Release, type Flight, type GhostState,
@@ -83,7 +83,7 @@ import { ControlPanel } from "./play/ControlPanel";
 import { RoundSidebar } from "./play/RoundSidebar";
 import { roundLayout, type RoundLayout } from "@/lib/discgolf/layout";
 import { simFrame, FAST_FORWARD } from "@/lib/discgolf/sim";
-import { roundStats, type RoundStats } from "@/lib/discgolf/stats";
+import { countLongMakes, roundStats, type RoundStats } from "@/lib/discgolf/stats";
 import { TIPS, claimTip, lieTips, type TipId } from "@/lib/discgolf/tips";
 import { keyAim, pullFor, KEY_AIM_START_POWER } from "@/lib/discgolf/keyAim";
 import { padKeys, padPresses, cycleBag, spatialNext, menuLayer, MENU_FOCUSABLE, MENU_CLOSE, tabWrap } from "@/lib/discgolf/gamepad";
@@ -2144,9 +2144,14 @@ export function DiscGolfGame() {
 
     // Round history + achievements only count for full rounds, not practice.
     if (!practice) {
-      let hist: { mode: Mode; total: number; date: number; scores?: number[]; pars?: number[]; stats?: RoundStats }[] = [];
+      let hist: HistoryRow[] = [];
       try { hist = JSON.parse(localStorage.getItem(HIST_KEY) || "[]"); } catch { /* ignore */ }
-      hist.push({ mode, total, date: Date.now(), scores, pars, ...(stats ? { stats } : {}) });
+      // What the Goals need beyond the stats: the course, putter birdies and long makes.
+      const feats = stats && g ? {
+        putterBirdies: countPutterBirdies(padHoles([...g.roundDiscs, g.shotDiscs], g.roundHoles.length), scores, pars),
+        longMakes: countLongMakes(padHoles([...g.roundPaths, g.shotPaths], g.roundHoles.length), g.roundHoles),
+      } : {};
+      hist.push({ mode, total, date: Date.now(), scores, pars, ...(stats ? { stats } : {}), ...(g ? { seed: g.seed } : {}), ...feats });
       const trimmed = hist.slice(-100);
       try { localStorage.setItem(HIST_KEY, JSON.stringify(trimmed)); } catch { /* ignore */ }
       const life = nextLifetime(readLifetime(), hist, scores);
