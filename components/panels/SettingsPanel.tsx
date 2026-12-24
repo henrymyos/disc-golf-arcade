@@ -15,7 +15,7 @@ function TipsToggle() {
     <button
       type="button"
       onClick={() => { setTipsOff(on); setOn(!on); }}
-      className="w-full flex items-center justify-between bg-[#1a1d23] border border-white/10 rounded-lg px-3 py-2.5"
+      className="w-full min-h-11 flex items-center justify-between bg-[#1a1d23] border border-white/10 rounded-lg px-3 py-2.5"
     >
       <span className="text-left">
         <span className="block text-white text-sm font-semibold">Disc golf tips</span>
@@ -46,7 +46,7 @@ export function SettingsPanel(props: {
 }) {
   const { onClose, throwStyle, setThrowStyle, release, setRelease, musicVolume, setMusicVolume, leftHanded, setLeftHanded, showGhost, setShowGhost, muted, onToggleSound } = props;
   const seg = (active: boolean) =>
-    `flex-1 rounded-md px-2 py-2 text-xs font-bold transition ${active ? "bg-[#36D7B7] text-[#0f1117]" : "text-gray-400 hover:text-white"}`;
+    `flex-1 rounded-md px-2 min-h-11 text-xs font-bold transition ${active ? "bg-[#36D7B7] text-[#0f1117]" : "text-gray-400 hover:text-white"}`;
   return (
     <div className="absolute inset-0 z-20 overflow-y-auto bg-[#0f1117]/95 backdrop-blur-sm px-4 pt-[max(env(safe-area-inset-top),1rem)] pb-[max(env(safe-area-inset-bottom),1rem)] flex items-start justify-center rounded-lg">
       <div className="w-full max-w-xs lg:max-w-md space-y-4 my-auto text-left">
@@ -75,7 +75,7 @@ export function SettingsPanel(props: {
         <button
           type="button"
           onClick={() => setLeftHanded(!leftHanded)}
-          className="w-full flex items-center justify-between bg-[#1a1d23] border border-white/10 rounded-lg px-3 py-2.5"
+          className="w-full min-h-11 flex items-center justify-between bg-[#1a1d23] border border-white/10 rounded-lg px-3 py-2.5"
         >
           <span className="text-white text-sm font-semibold">Left-handed</span>
           <span className={`text-xs font-bold px-2 py-0.5 rounded ${leftHanded ? "bg-[#36D7B7] text-[#0f1117]" : "bg-white/10 text-gray-400"}`}>
@@ -86,7 +86,7 @@ export function SettingsPanel(props: {
         <button
           type="button"
           onClick={() => setShowGhost(!showGhost)}
-          className="w-full flex items-center justify-between bg-[#1a1d23] border border-white/10 rounded-lg px-3 py-2.5"
+          className="w-full min-h-11 flex items-center justify-between bg-[#1a1d23] border border-white/10 rounded-lg px-3 py-2.5"
         >
           <span className="text-left">
             <span className="block text-white text-sm font-semibold">Best-round ghost</span>
@@ -102,7 +102,7 @@ export function SettingsPanel(props: {
         <button
           type="button"
           onClick={onToggleSound}
-          className="w-full flex items-center justify-between bg-[#1a1d23] border border-white/10 rounded-lg px-3 py-2.5"
+          className="w-full min-h-11 flex items-center justify-between bg-[#1a1d23] border border-white/10 rounded-lg px-3 py-2.5"
         >
           <span className="text-white text-sm font-semibold">Sound</span>
           <span className={`text-xs font-bold px-2 py-0.5 rounded ${!muted ? "bg-[#36D7B7] text-[#0f1117]" : "bg-white/10 text-gray-400"}`}>

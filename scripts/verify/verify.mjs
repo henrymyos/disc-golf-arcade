@@ -24,6 +24,11 @@ const dialogOpen = (p, title) => p.evaluate(t => [...document.querySelectorAll('
 const waitDialog = (p, title, open) => p.waitForFunction((t, o) =>
   [...document.querySelectorAll('[role="dialog"]')].some(d => d.textContent.includes(t)) === o, { timeout: 5000, polling: 50 }, title, open);
 
+// Every button on the open full-screen panel (its × has its own 44 px tap area).
+async function tallButtons(p, name) {
+  const low = await p.evaluate(() => [...document.querySelectorAll(".z-30 button:not([aria-label='Close'])")].filter(b => b.offsetHeight && b.offsetHeight < 44).map(b => b.textContent.trim()));
+  check(!low.length, `${name} buttons are 44 px tall${low.length ? ": " + low.slice(0, 4).join(", ") : ""}`);
+}
 async function startChallenge(p) {
   await waitText(p, "challenged you");
   await clickText(p, "challenged you");
@@ -187,6 +192,9 @@ groups.mastery = async size => {
   check(bag.labels.length === 5 && /1600 points, Diamond$/.test(bag.labels[0]) && /820 points, Gold, next Diamond at 1500/.test(bag.labels[1]), `bag rows carry mastery bars (${bag.labels.slice(0, 2).join(" | ")})`);
   check(bag.rims === 4, `rims on the 4 discs at Bronze or better (found ${bag.rims})`);
   check(bag.minH >= 44, `disc row tap targets >= 44 px (min ${Math.round(bag.minH)})`);
+  await tallButtons(p, "Bag");
+  const cut = await p.evaluate(() => [...document.querySelectorAll(".z-30 button[aria-expanded] p:nth-child(2)")].filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent));
+  check(!cut.length, `flight numbers and "flight" hint fit the bag rows${cut.length ? ": " + cut.join(", ") : ""}`);
   check(bag.sw <= bag.iw, `no horizontal overflow (${bag.sw} <= ${bag.iw})`);
   await clickText(p, "^Teebird");
   const card = await p.evaluate(() => document.body.innerText);
@@ -197,6 +205,13 @@ groups.mastery = async size => {
   const prof = await waitText(p, "^Discs mastered:", 5000).then(() => p.evaluate(() => document.body.innerText), () => "");
   check(/Discs mastered: 2 of 20 \(Gold\+\)/.test(prof), "profile: \"Discs mastered: 2 of 20 (Gold+)\"");
   check(/💠 Aviar Master/.test(prof), "profile: Diamond title \"Aviar Master\"");
+  await tallButtons(p, "Profile");
+  await clickText(p, "^🛒 Shop");
+  await waitText(p, "^Every disc is buyable");
+  await tallButtons(p, "Shop");
+  const buy = await p.evaluate(() => [...document.querySelectorAll(".z-30 button")].map(b => b.getAttribute("aria-label")).find(l => /^Buy /.test(l ?? "")));
+  check(/^Buy .+ for \d+ coins$/.test(buy ?? ""), `Shop buttons say what they buy ("${buy}")`);
+  await p.screenshot({ path: path.join(OUT, `${size.width}-shop.png`) });
   check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.slice(0, 3).join(" | ") : ""}`);
   return p;
 };
@@ -347,8 +362,7 @@ groups.menu = async size => {
   await new Promise(r => setTimeout(r, 200));
   const season = await p.evaluate(() => document.body.innerText.match(/· Season (\d+)/)?.[1]);
   check(season === "2", `a double tap on Advance moves one season, not two (Season ${season})`);
-  const low = await p.evaluate(() => [...document.querySelectorAll(".z-30 button:not([aria-label='Close'])")].filter(b => b.offsetHeight && b.offsetHeight < 44).map(b => b.textContent.trim()));
-  check(!low.length, `Career hub buttons are 44 px tall${low.length ? ": " + low.slice(0, 4).join(", ") : ""}`);
+  await tallButtons(p, "Career hub");
   check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.slice(0, 3).join(" | ") : ""}`);
   return p;
 };

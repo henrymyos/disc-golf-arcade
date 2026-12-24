@@ -47,7 +47,7 @@ export function ShopPanel({ coins, unlocked, owned, level, profile, onBuy, onEqu
 }) {
   const [tab, setTab] = useState<"discs" | "trails" | "discskin" | "basket" | "aim" | "celebration">("discs");
   const seg = (active: boolean) =>
-    `shrink-0 rounded-md px-2.5 py-1.5 text-xs font-bold whitespace-nowrap transition ${active ? "bg-[#36D7B7] text-[#0f1117]" : "text-gray-400 hover:text-white"}`;
+    `shrink-0 rounded-md px-2.5 min-h-11 text-xs font-bold whitespace-nowrap transition ${active ? "bg-[#36D7B7] text-[#0f1117]" : "text-gray-400 hover:text-white"}`;
   // The full catalog, cheapest first — the free starters (no price) lead the list.
   const items = [...ADV_DISCS].sort((a, b) => (DISC_PRICE[a.key] ?? 0) - (DISC_PRICE[b.key] ?? 0));
   // One buy/equip row, shared by every cosmetic category.
@@ -65,13 +65,13 @@ export function ShopPanel({ coins, unlocked, owned, level, profile, onBuy, onEqu
           <p className="text-[10px] text-gray-500">{item.desc}</p>
         </div>
         {have ? (
-          <button type="button" onClick={() => onEquip(field, item.key)} disabled={equipped}
-            className={`shrink-0 rounded-lg text-xs font-bold px-2.5 py-1.5 ${equipped ? "text-[#36D7B7]" : "bg-[#36D7B7] hover:bg-[#2bc4a6] text-[#0f1117]"}`}>
+          <button type="button" onClick={() => onEquip(field, item.key)} disabled={equipped} aria-label={`${equipped ? "Equipped" : "Equip"} ${item.name}`}
+            className={`shrink-0 rounded-lg text-xs font-bold px-2.5 min-h-11 ${equipped ? "text-[#36D7B7]" : "bg-[#36D7B7] hover:bg-[#2bc4a6] text-[#0f1117]"}`}>
             {equipped ? "Equipped ✓" : "Equip"}
           </button>
         ) : (
-          <button type="button" onClick={() => onBuy(cosmeticOwnKey(prefix, item.key), item.price)} disabled={!afford}
-            className="shrink-0 inline-flex items-center justify-center gap-1 rounded-lg bg-[#f5d24a] hover:brightness-110 text-[#0f1117] text-xs font-bold px-2.5 py-1.5 disabled:opacity-40 disabled:bg-white/10 disabled:text-gray-500">
+          <button type="button" onClick={() => onBuy(cosmeticOwnKey(prefix, item.key), item.price)} disabled={!afford} aria-label={`Buy ${item.name} for ${item.price} coins`}
+            className="shrink-0 inline-flex items-center justify-center gap-1 rounded-lg bg-[#f5d24a] hover:brightness-110 text-[#0f1117] text-xs font-bold px-2.5 min-h-11 disabled:opacity-40 disabled:bg-white/10 disabled:text-gray-500">
             {item.price} <Coin />
           </button>
         )}
@@ -119,8 +119,8 @@ export function ShopPanel({ coins, unlocked, owned, level, profile, onBuy, onEqu
                 {have ? (
                   <span className="shrink-0 text-[11px] font-bold text-[#36D7B7]">{price == null ? "Starter ✓" : bought ? "Owned ✓" : "Earned ✓"}</span>
                 ) : (
-                  <button type="button" onClick={() => onBuy(d.key, price)} disabled={!afford}
-                    className="shrink-0 inline-flex items-center justify-center gap-1 rounded-lg bg-[#f5d24a] hover:brightness-110 text-[#0f1117] text-xs font-bold px-2.5 py-1.5 disabled:opacity-40 disabled:bg-white/10 disabled:text-gray-500">
+                  <button type="button" onClick={() => onBuy(d.key, price)} disabled={!afford} aria-label={`Buy ${d.name} for ${price} coins`}
+                    className="shrink-0 inline-flex items-center justify-center gap-1 rounded-lg bg-[#f5d24a] hover:brightness-110 text-[#0f1117] text-xs font-bold px-2.5 min-h-11 disabled:opacity-40 disabled:bg-white/10 disabled:text-gray-500">
                     {price} <Coin />
                   </button>
                 )}

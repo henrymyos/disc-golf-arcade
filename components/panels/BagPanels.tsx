@@ -121,7 +121,7 @@ export function BagPanel({ bag, unlocked, owned, level, mastery = {}, onAdd, onR
   const collection = ADV_DISCS.filter((d) => !bag.includes(d.key) && isDiscUnlocked(d, unlocked, owned, level));
   const locked = ADV_DISCS.filter((d) => !isDiscUnlocked(d, unlocked, owned, level));
   const full = bag.length >= BAG_MAX;
-  const nums = (d: { blurb: string }) => `${d.blurb.split("· ")[1] ?? ""}`;
+  const nums = (d: { blurb: string }) => (d.blurb.split("· ")[1] ?? "").replaceAll(" / ", "/"); // tight, so "▾ flight" fits beside the buttons at 390 px
   // Tap a disc's name to open its flight-shape card under the row.
   const [open, setOpen] = useState<string | null>(null);
   const info = (d: NonNullable<ReturnType<typeof discByKey>>) => (
@@ -177,9 +177,9 @@ export function BagPanel({ bag, unlocked, owned, level, mastery = {}, onAdd, onR
               <DiscDot color={d.color} points={mastery[d.key] ?? 0} />
               {info(d)}
               <div className="flex items-center gap-1 shrink-0">
-                <button type="button" onClick={() => onMove(d.key, -1)} disabled={i === 0} aria-label={`Move ${d.name} up`} className="w-6 h-7 rounded bg-white/10 hover:bg-white/15 text-gray-200 text-[11px] leading-none disabled:opacity-25">▲</button>
-                <button type="button" onClick={() => onMove(d.key, 1)} disabled={i === inBag.length - 1} aria-label={`Move ${d.name} down`} className="w-6 h-7 rounded bg-white/10 hover:bg-white/15 text-gray-200 text-[11px] leading-none disabled:opacity-25">▼</button>
-                <button type="button" onClick={() => onRemove(d.key)} disabled={bag.length <= 1} aria-label={`Remove ${d.name} from bag`} className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/15 text-gray-300 hover:text-white text-base leading-none disabled:opacity-25">×</button>
+                <button type="button" onClick={() => onMove(d.key, -1)} disabled={i === 0} aria-label={`Move ${d.name} up`} className="w-8 h-11 rounded bg-white/10 hover:bg-white/15 text-gray-200 text-[11px] leading-none disabled:opacity-25">▲</button>
+                <button type="button" onClick={() => onMove(d.key, 1)} disabled={i === inBag.length - 1} aria-label={`Move ${d.name} down`} className="w-8 h-11 rounded bg-white/10 hover:bg-white/15 text-gray-200 text-[11px] leading-none disabled:opacity-25">▼</button>
+                <button type="button" onClick={() => onRemove(d.key)} disabled={bag.length <= 1} aria-label={`Remove ${d.name} from bag`} className="w-8 h-11 rounded-lg bg-white/10 hover:bg-white/15 text-gray-300 hover:text-white text-base leading-none disabled:opacity-25">×</button>
               </div>
               </div>
               {card(d)}
@@ -187,14 +187,14 @@ export function BagPanel({ bag, unlocked, owned, level, mastery = {}, onAdd, onR
           ))}
           {collection.length > 0 && <p className="text-gray-400 text-xs font-bold uppercase tracking-wide pt-1">Collection</p>}
           {collection.map((d) => row(d,
-            <button type="button" onClick={() => onAdd(d.key)} disabled={full}
-              className="shrink-0 rounded-lg bg-[#36D7B7] hover:bg-[#2bc4a6] text-[#0f1117] text-xs font-bold px-3 py-1.5 disabled:opacity-30 disabled:bg-white/10 disabled:text-gray-500">Add</button>,
+            <button type="button" onClick={() => onAdd(d.key)} disabled={full} aria-label={`Add ${d.name} to bag`}
+              className="shrink-0 rounded-lg bg-[#36D7B7] hover:bg-[#2bc4a6] text-[#0f1117] text-xs font-bold px-3 min-h-11 disabled:opacity-30 disabled:bg-white/10 disabled:text-gray-500">Add</button>,
           ))}
           {locked.length > 0 && (
             <>
               <div className="flex items-center justify-between pt-1">
                 <p className="text-gray-400 text-xs font-bold uppercase tracking-wide">Locked</p>
-                <button type="button" onClick={onShop} className="text-[#f5d24a] text-[11px] font-bold hover:brightness-110">🛒 Shop ›</button>
+                <button type="button" onClick={onShop} className="min-h-11 px-2 -mr-2 text-[#f5d24a] text-[11px] font-bold hover:brightness-110">🛒 Shop ›</button>
               </div>
               {locked.map((d) => {
                 const price = DISC_PRICE[d.key];
