@@ -7,7 +7,7 @@ import {
   submitArcadeScore, getArcadeLeaderboard, submitMiniScore, getMiniLeaderboard, submitWeeklyScore, getWeeklyLeaderboard,
 } from "@/actions/arcade";
 import {
-  BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, courseHoleBestKey, readCourseHoleBest, SETTINGS_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, CAREER_SLOTS, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, LIFETIME_KEY, MASTERY_KEY, touchPrefs, touchAutoBag, writeSettings, readMastery, readLifetime, nextLifetime, readLocalProgress, applyProgress, mergeProgress, clearLocalProgress, trimDailyStars, trimDailyBests, type HistoryRow,
+  BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, courseHoleBestKey, readCourseHoleBest, SETTINGS_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, CAREER_SLOTS, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, LIFETIME_KEY, MASTERY_KEY, touchPrefs, touchAutoBag, writeSettings, readMastery, readLifetime, nextLifetime, readLocalProgress, applyProgress, mergeProgress, clearLocalProgress, trimDailyStars, trimDailyBests, TOURBEST_KEY, GOLDSTAMPS_KEY, readTourBests, readGoldStamps, type HistoryRow,
 } from "@/lib/progress";
 import {
   dayNumber, claimDailyReward, dailyAvailable, coinsForRound, modeCoinMult, fmtCoins, dailyStarCoins, type DailyReward,
@@ -41,6 +41,8 @@ import { saveReplay, loadReplay } from "@/actions/replays";
 import { replayCard, mapHoleIndex, replayHoleSvg, svgDataUri, resultColor, shareText, dailyDateLabel } from "@/lib/discgolf/replayCard";
 import { renderShareCard } from "./game/shareCard";
 import { dailyStreak, finishedDailyDays } from "@/lib/discgolf/goals";
+import { passportCells, passportTotals, newPassportRewards, nextPassportReward, stampLine, type PassportTotals } from "@/lib/discgolf/passport";
+import { PassportPanel } from "./panels/PassportPanel";
 import {
   newCareer, normalizeCareer, skillMods, momentumAfter, simEvent, recordResult, advanceSeason, retire, IDENTITY_MODS, signSponsor, unsignSponsor, buyTrainingPoint, spendSkillPoint, careerCoins as coinsForFinish, buyCareerDisc, toggleCareerBag, buyCareerCosmetic, equipCareerLook, DEFAULT_CAREER_LOOK, type CareerLook, careerFieldForRound, careerCardRacers, careerLiveStandings, careerHoleLenScale, rankedFieldForRound, rankedPlacementField, rankedCardRacers, type Career, type CareerEvent, type EventResult, type CareerSkills, type FieldPlayer,
 } from "@/lib/discgolf/career";
@@ -48,7 +50,7 @@ import {
   freshHole, puttHole, targetHole, puttFeet, targetRadiusPx, type GameState, type Screen, type HudInfo, type RoundMenu,
 } from "./game/state";
 import {
-  readResume, readGhost, saveGhost, readPlaceMarks, PLACEMARKS_KEY, TOURBEST_KEY, TOURNBEST_KEY, RESUME_KEY, ENTRY_KEY, PLACEMENT_START_RP, writeLobbySession, clearLobbySession, readLobbySession, type ResumeSnap,
+  readResume, readGhost, saveGhost, readPlaceMarks, PLACEMARKS_KEY, TOURNBEST_KEY, RESUME_KEY, ENTRY_KEY, PLACEMENT_START_RP, writeLobbySession, clearLobbySession, readLobbySession, type ResumeSnap,
 } from "./game/storage";
 import {
   catchUpMessages,
@@ -738,6 +740,25 @@ export function DiscGolfGame() {
 
   // Per-venue best scores for the standalone pro-tour courses (keyed by seed).
   const [tourBests, setTourBests] = useState<Record<number, number>>({});
+  // Tour Passport: courses with a gold stamp, the panel, the results line.
+  const [goldStamps, setGoldStamps] = useState<number[]>([]);
+  const [passportOpen, setPassportOpen] = useState(false);
+  const [proTourInitial, setProTourInitial] = useState<{ stop: number; courseId: string } | null>(null);
+  const [finalPassport, setFinalPassport] = useState<string | null>(null);
+  useEffect(() => { if (passportOpen) track("passport_open"); }, [passportOpen]);
+  const passportT = useMemo(() => passportTotals(passportCells(tourBests, goldStamps)), [tourBests, goldStamps]);
+  // Pays the milestones these totals reach, once each, and returns the new ones.
+  const grantPassport = useCallback((t: PassportTotals) => {
+    const fresh = newPassportRewards(t, ownedRef.current);
+    if (!fresh.length) return fresh;
+    const next = [...ownedRef.current, ...fresh.map((r) => r.key)];
+    ownedRef.current = next; setOwned(next);
+    try { localStorage.setItem(OWNED_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+    fresh.forEach((r) => track("passport_reward", { tier: r.tier }));
+    return fresh;
+  }, []);
+  // Bests from before the Passport (or from another device) pay on load.
+  useEffect(() => { if (bagLoaded) grantPassport(passportT); }, [bagLoaded, passportT, grantPassport]);
   const [tournBests, setTournBests] = useState<Record<string, number>>({}); // best finishing place per tournament id
 
   // Read all persisted progress from localStorage into state/refs. Runs once on
@@ -844,8 +865,8 @@ export function DiscGolfGame() {
       if (st.placeEstimates.length === 0) { try { localStorage.setItem(PLACEMARKS_KEY, JSON.stringify(pm)); } catch { /* ignore */ } }
       // A season just ended → pay out the gold and show the season-end card.
       if (seasonReward) { addCoins(seasonReward.coins); setSeasonReward(seasonReward); }
-      const tb = JSON.parse(localStorage.getItem(TOURBEST_KEY) || "{}");
-      if (tb && typeof tb === "object") setTourBests(tb);
+      setTourBests(readTourBests());
+      setGoldStamps(readGoldStamps());
       const tnb = JSON.parse(localStorage.getItem(TOURNBEST_KEY) || "{}");
       if (tnb && typeof tnb === "object") setTournBests(tnb);
       const sb = JSON.parse(localStorage.getItem(BAG_KEY) || "[]");
@@ -1069,7 +1090,7 @@ export function DiscGolfGame() {
     // every in-memory value resets cleanly and we land on the menu as a guest.
     try {
       localStorage.removeItem(ENTRY_KEY);
-      [RESUME_KEY, TOURN_KEY, TOURBEST_KEY, TOURNBEST_KEY].forEach((k) => localStorage.removeItem(k));
+      [RESUME_KEY, TOURN_KEY, TOURNBEST_KEY].forEach((k) => localStorage.removeItem(k));
     } catch { /* ignore */ }
     clearLocalProgress();
     if (typeof location !== "undefined") location.reload();
@@ -2104,6 +2125,7 @@ export function DiscGolfGame() {
       : null;
     setFinalStats(stats);
 
+    const tourBefore = readTourBests(); // for the Passport's before / after
     // Personal bests are tracked per fixed course — Glendoveer, Winthrop and
     // Olympus each have their own key (the daily course changes every day).
     if (!practice && (mode === "course" || mode === "winthrop" || mode === "olympus")) {
@@ -2127,8 +2149,7 @@ export function DiscGolfGame() {
     } else if (!practice && mode === "tour" && g) {
       // Standalone pro-tour venues track a personal best per seed.
       const seed = g.seed;
-      let map: Record<number, number> = {};
-      try { map = JSON.parse(localStorage.getItem(TOURBEST_KEY) || "{}"); } catch { /* ignore */ }
+      const map: Record<number, number> = readTourBests();
       const prior = map[seed];
       const newBest = prior == null || total < prior;
       if (newBest) {
@@ -2282,6 +2303,21 @@ export function DiscGolfGame() {
     // A full solo round on this week's Pro Tour course posts to the Weekly Tour Stop board.
     const weekly = !practice && !g?.party && mode === "tour" && isProTourSeed(g?.seed) && scores.length === pars.length ? weeklyStopForRound(g?.seed, Date.now()) : null;
     setFinalWeekly(weekly);
+    // Tour Passport: a stamp (or more stars, or gold for an in-week Weekly Tour
+    // Stop) and any milestone it unlocks, in one results line.
+    if (!practice && mode === "tour" && g && isProTourSeed(g.seed)) {
+      const gold = readGoldStamps(), goldNow = weekly && !gold.includes(g.seed) ? [...gold, g.seed] : gold;
+      if (goldNow !== gold) {
+        setGoldStamps(goldNow);
+        try { localStorage.setItem(GOLDSTAMPS_KEY, JSON.stringify(goldNow)); } catch { /* ignore */ }
+      }
+      const cells = passportCells(readTourBests(), goldNow), t = passportTotals(cells);
+      const before = passportCells(tourBefore, gold), was = passportTotals(before);
+      if (t.stamps > was.stamps) track("stamp_new", { course: g.seed });
+      if (t.gold > was.gold && weekly) track("stamp_gold", { week: weekly.week });
+      const lines = [stampLine(g.seed, before, cells), ...grantPassport(t).map((r) => `${r.label} unlocked`)].filter(Boolean);
+      setFinalPassport(lines.join(" · ") || null);
+    } else setFinalPassport(null);
     // Ranked posts to a single global all-time board (handled in saveScore), not a
     // per-round course board — so skip the per-seed fetch and show the field instead.
     const show = (r: BoardRows) => setLeaderboard((b) => Array.isArray(r) ? r : b ?? r); // the save may already have loaded it
@@ -2322,7 +2358,7 @@ export function DiscGolfGame() {
       setCoinReward(reward);
       addCoins(reward);
     }
-  }, [saveProgress, saveTournament, clearResume, saveCareer, addCoins, applyAccountLook]);
+  }, [saveProgress, saveTournament, clearResume, saveCareer, addCoins, applyAccountLook, grantPassport]);
   // Dev-only (verify): end the round now, every hole scored par + delta.
   useEffect(() => {
     const dga = (window as unknown as { __dga?: Record<string, unknown> }).__dga;
@@ -3972,8 +4008,11 @@ export function DiscGolfGame() {
   const todayStars = today ? (dayStars[today] ?? 0) : 0;
   // ── Next goal + Daily streak (components/menu/useNextGoal) ──
   const playGoalSound = useCallback(() => { audioRef.current?.sfx("win"); vibrate([15, 30, 15]); }, []);
+  // shortcut: the gold name (5 gold stamps) shows on this player's own rows only; other players see it plain until names carry flair server-side.
+  const goldName = owned.includes("passport:goldname");
+  const passportGoal = useMemo(() => ({ stamps: passportT.stamps, next: nextPassportReward(passportT) }), [passportT]);
   const { goal, streak, toast: goalToast } = useNextGoal({
-    roundsPlayed, unlocked, owned, discsOwned, history, todayStars, today, dayBests, dayStars, roundSerial,
+    roundsPlayed, unlocked, owned, discsOwned, history, todayStars, today, dayBests, dayStars, passport: passportGoal, roundSerial,
     onComplete: playGoalSound,
   });
 
@@ -4108,7 +4147,7 @@ export function DiscGolfGame() {
                     onClick={() => setProfileOpen(true)}
                     className="min-w-0 flex-1 flex items-center gap-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-2 transition text-left"
                   >
-                    <span className="text-2xl leading-none shrink-0">{profile.avatar || DEFAULT_AVATAR}</span>
+                    <span className={`text-2xl leading-none shrink-0 ${owned.includes("passport:frame") ? "rounded-full ring-2 ring-[#36D7B7] ring-offset-2 ring-offset-[#1a1d23] p-0.5" : ""}`}>{profile.avatar || DEFAULT_AVATAR}</span>
                     <div className="min-w-0 flex-1">
                       <span className="block text-white font-bold text-sm truncate">{profile.name?.trim() || "Set up profile"}</span>
                       <div className="mt-1 flex items-center gap-1.5">
@@ -4198,9 +4237,9 @@ export function DiscGolfGame() {
                     {!wideMenu && dailyCard}
                     <div className="flex gap-2.5">
                       <WeeklyStopCard className={`${hubCard} px-2`} onPlay={(seed) => runWithProTour("tour", seed, () => startGame("tour", seed), setReplayLoadErr)} />
-                      <button type="button" onClick={() => setProTourOpen(true)} className={`${hubCard} !flex-col gap-0.5 min-w-0 flex-1 px-2`} data-testid="hub-protour">
+                      <button type="button" onClick={() => { setProTourInitial(null); setProTourOpen(true); }} className={`${hubCard} !flex-col gap-0.5 min-w-0 flex-1 px-2`} data-testid="hub-protour">
                         <span className="font-black text-lg lg:text-xl leading-tight whitespace-nowrap">2026 Pro Tour</span>
-                        <span className="text-gray-400 text-[11px] lg:text-sm lg:font-medium">Real courses</span>
+                        <span className="text-gray-400 text-[11px] lg:text-sm lg:font-medium">{passportT.stamps ? `${passportT.stamps} of ${passportT.stops} stamps` : "Real courses"}</span>
                       </button>
                     </div>
                     <button type="button" onClick={() => setHub("solo")} className={hubCard}>
@@ -4596,8 +4635,19 @@ export function DiscGolfGame() {
         {proTourOpen && (
           <ProTourPanel
             bests={tourBests}
+            initial={proTourInitial}
+            onPassport={() => { setProTourOpen(false); setPassportOpen(true); }}
             onClose={() => setProTourOpen(false)}
             onPlay={(seed) => { setProTourOpen(false); startGame("tour", seed); }}
+          />
+        )}
+
+        {passportOpen && (
+          <PassportPanel
+            bests={tourBests} goldStamps={goldStamps} owned={owned}
+            onOpenCourse={(stop, courseId) => { setPassportOpen(false); setProTourInitial({ stop, courseId }); setProTourOpen(true); }}
+            onShared={() => track("passport_share")}
+            onClose={() => setPassportOpen(false)}
           />
         )}
 
@@ -4626,6 +4676,7 @@ export function DiscGolfGame() {
             olympusBest={olympusBest}
             bagCount={bag.length}
             mastery={mastery}
+            passport={{ stamps: passportT.stamps, stops: passportT.stops, bagTag: owned.includes("passport:bagtag"), onOpen: () => { setProfileOpen(false); setPassportOpen(true); } }}
             onSave={saveProfile}
             onBuyAvatar={buyAvatar}
             onBag={() => { setProfileOpen(false); setBagOpen(true); }}
@@ -4853,7 +4904,7 @@ export function DiscGolfGame() {
                         className={`flex items-center gap-3 px-4 py-2 text-sm ${i !== 0 ? "border-t border-white/5" : ""} ${mine ? "bg-[#36D7B7]/10" : ""}`}
                       >
                         <span className="text-gray-400 font-mono w-6 text-right">{i + 1}</span>
-                        <span className={`flex-1 truncate ${mine ? "text-[#36D7B7] font-bold" : "text-white"}`}>{row.name}</span>
+                        <span className={`flex-1 truncate ${mine ? (goldName ? "text-[#f5d24a] font-bold" : "text-[#36D7B7] font-bold") : "text-white"}`}>{row.name}</span>
                         <span className="text-white font-mono font-bold w-16 text-right">{row.strokes}{miniResult.kind === "putt" ? " made" : " pts"}</span>
                       </li>
                     );
@@ -4964,6 +5015,12 @@ export function DiscGolfGame() {
                           : "Goals are tuned to today's course difficulty"}
                     </p>
                   </div>
+                )}
+                {finalPassport && (
+                  <button type="button" onClick={() => setPassportOpen(true)}
+                    className="mt-2.5 min-h-11 w-full rounded-xl border border-[#36D7B7]/40 bg-[#1a1d23] px-3 text-sm font-bold text-[#36D7B7] motion-safe:animate-[pulse_1.2s_ease-in-out_1]">
+                    {finalPassport}
+                  </button>
                 )}
                 {finalStats && <GameStatsGrid stats={finalStats} className="mt-2.5" />}
               </>)}
@@ -5192,7 +5249,7 @@ export function DiscGolfGame() {
                         className={`flex items-center gap-3 px-4 py-2 text-sm ${i !== 0 ? "border-t border-white/5" : ""} ${mine ? "bg-[#36D7B7]/10" : ""}`}
                       >
                         <span className="text-gray-400 font-mono w-6 text-right">{i + 1}</span>
-                        <span className={`flex-1 truncate ${mine ? "text-[#36D7B7] font-bold" : "text-white"}`}>{row.name}</span>
+                        <span className={`flex-1 truncate ${mine ? (goldName ? "text-[#f5d24a] font-bold" : "text-[#36D7B7] font-bold") : "text-white"}`}>{row.name}</span>
                         <span className="text-gray-400 font-mono">{overStr(row.strokes - finalParTotal)}</span>
                         <span className="text-white font-mono font-bold w-8 text-right">{row.strokes}</span>
                       </li>

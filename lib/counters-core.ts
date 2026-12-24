@@ -6,6 +6,7 @@ export const EVENT_NAMES = [
   "session_start", "round_start", "round_finish", "first_round_finish",
   "daily_finish", "streak_freeze_used", "streak_ended", "streak_milestone",
   "share_tap", "challenge_open", "tutorial_open",
+  "passport_open", "stamp_new", "stamp_gold", "passport_reward", "passport_share",
 ] as const;
 export type EventName = (typeof EVENT_NAMES)[number];
 export type EventProps = Record<string, string | number | boolean>;

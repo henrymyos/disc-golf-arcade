@@ -6,7 +6,6 @@ import { GHOST_PREFIX, courseHoleBestKey } from "@/lib/progress";
 // state worth keeping is the seed, the completed-hole scores, and the bag. On
 // the title screen this offers "Resume" and reconstructs the round exactly. ──
 export const RESUME_KEY = "discgolf.resume.v1";
-export const TOURBEST_KEY = "discgolf.tourbests.v1"; // best score per pro-tour venue (by seed)
 export const TOURNBEST_KEY = "discgolf.tournplaces.v1"; // best finishing place per tournament (by id)
 export const ENTRY_KEY = "discgolf.entry.v1"; // "offline" | "auth" — which front-door choice was made
 // Your finishing place (1..field) in each of the current placement run's rounds,

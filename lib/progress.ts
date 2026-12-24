@@ -33,6 +33,8 @@ export const DAILYBEST_KEY = "discgolf.dailybest.v1"; // best to-par on each day
 export const COINSEARNED_KEY = "discgolf.coinsEarned.v1"; // lifetime coins earned (monotonic, for loss-free merge)
 export const COINSSPENT_KEY = "discgolf.coinsSpent.v1"; // lifetime coins spent (monotonic, for loss-free merge)
 export const MASTERY_KEY = "discgolf.mastery.v1"; // Disc Mastery points per disc key (monotonic, max-merged)
+export const TOURBEST_KEY = "discgolf.tourbests.v1"; // best score per tour course (by seed); the Tour Passport's stamps
+export const GOLDSTAMPS_KEY = "discgolf.goldstamps.v1"; // seeds of courses finished in their own week as the Weekly Tour Stop
 export const GHOST_PREFIX = "discgolf.ghost."; // + course key: your best round's flight paths (this device only)
 export const UPDATEDAT_KEY = "discgolf.updatedAt.v1"; // last local change time, for newer-wins preference merge
 
@@ -87,6 +89,8 @@ export type Progress = {
   updatedAt?: number;   // last local change time (ms), for newer-wins merges
   lifetime?: Lifetime;  // all-time counters (monotonic; merge keeps the larger)
   discMastery?: DiscMastery; // Disc Mastery points per disc (monotonic; merge keeps the larger)
+  tourBests?: Record<string, number>; // course seed → best score (merge keeps the lower)
+  goldStamps?: number[]; // course seeds with a gold Passport stamp (union merge)
 };
 
 // Normalize any progress to a fixed-length array of career slots. Older progress
@@ -167,6 +171,19 @@ export function readMastery(): DiscMastery {
   return cleanMastery(parse<unknown>(localStorage.getItem(MASTERY_KEY), {}));
 }
 
+// Best score per course seed, sane entries only (the save comes from storage or the cloud row).
+export function cleanTourBests(v: unknown): Record<string, number> {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+  return Object.fromEntries(Object.entries(v as Record<string, unknown>).filter((e): e is [string, number] => typeof e[1] === "number" && Number.isFinite(e[1]) && e[1] > 0));
+}
+export function readTourBests(): Record<string, number> {
+  return typeof localStorage === "undefined" ? {} : cleanTourBests(parse<unknown>(localStorage.getItem(TOURBEST_KEY), null));
+}
+const cleanSeeds = (v: unknown): number[] => (Array.isArray(v) ? v.filter((n): n is number => Number.isInteger(n)) : []);
+export function readGoldStamps(): number[] {
+  return typeof localStorage === "undefined" ? [] : cleanSeeds(parse<unknown>(localStorage.getItem(GOLDSTAMPS_KEY), []));
+}
+
 export function readLocalProgress(): Progress {
   if (typeof localStorage === "undefined") {
     return { best: null, winthropBest: null, holeBest: [], achievements: [], history: [], settings: null, career: null, coins: 0, daily: null, owned: [], profile: null, ranked: null, bag: [], bagSeen: [], levelRewarded: null };
@@ -208,7 +225,7 @@ export function readLocalProgress(): Progress {
   const discMastery = readMastery();
   const uaRaw = localStorage.getItem(UPDATEDAT_KEY);
   const updatedAt = uaRaw != null && Number.isFinite(Number(uaRaw)) ? Number(uaRaw) : undefined;
-  return { best, winthropBest, olympusBest, holeBest, courseHoleBest, achievements, history, settings, career, careers, coins, daily, owned, profile, ranked, bag, bagSeen, levelRewarded, dailyStars, dailyBests, coinsEarned, coinsSpent, updatedAt, lifetime, discMastery };
+  return { best, winthropBest, olympusBest, holeBest, courseHoleBest, achievements, history, settings, career, careers, coins, daily, owned, profile, ranked, bag, bagSeen, levelRewarded, dailyStars, dailyBests, coinsEarned, coinsSpent, updatedAt, lifetime, discMastery, tourBests: readTourBests(), goldStamps: readGoldStamps() };
 }
 
 // Wipe this device's saved progress (device SETTINGS are kept). Used on sign-out
@@ -217,7 +234,7 @@ export function readLocalProgress(): Progress {
 export function clearLocalProgress() {
   if (typeof localStorage === "undefined") return;
   const ghosts = Object.keys(localStorage).filter((k) => k.startsWith(GHOST_PREFIX));
-  for (const k of [...ghosts, BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, UPDATEDAT_KEY, LIFETIME_KEY, MASTERY_KEY]) {
+  for (const k of [...ghosts, BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, UPDATEDAT_KEY, LIFETIME_KEY, MASTERY_KEY, TOURBEST_KEY, GOLDSTAMPS_KEY]) {
     try { localStorage.removeItem(k); } catch { /* ignore */ }
   }
 }
@@ -253,6 +270,9 @@ export function applyProgress(p: Progress) {
     if (p.lifetime) localStorage.setItem(LIFETIME_KEY, JSON.stringify(p.lifetime));
     const mastery = cleanMastery(p.discMastery);
     if (Object.keys(mastery).length) localStorage.setItem(MASTERY_KEY, JSON.stringify(mastery));
+    const tourBests = cleanTourBests(p.tourBests);
+    if (Object.keys(tourBests).length) localStorage.setItem(TOURBEST_KEY, JSON.stringify(tourBests));
+    if (p.goldStamps?.length) localStorage.setItem(GOLDSTAMPS_KEY, JSON.stringify(cleanSeeds(p.goldStamps)));
   } catch { /* ignore */ }
 }
 
@@ -277,6 +297,9 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
   for (const k of new Set([...Object.keys(a.courseHoleBest ?? {}), ...Object.keys(b.courseHoleBest ?? {})])) {
     courseHoleBest[k] = mergeHoles(a.courseHoleBest?.[k], b.courseHoleBest?.[k]);
   }
+
+  const tourBests = cleanTourBests(a.tourBests);
+  for (const [seed, best] of Object.entries(cleanTourBests(b.tourBests))) tourBests[seed] = Math.min(best, tourBests[seed] ?? best);
 
   const achievements = Array.from(new Set([...(a.achievements ?? []), ...(b.achievements ?? [])]));
 
@@ -403,5 +426,7 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
       ? { rounds: Math.max(a.lifetime?.rounds ?? 0, b.lifetime?.rounds ?? 0), aces: Math.max(a.lifetime?.aces ?? 0, b.lifetime?.aces ?? 0) }
       : undefined,
     discMastery: mergeMastery(a.discMastery, b.discMastery),
+    tourBests,
+    goldStamps: [...new Set([...cleanSeeds(a.goldStamps), ...cleanSeeds(b.goldStamps)])],
   };
 }

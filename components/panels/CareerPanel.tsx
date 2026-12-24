@@ -35,11 +35,11 @@ export const CAREER_COSMETIC_CASH = 12; // coin sticker price → career cash pr
 // Disc class from its power tier (for the details modal).
 export const discTypeLabel = (power: number): string => (power < 0.9 ? "Putter" : power < 1.1 ? "Midrange" : power < 1.3 ? "Fairway driver" : "Distance driver");
 export const CAREER_STYLE_CATS: { slot: keyof CareerLook; prefix: string; label: string; items: CareerStyleItem[] }[] = [
-  { slot: "discSkin", prefix: COSMETIC_PREFIX.discSkin, label: "Disc", items: DISC_SKINS.map((i) => ({ key: i.key, name: i.name, price: i.price, color: i.body })) },
+  { slot: "discSkin", prefix: COSMETIC_PREFIX.discSkin, label: "Disc", items: DISC_SKINS.filter((i) => !i.earned).map((i) => ({ key: i.key, name: i.name, price: i.price, color: i.body })) },
   { slot: "basketSkin", prefix: COSMETIC_PREFIX.basket, label: "Basket", items: BASKET_SKINS.map((i) => ({ key: i.key, name: i.name, price: i.price, color: i.band })) },
   { slot: "aimStyle", prefix: COSMETIC_PREFIX.aim, label: "Aim line", items: AIM_STYLES.map((i) => ({ key: i.key, name: i.name, price: i.price, color: i.color })) },
   { slot: "celebration", prefix: COSMETIC_PREFIX.celebration, label: "Win pop", items: CELEBRATIONS.map((i) => ({ key: i.key, name: i.name, price: i.price, color: i.colors[0] ?? "#888" })) },
-  { slot: "trail", prefix: "trail", label: "Trail", items: TRAILS.filter((i) => i.key !== "none").map((i) => ({ key: i.key, name: i.name, price: i.price, color: i.colors[0] ?? "#888" })) },
+  { slot: "trail", prefix: "trail", label: "Trail", items: TRAILS.filter((i) => i.key !== "none" && !i.earned).map((i) => ({ key: i.key, name: i.name, price: i.price, color: i.colors[0] ?? "#888" })) },
 ];
 // The career save-slot picker: up to CAREER_SLOTS independent careers. Pick a slot
 // to open it (an empty slot starts a new career there), delete one to free its slot,
