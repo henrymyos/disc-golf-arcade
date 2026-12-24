@@ -93,6 +93,12 @@ export function menuLayer(doc: Document): HTMLElement {
 // (a "Continue" that also closes).
 export const MENU_CLOSE = '[aria-label="Close"], [data-dismiss]';
 
+// The close button of the panel on top, if there is one (Esc, a pad's B and Android's Back press it).
+export function topClose(): HTMLElement | null {
+  const layer = menuLayer(document);
+  return layer === document.body ? null : layer.querySelector<HTMLElement>(MENU_CLOSE);
+}
+
 // Tab inside an aria-modal dialog wraps at its ends instead of escaping to the page
 // behind. Returns the element to focus (caller preventDefaults), or null to let Tab be.
 const TABBABLE = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
