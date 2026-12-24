@@ -64,8 +64,8 @@ export async function postScore({ signedIn, accountName, choice, getToken, send 
   return { status: "error", error, reserved: error === RESERVED_NAME_ERROR };
 }
 
-type Who = { signedIn: boolean; accountName: string; choice: BoardChoice | null; getToken: () => Promise<string | null> };
-type SendResult = Promise<{ ok: boolean; error?: string; name?: string }>;
+export type Who = { signedIn: boolean; accountName: string; choice: BoardChoice | null; getToken: () => Promise<string | null> };
+export type SendResult = Promise<{ ok: boolean; error?: string; name?: string }>;
 
 // A finished Putting / Accuracy run → its mini board (putts made / points).
 // A 0 posts nothing and never asks for a name.

@@ -94,6 +94,7 @@ import { weeklyStopForRound, timeLeftLabel, type WeeklyStop } from "@/lib/discgo
 import { WeeklyStopCard, useMinuteClock } from "./menu/WeeklyStopCard";
 import { track } from "@/lib/counters";
 import { saveAndSignOut, syncProgress } from "@/lib/progress-sync";
+import { flushPending, queuePost } from "@/lib/leaderboard/pending";
 import { postMiniResult, postRoundResult, readBoardChoice, writeBoardChoice, type BoardChoice, type PostOutcome } from "@/lib/leaderboard/post";
 
 
@@ -382,7 +383,8 @@ export function DiscGolfGame() {
   // open "post under which name?" prompt, and how the last result was handled.
   const [boardChoice, setBoardChoice] = useState<BoardChoice | null>(null);
   const [namePrompt, setNamePrompt] = useState<{ error: string | null; resume: (c: BoardChoice) => void } | null>(null);
-  const [postStatus, setPostStatus] = useState<"asking" | "skipped" | null>(null); // round results
+  const [postStatus, setPostStatus] = useState<"asking" | "skipped" | "queued" | null>(null); // round results
+  const queuedCourseRef = useRef<string | null>(null); // the board the shown round waits to post to
   const [postedAs, setPostedAs] = useState<string | null>(null);
   const [miniPost, setMiniPost] = useState<PostOutcome | null>(null);
   // Re-entry points for the name prompt (the posting callbacks resume through these).
@@ -2479,6 +2481,13 @@ export function DiscGolfGame() {
     if (saving || saved) return;
     setSaving(true);
     setSaveErr(null);
+    // No connection: keep the score and post it once there is one (effect below).
+    const keep = (post: { course: string; strokes: number; week?: number; scores?: number[] }) => {
+      const kept = queuePost(localStorage, { ...post, signedIn: !!user, at: Date.now() });
+      queuedCourseRef.current = post.course;
+      if (kept) setPostStatus("queued"); else setSaveErr("No connection. Try again in a moment.");
+    };
+    let post: Parameters<typeof keep>[0] | null = null;
     try {
       // Ranked posts to ONE global all-time board, scored by best to-par (encoded
       // into the board's stroke range) so it's comparable across the fresh courses.
@@ -2486,6 +2495,7 @@ export function DiscGolfGame() {
       const course = isRanked ? RANKED_BOARD_KEY : leaderboardCourse(finalMode, finalSeed);
       const strokes = isRanked ? encodeToParScore(finalTotal - finalPars.reduce((s, n) => s + n, 0)) : finalTotal;
       const weekly = finalWeekly;
+      post = weekly ? { course: weekly.key, strokes, week: weekly.week, scores: scorecard.map((s) => s ?? 0) } : { course, strokes };
       const out = await postRoundResult(
         { strokes, course },
         { signedIn: !!user, accountName: profile.name, choice: choiceOverride ?? readBoardChoice(localStorage), getToken: sessionToken },
@@ -2499,7 +2509,7 @@ export function DiscGolfGame() {
         return;
       }
       if (out.status === "skipped") { setPostStatus("skipped"); return; }
-      if (out.status === "error") { setSaveErr(out.error); return; }
+      if (out.status === "error") { if (navigator.onLine) setSaveErr(out.error); else keep(post); return; }
       if (out.status === "empty") return; // (minigames only; rounds always have a score)
       setPostedAs(out.as);
       setSaved(true);
@@ -2509,12 +2519,29 @@ export function DiscGolfGame() {
         if (Array.isArray(lb)) setLeaderboard(lb);
       }
     } catch (e) {
-      setSaveErr(e instanceof Error ? e.message : "Save failed");
+      // The request itself failed; the server never answered.
+      if (post) keep(post); else setSaveErr(e instanceof Error ? e.message : "Save failed");
     } finally {
       setSaving(false);
     }
   }, [saving, saved, user, profile.name, finalTotal, finalMode, finalSeed, finalPars, sessionToken, finalWeekly, scorecard]);
   useEffect(() => { saveScoreRef.current = saveScore; }, [saveScore]);
+
+  // Rounds that finished offline post when the game opens or the connection returns.
+  useEffect(() => {
+    const flush = () => void flushPending(
+      localStorage,
+      { signedIn: !!user, accountName: profileRef.current?.name ?? "", choice: readBoardChoice(localStorage), getToken: sessionToken },
+      (p, name, token) => (p.week != null && p.scores ? submitWeeklyScore(name, p.week, p.scores, token) : submitArcadeScore(name, p.strokes, p.course, token)),
+    ).then((posted) => {
+      const as = queuedCourseRef.current && posted.get(queuedCourseRef.current);
+      if (postStatus !== "queued" || !as) return;
+      setPostedAs(as); setSaved(true); setPostStatus(null);
+    });
+    if (navigator.onLine) flush();
+    window.addEventListener("online", flush);
+    return () => window.removeEventListener("online", flush);
+  }, [user, sessionToken, postStatus]);
 
   // Auto-save the round to the leaderboard when the results screen appears
   // (skips practice / pass-&-play / online matches, and a pending or skipped ask).
@@ -2522,10 +2549,10 @@ export function DiscGolfGame() {
     if (screen !== "gameComplete") return;
     if (finalPracticeHole != null || finalParty || finalOnline) return;
     if (finalMode === "tour" && isProTourSeed(finalSeed) && !finalWeekly) return; // the real 2026 courses only have the weekly board
-    if (saved || saving || postStatus) return;
+    if (saved || saving || postStatus || saveErr) return; // after an error only "Retry save" tries again, or this would post in a loop
     // eslint-disable-next-line react-hooks/set-state-in-effect -- genuine effect: posts to the leaderboard once the results screen is committed
     void saveScore();
-  }, [screen, finalPracticeHole, finalParty, finalOnline, finalMode, finalSeed, finalWeekly, saved, saving, postStatus, saveScore]);
+  }, [screen, finalPracticeHole, finalParty, finalOnline, finalMode, finalSeed, finalWeekly, saved, saving, postStatus, saveErr, saveScore]);
 
   // The guest answered the name prompt: remember it and carry on posting.
   const answerNamePrompt = useCallback((c: BoardChoice) => {
@@ -5213,6 +5240,8 @@ export function DiscGolfGame() {
               </p>
             ) : postStatus === "asking" ? (
               <p className="text-center text-gray-400 text-sm">Choose a leaderboard name to post this round.</p>
+            ) : postStatus === "queued" ? (
+              <p role="status" className="text-center text-gray-400 text-sm">No connection. This score posts by itself once you&apos;re back online.</p>
             ) : saveErr ? (
               <button type="button" onClick={() => void saveScore()} disabled={saving}
                 className="w-full bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white text-sm font-semibold py-2 rounded-lg transition disabled:opacity-50">

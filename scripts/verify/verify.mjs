@@ -621,6 +621,28 @@ groups.resume = async size => {
   check(ghost.length === 18 && ghost[0].length === 0 && ghost[17].length > 0, `the best round's ghost lines sit on hole 18, not hole 1 (${ghost.length} holes)`);
   return p;
 };
+// A round that ends with no connection is kept for later, and isn't posted over and over
+// (it once went out ~100 times a second for as long as the results were up).
+groups.offpost = async size => {
+  const p = await open("/", { ...size, storage: { "discgolf.boardname.v1": JSON.stringify({ kind: "name", name: "Verify" }) } });
+  await p.evaluate(() => {
+    const real = window.fetch; window.__posts = 0;
+    window.fetch = (u, o) => {
+      if (o?.method !== "POST" || !new Headers(o.headers).has("next-action")) return real(u, o);
+      if (String(o.body).includes("Verify")) window.__posts++;
+      return Promise.reject(new TypeError("Failed to fetch"));
+    };
+  });
+  await waitText(p, "^Weekly Tour Stop[A-Z]"); await clickText(p, "^Weekly Tour Stop[A-Z]");
+  if (!check(await nextState(p).catch(() => "timeout") === "aim", "offline: the weekly round starts")) return p;
+  await p.evaluate(() => window.__dga.finish(1));
+  check(await waitText(p, "^No connection\\. This score posts by itself", 10_000).then(() => true, () => false), "offline: the results say the score posts later");
+  await new Promise(r => setTimeout(r, 1000));
+  const { posts, kept } = await p.evaluate(() => ({ posts: window.__posts, kept: JSON.parse(localStorage.getItem("discgolf.pendingposts.v1") || "[]").length }));
+  check(kept === 1 && posts > 0 && posts <= 3, `offline: the score is kept, not posted in a loop (${posts} tries, ${kept} kept)`);
+  return p;
+};
+
 // Weekly Tour Stop: the home card plays this week's course; its results show the
 // weekly board (top 10 + time left); Leaderboards opens on it. Supabase is dead
 // here, so the board is empty and nothing posts (Skip at the name prompt).
