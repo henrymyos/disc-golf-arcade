@@ -218,6 +218,75 @@ groups.mastery = async size => {
   return p;
 };
 
+// Tour Passport page: reached from the Pro Tour panel; grid fits (no horizontal
+// overflow), every cell >= 44 px, share renders offline; a save with old bests is
+// already stamped, and its milestones pay once.
+groups.passport = async size => {
+  const p = await open("/", size);
+  await waitText(p, "^2026 Pro Tour").then(() => clickText(p, "^2026 Pro Tour"));
+  await waitText(p, "^📘 Passport$", 10_000);
+  const x = await p.evaluate(() => { const b = [...document.querySelectorAll('button[aria-label="Close"]')].find(e => e.offsetParent && e.parentElement.textContent.includes("Passport")); const r = b?.getBoundingClientRect(); return r ? Math.min(r.width, r.height) : 0; });
+  check(x >= 44, `Pro Tour close × >= 44 px (${Math.round(x)})`);
+  await clickText(p, "^📘 Passport$");
+  const ok = await p.waitForSelector('[data-testid="passport-panel"]', { timeout: 10_000 }).then(() => true, () => false);
+  if (!check(ok, "Pro Tour → 📘 Passport opens the Passport")) return p;
+  const r = await p.evaluate(() => {
+    const panel = document.querySelector('[data-testid="passport-panel"]');
+    const cells = [...panel.querySelectorAll(".grid > *")].map(e => e.getBoundingClientRect());
+    return { n: cells.length, small: cells.filter(c => c.height < 44 || c.width < 44).length, sw: panel.scrollWidth, cw: panel.clientWidth,
+      head: /^0 of 21 stamps · 0\/63 ★ · 0 gold$/m.test(panel.innerText) };
+  });
+  check(r.head, "header: 0 of 21 stamps · 0/63 ★ · 0 gold");
+  check(r.n === 21 && r.small === 0, `${r.n} cells, all >= 44 px (${r.small} smaller)`);
+  check(r.sw <= r.cw, `no horizontal overflow (${r.sw} <= ${r.cw})`);
+  const note = await p.evaluate(() => {
+    const n = document.querySelector('[data-testid="passport-note"]'), c = document.querySelector('[data-testid="passport-panel"] .grid > *');
+    if (!n || !c) return null;
+    // Resolve any CSS color (oklch etc.) to sRGB via a 1 px canvas, then WCAG contrast on the #0f1117 panel.
+    const ctx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d");
+    ctx.fillStyle = getComputedStyle(n).color; ctx.fillRect(0, 0, 1, 1);
+    const L = rgb => rgb.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const ratio = (L([...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3)) + 0.05) / (L([0x0f, 0x11, 0x17]) + 0.05);
+    return { above: n.getBoundingClientRect().bottom <= c.getBoundingClientRect().top, ratio, text: n.textContent };
+  });
+  check(note?.above, "layout note sits above the first stamp cell");
+  check(/Olympus, Glendoveer East and Winthrop Lake/.test(note?.text ?? ""), "layout note uses the mode names players see");
+  check((note?.ratio ?? 0) >= 4.5, `layout note contrast >= 4.5:1 (${note?.ratio?.toFixed(1)})`);
+  const chips = () => p.evaluate(() => [...document.querySelectorAll('[aria-label="Passport rewards"] > li')].filter(e => e.offsetParent).map(e => e.textContent.trim()));
+  const c0 = await chips();
+  if (size.width < 1024) {
+    check(c0.length === 2 && /^\+\d+ more$/.test(c0[1]), `phone: next reward + "N more" (${c0.join(" | ")})`);
+    await clickText(p, "^\\+\\d+ more$");
+    check((await chips()).length === 5, "tap shows every reward");
+  } else check(c0.length === 5, `desktop: all 5 rewards (${c0.length})`);
+  check(c0.concat(await chips()).some(t => t.includes("Gold name on your board rows")), "gold reward reads \"Gold name on your board rows\"");
+  // No share sheet here (desktop path): the card must render and copy or download.
+  await p.evaluate(() => { for (const k of ["share", "canShare"]) Object.defineProperty(navigator, k, { value: undefined, configurable: true }); });
+  await clickText(p, "^Share passport$");
+  check(await waitText(p, "^(Card \\+ link copied|Card downloaded|Link copied)$", 8000).then(() => true, () => false), "Share passport renders the card offline");
+  check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.slice(0, 3).join(" | ") : ""}`);
+  await p.ctx.close().catch(() => {});
+  // Three old Pro Tour bests, one of them this device's gold.
+  const bests = Object.fromEntries([0, 1, 2].map(i => [TOUR_SEED + i, 60]));
+  const q = await open("/", { ...size, storage: { "discgolf.tourbests.v1": JSON.stringify(bests), "discgolf.goldstamps.v1": JSON.stringify([TOUR_SEED]) } });
+  check(await waitText(q, "^2026 Pro Tour ?3 of 21 stamps$").then(() => true, () => false), "home: old bests count as 3 of 21 stamps at once");
+  const frames = () => q.evaluate(() => JSON.parse(localStorage.getItem("discgolf.owned.v1") || "[]").filter(k => k === "passport:frame").length);
+  check(await q.waitForFunction(() => (localStorage.getItem("discgolf.owned.v1") || "").includes("passport:frame"), { timeout: 5000, polling: 50 }).then(() => true, () => false), "the 3-stamp frame is granted on load");
+  await q.reload({ waitUntil: "load" });
+  await waitText(q, "^2026 Pro Tour ?3 of 21 stamps$").catch(() => {});
+  check(await frames() === 1, `a second visit doesn't grant it again (${await frames()})`);
+  await clickText(q, "^2026 Pro Tour"); await waitText(q, "^📘 Passport$", 10_000); await clickText(q, "^📘 Passport$");
+  await q.waitForSelector('[data-testid="passport-panel"]', { timeout: 10_000 }).catch(() => {});
+  const cells = await q.evaluate(() => [...document.querySelectorAll('[data-testid="passport-panel"] .grid button')].map(b => b.getAttribute("aria-label")));
+  check(cells.filter(l => /: (gold stamp|stamped),/.test(l)).length === 3 && cells.filter(l => /: gold stamp,/.test(l)).length === 1, `3 stamped cells, 1 gold (${cells.filter(l => !/not stamped/.test(l)).join(" | ")})`);
+  await q.screenshot({ path: path.join(OUT, `${size.width}-passport-stamped.png`) }).catch(() => {});
+  const stop = cells.findIndex(l => /: gold stamp,/.test(l)) + 1;
+  await q.evaluate(() => document.querySelector('[data-testid="passport-panel"] button[aria-label*="gold stamp"]')?.click());
+  check(await waitText(q, "^Play 18$", 5000).then(() => q.evaluate(n => document.querySelector('[data-testid="protour-panel"]').innerText.toLowerCase().includes(`stop ${n} ·`), stop), () => false), "a stamp opens its stop");
+  check(q.errors.length === 0, `0 console errors${q.errors.length ? ": " + q.errors.slice(0, 3).join(" | ") : ""}`);
+  return q;
+};
+
 groups.keyboard = async size => {
   const p = await open(CHALLENGE, size);
   await startChallenge(p);
@@ -543,6 +612,13 @@ groups.weekly = async size => {
   }
   check(await waitText(p, "^Share$", 5000).then(() => true, () => false), "weekly results offer Share");
   await p.screenshot({ path: path.join(OUT, `${size.width}-weekly-results.png`) }).catch(() => {});
+  // Tour Passport: an in-week Weekly Tour Stop finish is a gold stamp, one results line.
+  const gold = await p.evaluate(() => [...document.querySelectorAll("button")].filter(b => /^🥇 Gold stamp: .+\(1\/\d+\)/.test(b.textContent.trim())).length);
+  check(gold === 1, `results: one "🥇 Gold stamp" passport line (found ${gold})`);
+  if (gold) {
+    await clickText(p, "^🥇 Gold stamp");
+    check(await waitText(p, "^1 of 21 stamps · \\d/63 ★ · 1 gold$", 5000).then(() => true, () => false), "Passport opens at 1 stamp, 1 gold");
+  }
   await p.goto(`${BASE}/`); await p.waitForSelector('button[aria-label="Leaderboards"]', { timeout: 20_000 }).then(b => b.evaluate(e => e.click()), () => {});
   check(await waitText(p, "^This week · top 10 · \\d+[dhm]", 10_000).then(() => true, () => false), "Leaderboards opens on the weekly board with time left");
   check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.slice(0, 3).join(" | ") : ""}`);

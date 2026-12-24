@@ -15,7 +15,7 @@ import { focusAndRestore } from "@/lib/discgolf/gamepad";
 
 
 // Player profile — pick an avatar, set a name, see your level and badges.
-export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, bestScore, winthropBest, olympusBest, bagCount, mastery = {}, onSave, onBuyAvatar, onBag, onShop, onStats, hasAuth, user, onAccount, onSignOut, onClose }: {
+export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, bestScore, winthropBest, olympusBest, bagCount, mastery = {}, passport, onSave, onBuyAvatar, onBag, onShop, onStats, hasAuth, user, onAccount, onSignOut, onClose }: {
   profile: PlayerProfile;
   coins: number;
   owned: string[];
@@ -26,6 +26,7 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
   olympusBest: number | null;
   bagCount: number;
   mastery?: DiscMastery;
+  passport: { stamps: number; stops: number; bagTag: boolean; onOpen: () => void };
   onSave: (p: PlayerProfile) => void;
   onBuyAvatar: (key: string, price: number) => void;
   onBag: () => void;
@@ -91,6 +92,11 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
             </div>
           ))}
         </div>
+
+        <button type="button" onClick={passport.onOpen} className="w-full min-h-11 flex items-center justify-between rounded-lg bg-white/5 border border-white/10 hover:border-[#36D7B7]/50 px-3 text-xs font-bold text-white">
+          <span>📘 Tour Passport · {passport.stamps} of {passport.stops} stamps</span>
+          {passport.bagTag && <span className="rounded-full bg-[#f5d24a] text-[#0f1117] px-2 py-0.5">🏷 Tour Bag Tag</span>}
+        </button>
 
         {/* Discs: edit the bag or buy more; detailed stats */}
         <div className="flex gap-2">
