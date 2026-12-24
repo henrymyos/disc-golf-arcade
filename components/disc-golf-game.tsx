@@ -5245,8 +5245,11 @@ export function DiscGolfGame() {
                   onClick={() => { audioRef.current?.stopMusic(); if (finalOnline) leaveLobby(); setScreen("title"); }}
                   className="mt-1 bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white font-bold px-6 py-3 rounded-lg transition"
                 >
-                  🏠 Home
+                  {finalTournament && tournament && !tournament.finished ? "🏠 Quit tournament" : "🏠 Home"}
                 </button>
+              )}
+              {finalTournament && tournament && !tournament.finished && (
+                <p className="w-full text-center text-gray-400 text-[11px] lg:text-xs">Tournaments are played in one sitting: leaving now gives up your rounds so far.</p>
               )}
             </div>
             </div>
