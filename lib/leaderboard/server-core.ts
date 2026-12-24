@@ -47,7 +47,8 @@ export function cleanName(raw: string, fallback = "Anon"): string {
     .replace(/[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g, "") // zero-width, bidi overrides + isolates
     .replace(/\s+/g, " ")
     .trim()
-    .slice(0, 16);
+    .slice(0, 16)
+    .replace(/\p{Surrogate}/gu, ""); // half an emoji left by the cut
   const masked = stripped.replace(BLOCKLIST, (m) => "*".repeat(m.length));
   return masked.trim() || fallback;
 }
