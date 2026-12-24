@@ -94,9 +94,9 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
 
         {/* Discs: edit the bag or buy more; detailed stats */}
         <div className="flex gap-2">
-          <button type="button" onClick={onBag} className="flex-1 rounded-lg border border-[#36D7B7]/45 bg-[#1a1d23] hover:border-[#36D7B7] text-white text-xs font-bold py-2">🎒 Bag · {bagCount}/{BAG_MAX}</button>
-          <button type="button" onClick={onShop} className="flex-1 rounded-lg border border-[#f5d24a]/45 bg-[#1a1d23] hover:border-[#f5d24a] text-white text-xs font-bold py-2">🛒 Shop</button>
-          <button type="button" onClick={onStats} className="flex-1 rounded-lg border border-white/15 bg-[#1a1d23] hover:border-white/35 text-white text-xs font-bold py-2">📊 Stats</button>
+          <button type="button" onClick={onBag} className="flex-1 rounded-lg border border-[#36D7B7]/45 bg-[#1a1d23] hover:border-[#36D7B7] text-white text-xs font-bold min-h-11">🎒 Bag · {bagCount}/{BAG_MAX}</button>
+          <button type="button" onClick={onShop} className="flex-1 rounded-lg border border-[#f5d24a]/45 bg-[#1a1d23] hover:border-[#f5d24a] text-white text-xs font-bold min-h-11">🛒 Shop</button>
+          <button type="button" onClick={onStats} className="flex-1 rounded-lg border border-white/15 bg-[#1a1d23] hover:border-white/35 text-white text-xs font-bold min-h-11">📊 Stats</button>
         </div>
 
         {/* Avatar picker */}
@@ -117,6 +117,8 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
                   onClick={() => (have ? onSave({ ...profile, avatar: a.emoji }) : afford ? onBuyAvatar(a.key, a.price) : undefined)}
                   disabled={!have && !afford}
                   title={have ? a.key : `${a.price} coins`}
+                  aria-label={have ? `${a.key} avatar` : `Buy the ${a.key} avatar for ${a.price} coins`}
+                  aria-pressed={selected}
                   className={`relative aspect-square rounded-lg flex items-center justify-center text-xl transition ${
                     selected ? "bg-[#36D7B7]/25 ring-2 ring-[#36D7B7]" : "bg-white/5 hover:bg-white/10"
                   } ${!have && !afford ? "opacity-40" : ""}`}
@@ -162,10 +164,10 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
             {user ? (
               <div className="flex items-center gap-2">
                 <span className="flex-1 truncate text-gray-300 text-xs">👤 {user.email}</span>
-                <button type="button" onClick={onSignOut} className="shrink-0 rounded-lg border border-white/15 hover:border-white/35 text-gray-200 hover:text-white text-xs font-semibold px-3 py-1.5 transition">Log out</button>
+                <button type="button" onClick={onSignOut} className="shrink-0 rounded-lg border border-white/15 hover:border-white/35 text-gray-200 hover:text-white text-xs font-semibold px-3 min-h-11 transition">Log out</button>
               </div>
             ) : (
-              <button type="button" onClick={onAccount} className="w-full rounded-lg border border-[#36D7B7]/45 bg-[#1a1d23] hover:border-[#36D7B7] text-white text-xs font-bold py-2 transition">👤 Log in / Sign up</button>
+              <button type="button" onClick={onAccount} className="w-full rounded-lg border border-[#36D7B7]/45 bg-[#1a1d23] hover:border-[#36D7B7] text-white text-xs font-bold min-h-11 transition">👤 Log in / Sign up</button>
             )}
             <p className="text-gray-600 text-[10px] mt-1.5">Log in to sync your bag, coins and best scores across devices.</p>
           </div>
