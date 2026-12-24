@@ -164,6 +164,7 @@ describe("cleanName", () => {
   it("strips control and zero-width characters, collapses spaces, clamps to 16, masks the blocklist", () => {
     expect(cleanName("a\u0007b‮c")).toBe("abc");
     expect(cleanName("x".repeat(30))).toHaveLength(16);
+    expect(cleanName("fifteen letters\u{1F94F}")).toBe("fifteen letters"); // never half an emoji
     expect(cleanName("   ")).toBe("Anon");
     expect(cleanName("shit putter")).toBe("**** putter");
   });
