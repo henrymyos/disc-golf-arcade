@@ -95,7 +95,7 @@ import { WeeklyStopCard, useMinuteClock } from "./menu/WeeklyStopCard";
 import { track } from "@/lib/counters";
 import { saveAndSignOut, syncProgress } from "@/lib/progress-sync";
 import { flushPending, queuePost } from "@/lib/leaderboard/pending";
-import { postMiniResult, postRoundResult, readBoardChoice, writeBoardChoice, type BoardChoice, type PostOutcome } from "@/lib/leaderboard/post";
+import { miniScore, postMiniResult, postRoundResult, readBoardChoice, writeBoardChoice, type BoardChoice, type PostOutcome } from "@/lib/leaderboard/post";
 
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -386,7 +386,7 @@ export function DiscGolfGame() {
   const [postStatus, setPostStatus] = useState<"asking" | "skipped" | "queued" | null>(null); // round results
   const queuedCourseRef = useRef<string | null>(null); // the board the shown round waits to post to
   const [postedAs, setPostedAs] = useState<string | null>(null);
-  const [miniPost, setMiniPost] = useState<PostOutcome | null>(null);
+  const [miniPost, setMiniPost] = useState<PostOutcome | { status: "queued"; course: string } | null>(null);
   // Re-entry points for the name prompt (the posting callbacks resume through these).
   const saveScoreRef = useRef<(c?: BoardChoice) => Promise<void>>(async () => {});
   const runMiniPostRef = useRef<(res: { kind: "putt" | "target"; makes: number; best: number; points: number; coins: number }, c: BoardChoice | null, isActive: () => boolean) => Promise<void>>(async () => {});
@@ -919,7 +919,7 @@ export function DiscGolfGame() {
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
   const [user, setUser] = useState<{ id: string; email: string } | null>(null);
-  const userRef = useRef<{ email: string } | null>(null);
+  const userRef = useRef<{ id: string; email: string } | null>(null);
   useEffect(() => { userRef.current = user; }, [user]);
   // The signed-in session's access token, for posting scores under the account.
   const sessionToken = useCallback(async () => {
@@ -1536,12 +1536,16 @@ export function DiscGolfGame() {
   // asked once for a name (or Skip, which posts nothing); signed-in players post
   // under their account. Re-runs each time a new result appears.
   const runMiniPost = useCallback(async (res: NonNullable<typeof miniResult>, choice: BoardChoice | null, isActive: () => boolean) => {
-    let out: PostOutcome;
+    const uid = userRef.current?.id; // who played it, even if they sign out while it posts
+    let out: PostOutcome, unsent = false;
     try {
-      out = await postMiniResult(res, { signedIn: !!userRef.current, accountName: profileRef.current?.name ?? "", choice, getToken: sessionToken }, submitMiniScore);
-    } catch { out = { status: "error", error: "Couldn't save the score — please try again.", reserved: false }; }
+      out = await postMiniResult(res, { signedIn: !!uid, accountName: profileRef.current?.name ?? "", choice, getToken: sessionToken }, submitMiniScore);
+      unsent = out.status === "error" && !out.reserved && !navigator.onLine;
+    } catch { unsent = true; out = { status: "error", error: "Couldn't save the score — please try again.", reserved: false }; }
+    // No connection: keep the score like a round's; the timed retry below posts it.
+    const kept = unsent && queuePost(localStorage, { course: res.kind, strokes: -miniScore(res), uid, at: Date.now() });
     if (!isActive()) return;
-    setMiniPost(out);
+    setMiniPost(kept ? { status: "queued", course: res.kind } : out);
     if (out.status === "ask" || (out.status === "error" && out.reserved)) {
       if (out.status === "error") { writeBoardChoice(localStorage, null); setBoardChoice(null); }
       setNamePrompt({ error: out.status === "error" ? out.error : null, resume: (c) => void runMiniPostRef.current(res, c, isActive) });
@@ -2527,7 +2531,7 @@ export function DiscGolfGame() {
   }, [saving, saved, user, profile.name, finalTotal, finalMode, finalSeed, finalPars, sessionToken, finalWeekly, scorecard]);
   useEffect(() => { saveScoreRef.current = saveScore; }, [saveScore]);
 
-  // Rounds that finished offline post when the game opens or the connection returns. Also
+  // Rounds and minigames that finished offline post when the game opens or the connection returns. Also
   // every 30 s: a dead server or a flaky signal never fires "online".
   useEffect(() => {
     if (postStatus !== "queued") queuedCourseRef.current = null; // another round is on: a late answer isn't about it
@@ -2537,8 +2541,10 @@ export function DiscGolfGame() {
       void flushPending(
         localStorage,
         { uid: user?.id, accountName, choice: readBoardChoice(localStorage), getToken: sessionToken },
-        (p, name, token) => (p.week != null && p.scores ? submitWeeklyScore(name, p.week, p.scores, token) : submitArcadeScore(name, p.strokes, p.course, token)),
+        (p, name, token) => (p.week != null && p.scores ? submitWeeklyScore(name, p.week, p.scores, token)
+          : p.strokes < 0 ? submitMiniScore(name, -p.strokes, p.course, token) : submitArcadeScore(name, p.strokes, p.course, token)),
       ).then((posted) => {
+        setMiniPost((m) => { const as = m?.status === "queued" && posted.get(m.course); return as ? { status: "posted", as } : m; });
         const as = queuedCourseRef.current && posted.get(queuedCourseRef.current);
         if (!as) return;
         setPostedAs(as); setSaved(true); setPostStatus(null);
@@ -4963,6 +4969,7 @@ export function DiscGolfGame() {
                 <button type="button" onClick={() => reaskBoardName((c) => void runMiniPost(miniResult, c, () => true))} className="text-[#36D7B7] font-semibold hover:underline">Post my scores</button>
               </p>
             )}
+            {miniPost?.status === "queued" && <p role="status" className="text-center text-gray-400 text-xs">No connection. This score posts by itself once you&apos;re back online.</p>}
             {miniPost?.status === "error" && !miniPost.reserved && <p className="text-center text-red-400 text-xs">{miniPost.error}</p>}
             <div className="flex flex-col gap-2 pt-1">
               <button type="button" onClick={() => startMini(miniResult.kind)} className={`${btn} w-full`}>↻ Play again</button>

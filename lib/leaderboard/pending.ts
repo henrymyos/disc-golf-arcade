@@ -10,6 +10,7 @@ const MAX_AGE_MS = 7 * 86_400_000;
 
 // `week` + `scores`: a Weekly Tour Stop card. `uid`: the account whose round it was (none:
 // a guest), so it only ever posts as them, even after someone else used this device.
+// A minigame's score is kept as a minus number, so the lowest is the best on every board.
 export type PendingPost = { course: string; strokes: number; uid?: string; at: number; week?: number; scores?: number[] };
 
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;

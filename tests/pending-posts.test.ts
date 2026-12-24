@@ -21,6 +21,11 @@ describe("rounds finished offline", () => {
     queuePost(s, post("olympus", 60, { at: now - 8 * 86_400_000 }));
     expect(courses(s)).toEqual(["daily-1:28"]);
   });
+  it("keeps the highest minigame score", () => {
+    const s = box();
+    for (const made of [4, 9, 6]) queuePost(s, post("putt", -made));
+    expect(courses(s)).toEqual(["putt:-9"]);
+  });
   it("says so when the browser can't keep one", () => {
     expect(queuePost({ ...box(), setItem: () => { throw new Error("full"); } }, post("daily-1", 30))).toBe(false);
   });
