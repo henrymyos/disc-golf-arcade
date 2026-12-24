@@ -12,14 +12,18 @@ const DAY_MS = 86_400_000;
 // 1970-01-04, day index 3 — so Central Sunday day indices are 3, 10, 17, … (≡3 mod 7).
 const FIRST_SUNDAY_DAY = 3;
 
+// Built once: making a formatter costs far more than using it, and the goals ask for
+// hundreds of dates each time the round history changes.
+const CLOCK = new Intl.DateTimeFormat("en-US", {
+  timeZone: TZ, hourCycle: "h23",
+  year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", second: "2-digit",
+});
+
 // The wall-clock offset of Central from UTC at `instant`, in ms (negative: −6h CST /
 // −5h CDT). Derived via Intl so daylight saving is handled without a tz database.
 function tzOffsetMs(instant: number): number {
-  const p = new Intl.DateTimeFormat("en-US", {
-    timeZone: TZ, hourCycle: "h23",
-    year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", second: "2-digit",
-  }).formatToParts(new Date(instant));
+  const p = CLOCK.formatToParts(new Date(instant));
   const f = (t: string) => Number(p.find((x) => x.type === t)!.value);
   const asUTC = Date.UTC(f("year"), f("month") - 1, f("day"), f("hour") % 24, f("minute"), f("second"));
   return asUTC - instant;
@@ -27,7 +31,7 @@ function tzOffsetMs(instant: number): number {
 
 // The civil date in Central at `instant`, as { y, m (0-based), d }.
 function centralYMD(instant: number): { y: number; m: number; d: number } {
-  const p = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(instant));
+  const p = CLOCK.formatToParts(new Date(instant));
   const f = (t: string) => Number(p.find((x) => x.type === t)!.value);
   return { y: f("year"), m: f("month") - 1, d: f("day") };
 }

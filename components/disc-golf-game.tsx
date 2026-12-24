@@ -708,7 +708,7 @@ export function DiscGolfGame() {
   // Title-screen navigation: a small hub so the menu isn't a wall of buttons.
   const [hub, setHub] = useState<"home" | "solo" | "online" | "challenge" | "practice" | "holePractice">("home");
   // How many challenge rewards (daily + weekly) are ready to claim (badged).
-  const claimableEvents = (() => {
+  const claimableEvents = useMemo(() => {
     const hist = history as EventRound[];
     const wk = centralWeekFromDay(today); // the Central week that contains today
     const dayRows = roundsThisDay(hist, today);
@@ -716,7 +716,7 @@ export function DiscGolfGame() {
     const dailyN = dailyChallenges(today).filter((c) => challengeDone(c, dayRows) && !owned.includes(dailyClaimKey(today, c.id))).length;
     const weeklyN = weeklyChallenges(wk).filter((c) => challengeDone(c, weekRows) && !owned.includes(eventClaimKey(wk, c.id))).length;
     return dailyN + weeklyN;
-  })();
+  }, [history, owned, today]);
 
   // Goals finished but not claimed before the day or week turned over pay out by
   // themselves, with a toast saying how much.
