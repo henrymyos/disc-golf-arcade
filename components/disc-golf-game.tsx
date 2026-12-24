@@ -2721,10 +2721,10 @@ export function DiscGolfGame() {
     return () => window.removeEventListener("keydown", onDown);
   }, [nextHole, selectDisc, throwDisc, openPauseMenu]);
 
-  // Back on Android closes the top panel, or pauses the round; from the Paused screen it
+  // Back on Android closes the top panel or the replay, or pauses the round; from the Paused screen it
   // leaves (the round resumes later), so Back never traps anyone here.
   useBackButton(() => {
-    if (screen === "playing" || screen === "holeComplete") return pauseMenu || replayView ? null : openPauseMenu;
+    if (screen === "playing" || screen === "holeComplete") return replayView ? endReplay : pauseMenu ? null : openPauseMenu;
     const close = topClose();
     return close ? () => close.click() : null;
   });

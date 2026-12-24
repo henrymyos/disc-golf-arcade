@@ -232,12 +232,23 @@ groups.back = async size => {
   check(await back() && await gone('[data-testid="passport-panel"]'), "Back closes the Passport");
   await waitText(p, "^2026 Pro Tour");
   check(!(await back()), "Back on the home screen is left to the browser");
+  // A lazy panel whose code arrives after the tap (no idle preload) mounts without the game re-rendering.
+  await p.evaluateOnNewDocument(() => { window.requestIdleCallback = () => 0; });
+  await p.reload();
+  await waitText(p, "^2026 Pro Tour").then(() => clickText(p, "^2026 Pro Tour"));
+  await p.waitForSelector('[data-testid="protour-panel"]', { timeout: T });
+  check(await back() && await gone('[data-testid="protour-panel"]'), "Back closes a panel that loaded late");
   await p.ctx.close();
   const q = await open(CHALLENGE, { ...size, touch: true });
   await startChallenge(q);
   const qBack = () => q.evaluate(() => window.__back());
   check(await qBack() && await waitDialog(q, "Paused", true).then(() => true, () => false), "Back in a round pauses it");
   check(!(await qBack()), "Back from the Paused screen is left to the browser");
+  await clickText(q, "^Continue$");
+  await q.evaluate(() => window.__dga.finish());
+  await waitText(q, "^▶ Watch replay$").then(() => clickText(q, "^▶ Watch replay$"));
+  await waitText(q, "^Skip hole ›$");
+  check(await qBack() && await waitText(q, "^▶ Watch replay$", 5000).then(() => true, () => false), "Back in a replay returns to the results");
   check(q.errors.length === 0, `0 console errors${q.errors.length ? ": " + q.errors.slice(0, 3).join(" | ") : ""}`);
   return q;
 };
