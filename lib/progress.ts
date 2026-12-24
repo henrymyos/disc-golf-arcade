@@ -231,11 +231,12 @@ export function readLocalProgress(): Progress {
 
 // Wipe this device's saved progress (device SETTINGS are kept). Used on sign-out
 // so the next "Play offline" / sign-up is a fresh account; the signed-out
-// account's data lives in the cloud, which logging back in restores.
+// account's data lives in the cloud, which logging back in restores. PENDING_KEY stays:
+// those scores exist nowhere else, and each one names the account it posts as.
 export function clearLocalProgress() {
   if (typeof localStorage === "undefined") return;
   const ghosts = Object.keys(localStorage).filter((k) => k.startsWith(GHOST_PREFIX));
-  for (const k of [...ghosts, BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, UPDATEDAT_KEY, LIFETIME_KEY, MASTERY_KEY, TOURBEST_KEY, GOLDSTAMPS_KEY, PENDING_KEY]) {
+  for (const k of [...ghosts, BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, UPDATEDAT_KEY, LIFETIME_KEY, MASTERY_KEY, TOURBEST_KEY, GOLDSTAMPS_KEY]) {
     try { localStorage.removeItem(k); } catch { /* ignore */ }
   }
 }

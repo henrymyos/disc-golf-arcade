@@ -626,10 +626,12 @@ groups.resume = async size => {
 groups.offpost = async size => {
   const p = await open("/", { ...size, storage: { "discgolf.boardname.v1": JSON.stringify({ kind: "name", name: "Verify" }) } });
   await p.evaluate(() => {
-    const real = window.fetch; window.__posts = 0;
+    const real = window.fetch, every = window.setInterval; window.__posts = 0;
+    window.setInterval = (f, ms, ...a) => { if (ms === 30_000) window.__retry = f; return every(f, ms, ...a); };
     window.fetch = (u, o) => {
       if (o?.method !== "POST" || !new Headers(o.headers).has("next-action")) return real(u, o);
       if (String(o.body).includes("Verify")) window.__posts++;
+      if (window.__server) return window.__server;
       return Promise.reject(new TypeError("Failed to fetch"));
     };
   });
@@ -640,6 +642,20 @@ groups.offpost = async size => {
   await new Promise(r => setTimeout(r, 1000));
   const { posts, kept } = await p.evaluate(() => ({ posts: window.__posts, kept: JSON.parse(localStorage.getItem("discgolf.pendingposts.v1") || "[]").length }));
   check(kept === 1 && posts > 0 && posts <= 3, `offline: the score is kept, not posted in a loop (${posts} tries, ${kept} kept)`);
+  // The server answers again with no "online" event: the timed retry posts it. A new round
+  // started before that answer lands is still unsaved, so it must post its own score.
+  await p.evaluate(() => {
+    window.__posts = 0;
+    window.__server = new Promise(r => { window.__answer = () => r(new Response('0:{"a":"$@1","f":"","b":"x"}\n1:{"ok":true,"name":"Verify"}\n', { headers: { "content-type": "text/x-component" } })); }).then(r => { window.__server = null; return r; });
+    window.__retry?.();
+  });
+  check(await p.waitForFunction(() => window.__posts === 1, { timeout: 5000 }).then(() => true, () => false), "offline: the kept score is tried again without an online event");
+  await clickText(p, "Play again$");
+  if (!check(await nextState(p).catch(() => "timeout") === "aim", "offline: a new round starts while it posts")) return p;
+  await p.evaluate(() => window.__answer());
+  check(await p.waitForFunction(() => !localStorage.getItem("discgolf.pendingposts.v1"), { timeout: 5000 }).then(() => true, () => false), "offline: the kept score posted");
+  await p.evaluate(() => window.__dga.finish(2));
+  check(await waitText(p, "^No connection\\. This score posts by itself", 10_000).then(() => true, () => false), "offline: the new round posts its own score, not marked saved by the old one");
   return p;
 };
 

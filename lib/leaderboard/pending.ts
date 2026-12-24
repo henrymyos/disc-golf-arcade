@@ -8,9 +8,9 @@ import { RESERVED_NAME_ERROR } from "./server-core";
 const MAX_PENDING = 20;
 const MAX_AGE_MS = 7 * 86_400_000;
 
-// `week` + `scores`: a Weekly Tour Stop card. `signedIn`: whose round it was, so an
-// account's score never posts under a guest name while the session is still loading.
-export type PendingPost = { course: string; strokes: number; signedIn: boolean; at: number; week?: number; scores?: number[] };
+// `week` + `scores`: a Weekly Tour Stop card. `uid`: the account whose round it was (none:
+// a guest), so it only ever posts as them, even after someone else used this device.
+export type PendingPost = { course: string; strokes: number; uid?: string; at: number; week?: number; scores?: number[] };
 
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
@@ -29,7 +29,7 @@ function write(storage: StorageLike, posts: PendingPost[]) {
 // False when the browser can't store it.
 export function queuePost(storage: StorageLike, post: PendingPost): boolean {
   const all = readPending(storage, post.at);
-  const same = (p: PendingPost) => p.course === post.course && p.signedIn === post.signedIn;
+  const same = (p: PendingPost) => p.course === post.course && p.uid === post.uid;
   if (all.some((p) => same(p) && p.strokes <= post.strokes)) return true;
   try { write(storage, [...all.filter((p) => !same(p)), post].slice(-MAX_PENDING)); return true; } catch { return false; }
 }
@@ -40,18 +40,18 @@ let flushing = false;
 // sign-in still loading) and keeps the rest; a score the server will never take is dropped.
 export async function flushPending(
   storage: StorageLike,
-  who: Who,
+  who: Omit<Who, "signedIn"> & { uid?: string },
   submit: (post: PendingPost, name: string, token: string | null) => SendResult,
 ): Promise<Map<string, string>> {
   const posted = new Map<string, string>();
   if (flushing) return posted;
   flushing = true;
   try {
-    for (const post of readPending(storage).filter((p) => p.signedIn === who.signedIn)) {
-      const out = await postRoundResult(post, who, (name, _s, _c, token) => submit(post, name, token));
+    for (const post of readPending(storage).filter((p) => p.uid === who.uid)) {
+      const out = await postRoundResult(post, { ...who, signedIn: !!who.uid }, (name, _s, _c, token) => submit(post, name, token));
       if (out.status === "posted") posted.set(post.course, out.as);
       else if (out.status !== "error" || !(/^Invalid|has closed/.test(out.error) || out.error === RESERVED_NAME_ERROR)) break;
-      write(storage, readPending(storage).filter((p) => !(p.course === post.course && p.at === post.at)));
+      write(storage, readPending(storage).filter((p) => !(p.course === post.course && p.uid === post.uid && p.at === post.at)));
     }
   } catch { /* still offline: they stay for the next try */ }
   finally { flushing = false; }
