@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushPending, queuePost, readPending, type PendingPost } from "../lib/leaderboard/pending";
+import { clearLocalProgress } from "../lib/progress";
 import { RESERVED_NAME_ERROR } from "../lib/leaderboard/server-core";
 
 const box = () => {
@@ -7,9 +8,11 @@ const box = () => {
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
 };
 const now = Date.now();
-const post = (course: string, strokes: number, more: Partial<PendingPost> = {}): PendingPost => ({ course, strokes, signedIn: false, at: now, ...more });
-const guest = { signedIn: false, accountName: "", choice: { kind: "name" as const, name: "Ann" }, getToken: async () => null };
+const post = (course: string, strokes: number, more: Partial<PendingPost> = {}): PendingPost => ({ course, strokes, at: now, ...more });
+const guest = { accountName: "", choice: { kind: "name" as const, name: "Ann" }, getToken: async () => null };
 const courses = (s: ReturnType<typeof box>) => readPending(s).map((p) => `${p.course}:${p.strokes}`);
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe("rounds finished offline", () => {
   it("keeps the best score per board and forgets week-old ones", () => {
@@ -47,8 +50,19 @@ describe("rounds finished offline", () => {
   });
   it("never posts an account's round as a guest", async () => {
     const s = box();
-    queuePost(s, post("daily-1", 28, { signedIn: true }));
+    queuePost(s, post("daily-1", 28, { uid: "a" }));
     expect((await flushPending(s, guest, async () => ({ ok: true }))).size).toBe(0);
     expect(courses(s)).toHaveLength(1);
+  });
+  it("keeps them through a sign-out, and each posts only as whoever played it", async () => {
+    const s = box(), sent: string[] = [];
+    vi.stubGlobal("localStorage", s);
+    queuePost(s, post("daily-1", 28, { uid: "a" })); queuePost(s, post("daily-1", 31));
+    clearLocalProgress();
+    const as = (uid: string) => ({ ...guest, uid, accountName: uid.toUpperCase(), getToken: async () => `token-${uid}` });
+    for (const who of [as("b"), guest, as("a")])
+      await flushPending(s, who, async (p, name, token) => { sent.push(`${name} ${p.strokes} ${token}`); return { ok: true }; });
+    expect(sent).toEqual(["Ann 31 null", "A 28 token-a"]);
+    expect(courses(s)).toEqual([]);
   });
 });

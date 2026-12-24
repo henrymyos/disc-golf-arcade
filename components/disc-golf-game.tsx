@@ -918,7 +918,7 @@ export function DiscGolfGame() {
     setEntryResolved(true);
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
-  const [user, setUser] = useState<{ email: string } | null>(null);
+  const [user, setUser] = useState<{ id: string; email: string } | null>(null);
   const userRef = useRef<{ email: string } | null>(null);
   useEffect(() => { userRef.current = user; }, [user]);
   // The signed-in session's access token, for posting scores under the account.
@@ -989,7 +989,7 @@ export function DiscGolfGame() {
     const onSession = async (sessUser: { id: string; email?: string } | null) => {
       if (!active) return;
       if (!sessUser) { setUser(null); return; }
-      setUser({ email: sessUser.email ?? "player" });
+      setUser({ id: sessUser.id, email: sessUser.email ?? "player" });
       mergedForRef.current = null; // merge again: another device may have saved since
       await pushCloud();
     };
@@ -2483,7 +2483,7 @@ export function DiscGolfGame() {
     setSaveErr(null);
     // No connection: keep the score and post it once there is one (effect below).
     const keep = (post: { course: string; strokes: number; week?: number; scores?: number[] }) => {
-      const kept = queuePost(localStorage, { ...post, signedIn: !!user, at: Date.now() });
+      const kept = queuePost(localStorage, { ...post, uid: user?.id, at: Date.now() });
       queuedCourseRef.current = post.course;
       if (kept) setPostStatus("queued"); else setSaveErr("No connection. Try again in a moment.");
     };
@@ -2527,20 +2527,28 @@ export function DiscGolfGame() {
   }, [saving, saved, user, profile.name, finalTotal, finalMode, finalSeed, finalPars, sessionToken, finalWeekly, scorecard]);
   useEffect(() => { saveScoreRef.current = saveScore; }, [saveScore]);
 
-  // Rounds that finished offline post when the game opens or the connection returns.
+  // Rounds that finished offline post when the game opens or the connection returns. Also
+  // every 30 s: a dead server or a flaky signal never fires "online".
   useEffect(() => {
-    const flush = () => void flushPending(
-      localStorage,
-      { signedIn: !!user, accountName: profileRef.current?.name ?? "", choice: readBoardChoice(localStorage), getToken: sessionToken },
-      (p, name, token) => (p.week != null && p.scores ? submitWeeklyScore(name, p.week, p.scores, token) : submitArcadeScore(name, p.strokes, p.course, token)),
-    ).then((posted) => {
-      const as = queuedCourseRef.current && posted.get(queuedCourseRef.current);
-      if (postStatus !== "queued" || !as) return;
-      setPostedAs(as); setSaved(true); setPostStatus(null);
-    });
-    if (navigator.onLine) flush();
+    if (postStatus !== "queued") queuedCourseRef.current = null; // another round is on: a late answer isn't about it
+    const flush = () => {
+      const accountName = profileRef.current?.name ?? "";
+      if (user && !accountName && mergedForRef.current !== user.id) return; // just signed in: the name is still on its way
+      void flushPending(
+        localStorage,
+        { uid: user?.id, accountName, choice: readBoardChoice(localStorage), getToken: sessionToken },
+        (p, name, token) => (p.week != null && p.scores ? submitWeeklyScore(name, p.week, p.scores, token) : submitArcadeScore(name, p.strokes, p.course, token)),
+      ).then((posted) => {
+        const as = queuedCourseRef.current && posted.get(queuedCourseRef.current);
+        if (!as) return;
+        setPostedAs(as); setSaved(true); setPostStatus(null);
+      });
+    };
+    const retry = () => { if (navigator.onLine) flush(); };
+    retry();
+    const timer = setInterval(retry, 30_000);
     window.addEventListener("online", flush);
-    return () => window.removeEventListener("online", flush);
+    return () => { clearInterval(timer); window.removeEventListener("online", flush); };
   }, [user, sessionToken, postStatus]);
 
   // Auto-save the round to the leaderboard when the results screen appears
