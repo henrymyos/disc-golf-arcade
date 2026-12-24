@@ -221,6 +221,27 @@ groups.mastery = async size => {
 // Tour Passport page: reached from the Pro Tour panel; grid fits (no horizontal
 // overflow), every cell >= 44 px, share renders offline; a save with old bests is
 // already stamped, and its milestones pay once.
+// Android's Back closes the panel on top or pauses the round instead of leaving the site.
+groups.back = async size => {
+  const p = await open("/", { ...size, touch: true });
+  const back = () => p.evaluate(() => window.__back());
+  const gone = sel => p.waitForFunction(s => !document.querySelector(s), { timeout: 10_000 }, sel).then(() => true, () => false);
+  await waitText(p, "^2026 Pro Tour").then(() => clickText(p, "^2026 Pro Tour"));
+  await waitText(p, "^📘 Passport$", 10_000).then(() => clickText(p, "^📘 Passport$"));
+  await p.waitForSelector('[data-testid="passport-panel"]', { timeout: 10_000 });
+  check(await back() && await gone('[data-testid="passport-panel"]'), "Back closes the Passport");
+  await waitText(p, "^2026 Pro Tour");
+  check(!(await back()), "Back on the home screen is left to the browser");
+  await p.ctx.close();
+  const q = await open(CHALLENGE, { ...size, touch: true });
+  await startChallenge(q);
+  const qBack = () => q.evaluate(() => window.__back());
+  check(await qBack() && await waitDialog(q, "Paused", true).then(() => true, () => false), "Back in a round pauses it");
+  check(!(await qBack()), "Back from the Paused screen is left to the browser");
+  check(q.errors.length === 0, `0 console errors${q.errors.length ? ": " + q.errors.slice(0, 3).join(" | ") : ""}`);
+  return q;
+};
+
 groups.passport = async size => {
   const p = await open("/", size);
   await waitText(p, "^2026 Pro Tour").then(() => clickText(p, "^2026 Pro Tour"));

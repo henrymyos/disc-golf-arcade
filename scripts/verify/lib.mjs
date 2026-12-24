@@ -126,10 +126,10 @@ export const supabaseWrites = []; // "METHOD url" of any write aimed at Supabase
 
 // A fresh incognito-style context per group: clean localStorage, dark mode, the
 // network locked to this machine, and an optional stubbed gamepad.
-export async function open(urlPath, { width, height, pad = false, firstVisit = false, storage = {} }) {
+export async function open(urlPath, { width, height, pad = false, touch = false, firstVisit = false, storage = {} }) {
   const ctx = await browser.createBrowserContext();
   const page = await ctx.newPage();
-  await page.setViewport({ width, height, deviceScaleFactor: 1, isMobile: width < 500, hasTouch: false });
+  await page.setViewport({ width, height, deviceScaleFactor: 1, isMobile: width < 500, hasTouch: touch });
   await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "dark" }]);
   const errors = [];
   page.on("pageerror", e => errors.push(String(e).split("\n")[0]));
@@ -165,6 +165,18 @@ export async function open(urlPath, { width, height, pad = false, firstVisit = f
         buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
       navigator.getGamepads = () => [pad];
       window.__pad = (i, down) => { pad.buttons[i] = { pressed: down, touched: down, value: down ? 1 : 0 }; };
+    });
+  }
+  if (touch) {
+    // Android's Back, as Chrome delivers it: a close request to the newest CloseWatcher.
+    // window.__back() is false when nothing is armed (Back would leave the site).
+    await page.evaluateOnNewDocument(() => {
+      const armed = [], Real = window.CloseWatcher;
+      window.CloseWatcher = class extends Real {
+        constructor() { super(); armed.push(this); this.addEventListener("close", () => armed.splice(armed.indexOf(this), 1)); }
+        destroy() { const i = armed.indexOf(this); if (i >= 0) armed.splice(i, 1); super.destroy(); }
+      };
+      window.__back = () => { const w = armed.at(-1); w?.requestClose(); return !!w; };
     });
   }
   await page.goto(BASE + urlPath, { waitUntil: "load", timeout: 120_000 });

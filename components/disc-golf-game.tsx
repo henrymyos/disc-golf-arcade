@@ -88,7 +88,8 @@ import { simFrame, FAST_FORWARD } from "@/lib/discgolf/sim";
 import { countLongMakes, roundStats, type RoundStats } from "@/lib/discgolf/stats";
 import { TIPS, claimTip, lieTips, type TipId } from "@/lib/discgolf/tips";
 import { keyAim, pullFor, KEY_AIM_START_POWER } from "@/lib/discgolf/keyAim";
-import { padKeys, padPresses, cycleBag, spatialNext, menuLayer, MENU_FOCUSABLE, MENU_CLOSE, tabWrap } from "@/lib/discgolf/gamepad";
+import { padKeys, padPresses, cycleBag, spatialNext, menuLayer, MENU_FOCUSABLE, topClose, tabWrap } from "@/lib/discgolf/gamepad";
+import { useBackButton } from "./game/useBackButton";
 import { weeklyStopForRound, timeLeftLabel, type WeeklyStop } from "@/lib/discgolf/weekly";
 import { WeeklyStopCard, useMinuteClock } from "./menu/WeeklyStopCard";
 import { track } from "@/lib/counters";
@@ -2681,7 +2682,7 @@ export function DiscGolfGame() {
       // Only swallow Space/Enter/arrows mid-round. On the menus they stay native,
       // so a focused button activates and the menu scrolls (Space used to start
       // a surprise round from the title hub instead).
-      if (!inRound && e.key === "Escape") { const layer = menuLayer(document); if (layer !== document.body) layer.querySelector<HTMLElement>(MENU_CLOSE)?.click(); }
+      if (!inRound && e.key === "Escape") topClose()?.click();
       if (inRound && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " ", "Enter"].includes(e.key)) e.preventDefault();
       // Arrow keys aim like a drag (the first press starts from half power and the
       // auto-aim); Space/Enter throws, Escape cancels.
@@ -2719,6 +2720,14 @@ export function DiscGolfGame() {
     window.addEventListener("keydown", onDown);
     return () => window.removeEventListener("keydown", onDown);
   }, [nextHole, selectDisc, throwDisc, openPauseMenu]);
+
+  // Back on Android closes the top panel, or pauses the round; from the Paused screen it
+  // leaves (the round resumes later), so Back never traps anyone here.
+  useBackButton(() => {
+    if (screen === "playing" || screen === "holeComplete") return pauseMenu || replayView ? null : openPauseMenu;
+    const close = topClose();
+    return close ? () => close.click() : null;
+  });
 
   // Gamepad: replay the pad as the keys the keydown handler above reads. Polls only
   // while a pad is connected (Chrome reports one after its first button press).
