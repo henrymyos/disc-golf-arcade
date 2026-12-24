@@ -67,14 +67,17 @@ export async function postScore({ signedIn, accountName, choice, getToken, send 
 export type Who = { signedIn: boolean; accountName: string; choice: BoardChoice | null; getToken: () => Promise<string | null> };
 export type SendResult = Promise<{ ok: boolean; error?: string; name?: string }>;
 
+type MiniResult = { kind: "putt" | "target"; makes: number; points: number };
+export const miniScore = (r: MiniResult) => (r.kind === "putt" ? r.makes : r.points);
+
 // A finished Putting / Accuracy run → its mini board (putts made / points).
 // A 0 posts nothing and never asks for a name.
 export function postMiniResult(
-  result: { kind: "putt" | "target"; makes: number; points: number },
+  result: MiniResult,
   who: Who,
   submitMini: (name: string, score: number, kind: string, token: string | null) => SendResult,
 ): Promise<PostOutcome> {
-  const score = result.kind === "putt" ? result.makes : result.points;
+  const score = miniScore(result);
   if (score <= 0) return Promise.resolve({ status: "empty" });
   return postScore({ ...who, send: (name, token) => submitMini(name, score, result.kind, token) });
 }

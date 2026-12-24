@@ -667,6 +667,34 @@ groups.offpost = async size => {
   return p;
 };
 
+// A Putting score finished without a connection is kept and posts itself (as minus the putts made).
+groups.offmini = async size => {
+  const p = await open("/", { ...size, storage: { "discgolf.boardname.v1": JSON.stringify({ kind: "name", name: "Verify" }) } });
+  await p.evaluate(() => {
+    const real = window.fetch, every = window.setInterval; window.__sent = [];
+    window.setInterval = (f, ms, ...a) => { if (ms === 30_000) window.__retry = f; return every(f, ms, ...a); };
+    window.fetch = (u, o) => {
+      if (o?.method !== "POST" || !new Headers(o.headers).has("next-action")) return real(u, o);
+      if (!window.__up) return Promise.reject(new TypeError("Failed to fetch"));
+      if (String(o.body).includes("Verify")) window.__sent.push(String(o.body));
+      return Promise.resolve(new Response('0:{"a":"$@1","f":"","b":"x"}\n1:{"ok":true,"name":"Verify"}\n', { headers: { "content-type": "text/x-component" } }));
+    };
+  });
+  for (const t of ["^Practice", "^Putting$"]) { await waitText(p, t); await clickText(p, t); }
+  if (!check(await nextState(p).catch(() => "timeout") === "aim", "offline mini: Putting starts")) return p;
+  await planAndThrow(p); // sink the first, then putt the wrong way: one miss ends it
+  if (!check(await nextState(p).catch(() => "timeout") === "aim", "offline mini: the first putt drops")) return p;
+  await p.evaluate(() => { const d = window.__dga, s = d.plan(); d.throw(s.angle + Math.PI, s.power); });
+  check(await waitText(p, "^No connection\\. This score posts by itself", 15_000).then(() => true, () => false), "offline mini: the results say the score posts later");
+  const kept = await p.evaluate(() => JSON.parse(localStorage.getItem("discgolf.pendingposts.v1") || "[]").map(k => `${k.course}:${k.strokes}`).join());
+  check(kept === "putt:-1", `offline mini: the score is kept (${kept})`);
+  await p.evaluate(() => { window.__up = true; window.__retry?.(); });
+  check(await waitText(p, "^Posted as Verify").then(() => true, () => false), "offline mini: it posts by itself and the card says so");
+  const sent = await p.evaluate(() => ({ sent: window.__sent, left: localStorage.getItem("discgolf.pendingposts.v1") }));
+  check(sent.sent.length === 1 && /"Verify",1,"putt"/.test(sent.sent[0]) && !sent.left, `offline mini: sent once, as 1 putt made (${sent.sent})`);
+  return p;
+};
+
 // Weekly Tour Stop: the home card plays this week's course; its results show the
 // weekly board (top 10 + time left); Leaderboards opens on it. Supabase is dead
 // here, so the board is empty and nothing posts (Skip at the name prompt).
