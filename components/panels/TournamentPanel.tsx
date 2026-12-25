@@ -30,7 +30,7 @@ export function TournamentPanel({ tournaments, active, bests, onStart, onAbandon
       <div className="absolute inset-0 z-20 bg-[#0f1117]/95 backdrop-blur-sm rounded-lg flex flex-col">
         <div className="w-full max-w-sm mx-auto flex flex-col h-full px-4 pt-[max(env(safe-area-inset-top),1rem)] pb-[max(env(safe-area-inset-bottom),1rem)] text-left">
           <div className="flex items-center justify-between gap-2 shrink-0">
-            <h2 className="text-white font-black text-lg truncate">{def.name}</h2>
+            <h2 className="text-white font-black text-lg leading-tight">{def.name}</h2>
             <div className="flex items-center gap-2 shrink-0">
               <DiffStars n={tournStarDifficulty(def)} />
               <button type="button" onClick={onClose} aria-label="Close" className="w-11 h-11 -my-2 -mr-3 text-gray-400 hover:text-white text-2xl leading-none">×</button>
@@ -65,7 +65,7 @@ export function TournamentPanel({ tournaments, active, bests, onStart, onAbandon
                   {standings.map((row, i) => (
                     <tr key={row.name} className={`${row.you ? "bg-[#36D7B7]/10 text-[#36D7B7] font-bold" : "text-gray-300"} ${i ? "border-t border-white/5" : ""} ${row.cut ? "opacity-50" : ""}`}>
                       <td className="pl-3 py-1">{row.cut ? "—" : i + 1}</td>
-                      <td className="truncate max-w-[110px]">{row.name}{row.cut ? " (cut)" : ""}</td>
+                      <td className="pr-2">{row.name}{row.cut ? " (cut)" : ""}</td>
                       {cols.map((r) => <td key={r} className="text-right pr-1 font-mono">{row.rounds[r] ?? ""}</td>)}
                       <td className="text-right pr-3 font-mono font-bold">{row.total || ""}</td>
                     </tr>
@@ -115,20 +115,20 @@ export function TournamentPanel({ tournaments, active, bests, onStart, onAbandon
                 style={medal ? { borderColor: medal.color, boxShadow: `0 0 12px -4px ${medal.color}` } : undefined}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <span className="text-white font-bold text-sm truncate pt-0.5">{d.name}</span>
+                  <span className="text-white font-bold text-sm pt-0.5">{d.name}</span>
                   <div className="shrink-0 text-right">
                     <DiffStars n={tournStarDifficulty(d)} />
                     <span className="block text-gray-500 text-[10px] mt-0.5">{d.rounds.length} rounds</span>
                   </div>
                 </div>
-                <p className="text-gray-500 text-[11px] mt-0.5 truncate">{d.venues}</p>
+                <p className="text-gray-500 text-[11px] mt-0.5">{d.venues}</p>
                 <div className="flex items-center justify-between mt-2.5">
                   <span className="text-[11px] text-gray-400">
                     {best
                       ? <>{medal ? medal.emoji : "🏅"} Best <span className="font-bold" style={{ color: medal?.color ?? "#f5d24a" }}>{ordinal(best)}</span> <span className="text-gray-500">of {TOURN_FIELD}</span></>
                       : "Not played yet"}
                   </span>
-                  <button type="button" onClick={() => onStart(d)} className="shrink-0 rounded-lg bg-[#36D7B7] hover:bg-[#2ec2a6] text-[#0f1117] text-sm font-bold px-5 py-1.5 transition">Play</button>
+                  <button type="button" onClick={() => onStart(d)} className="shrink-0 rounded-lg bg-[#36D7B7] hover:bg-[#2ec2a6] text-[#0f1117] text-sm font-bold px-5 min-h-11 transition">Play</button>
                 </div>
               </div>
             );

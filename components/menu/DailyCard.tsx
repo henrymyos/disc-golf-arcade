@@ -55,7 +55,7 @@ export function DailyCard({ stars, best, streak, onPlay, reward, goal }: {
         )}
         {goal && (
           <div role="group" className="min-w-0 flex-1 flex flex-col justify-center text-left" aria-label="Next goal">
-            <p className="text-white text-xs font-bold leading-tight truncate" title={`Next goal: ${goal.title}`}>
+            <p className="text-white text-xs font-bold leading-tight" title={`Next goal: ${goal.title}`}>
               <span aria-hidden>{goal.emoji} </span>{goal.title}
             </p>
             <div className="mt-1 h-1.5 rounded bg-white/10 overflow-hidden" role="progressbar" aria-label={`${goal.title}: progress`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>

@@ -19,7 +19,7 @@ describe("home Daily board", () => {
     expect(html).toMatch(/<button[^>]*min-h-11[^>]*>Full Daily board ›<\/button>/);
   });
   it("Full Daily board opens the Leaderboards panel on the Daily, otherwise the weekly board", () => {
-    const daily = renderToStaticMarkup(h(LeaderboardPanel, { onClose: () => {}, initialDaily: true }));
+    const daily = renderToStaticMarkup(h(LeaderboardPanel, { onClose: () => {}, initial: "daily" }));
     const plain = renderToStaticMarkup(h(LeaderboardPanel, { onClose: () => {} }));
     expect(daily).toContain("Today&#x27;s course");
     expect(plain).not.toContain("Today&#x27;s course");

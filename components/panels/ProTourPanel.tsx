@@ -5,6 +5,7 @@ import { courseStars, proTourCourseById } from "@/lib/discgolf/engine";
 import { builtCourses, stopSummary } from "@/lib/discgolf/protour/stopSummary";
 import { SEASON_2026, type ProStop, type ProTier } from "@/lib/discgolf/protour/season2026";
 import { roundLayout } from "@/lib/discgolf/layout";
+import { useSaved } from "./useSaved";
 
 // "2026 Pro Tour": the real season, stop by stop, playable stops only. Courses play
 // as full rounds only, with no hole list or single holes (Henry 2026-12-16, 12-23).
@@ -44,13 +45,13 @@ function StopCard({ s, bests, active, onOpen }: { s: ProStop; bests: Record<numb
       </div>
       <div className="flex items-end justify-between gap-2 mt-0.5">
         <div className="min-w-0">
-          <span className="block text-white font-bold text-sm truncate" data-testid="pt-event">{s.event}</span>
-          <span className="block text-gray-400 text-[11px] truncate">{where} · {s.city}</span>
+          <span className="block text-white font-bold text-sm" data-testid="pt-event">{s.event}</span>
+          <span className="block text-gray-400 text-[11px] leading-snug">{where} · {s.city}</span>
         </div>
         <div className="shrink-0 text-right">
           <Stars n={sum.best?.stars ?? 0} />
           <span className="block text-[10px] text-gray-500 mt-0.5">{sum.best ? <>Best <b className="text-[#36D7B7]">{sum.best.best}</b> ({over(sum.best.best - sum.best.course.par)})</> : "Not played"}</span>
-          {sum.best && sum.bestNamed && <span className="block text-[10px] text-gray-500 truncate max-w-[9rem]" data-testid="pt-best-course">{sum.best.course.course.name}</span>}
+          {sum.best && sum.bestNamed && <span className="block text-[10px] text-gray-500 max-w-[9rem]" data-testid="pt-best-course">{sum.best.course.course.name}</span>}
         </div>
       </div>
     </>
@@ -77,15 +78,15 @@ function CourseDetail({ s, courseId, setCourseId, bests, onBack, onPlay }: {
   return (
     <div className="flex flex-col h-full min-h-0 overflow-y-auto">
       <div className="shrink-0">
-        {onBack && <button type="button" onClick={onBack} className="text-[#36D7B7] text-sm font-bold hover:underline">‹ Season</button>}
-        <p className={`text-gray-400 text-[10px] font-bold uppercase tracking-wide ${onBack ? "mt-2" : ""}`}>Stop {s.stop} · {s.dates} · {s.event}</p>
+        {onBack && <button type="button" onClick={onBack} className="min-h-11 pr-4 -mt-2 text-[#36D7B7] text-sm font-bold hover:underline">‹ Season</button>}
+        <p className="text-gray-400 text-[10px] font-bold uppercase tracking-wide">Stop {s.stop} · {s.dates} · {s.event}</p>
         <h3 className="text-white font-black text-xl leading-tight">{c.course.name}</h3>
         <p className="text-gray-400 text-[11px]">{c.course.city} · {c.course.layoutLabel}</p>
         {s.courses.length > 1 && (
           <div className="flex gap-1 bg-[#1a1d23] border border-white/10 rounded-lg p-1 mt-2" role="group" aria-label="Course">
             {s.courses.map((x) => (
               <button key={x.id} type="button" aria-pressed={x.id === c.course.id} onClick={() => setCourseId(x.id)}
-                className={`flex-1 rounded-md px-2 py-1.5 text-[11px] font-bold transition ${x.id === c.course.id ? "bg-[#36D7B7] text-[#0f1117]" : "text-gray-300 hover:text-white"}`}>
+                className={`flex-1 rounded-md px-2 min-h-11 text-[11px] font-bold transition ${x.id === c.course.id ? "bg-[#36D7B7] text-[#0f1117]" : "text-gray-300 hover:text-white"}`}>
                 {x.name}
               </button>
             ))}
@@ -99,7 +100,7 @@ function CourseDetail({ s, courseId, setCourseId, bests, onBack, onPlay }: {
           <span className={chip}>{best != null ? <>Best <b className="text-[#36D7B7]">{best}</b> ({over(best - c.par)})</> : "Not played"} <Stars n={courseStars(best, c.par)} /></span>
         </div>
       </div>
-      <button type="button" onClick={() => onPlay(c.seed)} className="shrink-0 mt-4 w-full rounded-lg bg-[#36D7B7] hover:bg-[#2ec2a6] text-[#0f1117] font-black py-2.5 transition">Play 18</button>
+      <button type="button" onClick={() => onPlay(c.seed)} className="shrink-0 mt-4 w-full rounded-lg bg-[#36D7B7] hover:bg-[#2ec2a6] text-[#0f1117] font-black min-h-11 transition">Play 18</button>
       <p className="text-gray-500 text-[10px] pt-2 leading-snug">
         Pars and lengths from the {s.event} caddie book; holes hand-drawn in the game&apos;s style. Mandatory routes aren&apos;t enforced yet.
       </p>
@@ -114,7 +115,7 @@ export function ProTourPanel({ bests, initial, onPassport, onClose, onPlay }: {
   onClose: () => void;
   onPlay: (seed: number) => void;
 }) {
-  const [filter, setFilter] = useState<"all" | "majors">("all");
+  const [filter, setFilter] = useSaved("protour", ["all", "majors"]);
   const [open, setOpen] = useState<{ stop: number; courseId: string } | null>(initial);
   const [wide, setWide] = useState(false);
   useEffect(() => {
@@ -137,7 +138,7 @@ export function ProTourPanel({ bests, initial, onPassport, onClose, onPlay }: {
   // Desktop opens the first stop on the right so the pane is never empty.
   const shown = open ?? (wide ? { stop: SEASON_2026[0].stop, courseId: SEASON_2026[0].courses[0].id } : null);
   const shownStop = shown ? SEASON_2026.find((s) => s.stop === shown.stop) : undefined;
-  const seg = (on: boolean) => `flex-1 rounded-md px-2 py-1.5 text-xs font-bold transition ${on ? "bg-[#36D7B7] text-[#0f1117]" : "text-gray-400 hover:text-white"}`;
+  const seg = (on: boolean) => `flex-1 rounded-md px-2 min-h-11 text-xs font-bold transition ${on ? "bg-[#36D7B7] text-[#0f1117]" : "text-gray-400 hover:text-white"}`;
 
   const list = (
     <div className="flex flex-col h-full min-h-0">

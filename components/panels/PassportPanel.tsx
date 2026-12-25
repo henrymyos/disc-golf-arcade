@@ -82,8 +82,8 @@ function Cell({ c, onOpen }: { c: PassportCell; onOpen: (stop: number, courseId:
       <span className={`mx-auto flex h-10 w-10 items-center justify-center rounded-full border-2 text-lg font-black ${stamp}`} aria-hidden>
         {c.gold ? "★" : c.stamped ? "✓" : c.stop}
       </span>
-      <span className="mt-1 block text-xs font-bold leading-tight text-white line-clamp-3">{c.name}</span>
-      <span className="block text-xs leading-tight text-gray-400 truncate">{c.city}</span>
+      <span className="mt-1 block text-xs font-bold leading-tight text-white">{c.name}</span>
+      <span className="block text-xs leading-tight text-gray-400">{c.city}</span>
       {c.stamped && (
         <span className="block text-xs leading-tight">
           <span className="text-[#f5d24a]">{"★".repeat(c.stars)}</span><span className="text-white/15">{"★".repeat(3 - c.stars)}</span>

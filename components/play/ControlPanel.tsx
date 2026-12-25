@@ -17,6 +17,8 @@ export function ControlPanel({ side, activeBag, discIndex, onSelectDisc, release
   onThrowStyle: (s: "BH" | "FH") => void;
   onMenu: () => void;
 }) {
+  // Taller tap areas without a taller panel: the board above keeps every pixel.
+  const tall = "relative after:absolute after:inset-x-0 after:-inset-y-2 after:content-['']";
   const selectDisc = onSelectDisc, setRelease = onRelease, setThrowStyle = onThrowStyle;
   return (
     <div
@@ -32,7 +34,7 @@ export function ControlPanel({ side, activeBag, discIndex, onSelectDisc, release
             {`${ADV_DISCS[discIndex]?.brand ?? ""} ${ADV_DISCS[discIndex]?.name ?? ""}`}
           </span>
         </div>
-        <div className="flex gap-1.5 -mx-1 px-1" data-tut="disc">
+        <div className={`flex gap-1.5 -mx-1 px-1 ${side ? "flex-wrap" : ""}`} data-tut="disc">
           {activeBag.map((key) => {
             const d = discByKey(key);
             if (!d) return null;
@@ -43,12 +45,12 @@ export function ControlPanel({ side, activeBag, discIndex, onSelectDisc, release
               type="button"
               onClick={() => selectDisc(i)}
               title={`${d.brand} ${d.name}`}
-              className={`flex-1 min-w-0 rounded-lg border px-1.5 py-2 flex items-center justify-center gap-1 transition ${
+              className={`relative after:absolute after:inset-x-0 after:-inset-y-1 after:content-[''] flex-1 ${side ? "basis-[30%]" : ""} min-w-0 rounded-lg border px-0.5 py-1.5 flex flex-col items-center justify-center gap-1 transition ${
                 i === discIndex ? "border-[#36D7B7]/70 bg-[#36D7B7]/10" : "border-white/10 hover:border-white/25 bg-white/[0.02]"
               }`}
             >
               <span className="w-2 h-2 rounded-full shrink-0" style={{ background: d.color }} />
-              <span className={`min-w-0 truncate text-[11px] font-bold ${i === discIndex ? "text-white" : "text-gray-300"}`}>{d.name}</span>
+              <span className={`${d.name.length > 9 ? "text-[10px]" : "text-[11px]"} leading-none tracking-tight font-bold ${i === discIndex ? "text-white" : "text-gray-300"}`}>{d.name}</span>
             </button>
             );
           })}
@@ -68,7 +70,7 @@ export function ControlPanel({ side, activeBag, discIndex, onSelectDisc, release
                 type="button"
                 onClick={() => setRelease(r.key)}
                 aria-pressed={release === r.key}
-                className={`flex-1 rounded-md ${side ? "px-1 whitespace-nowrap" : "px-2"} py-1.5 text-xs font-bold transition ${
+                className={`${tall} flex-1 rounded-md ${side ? "px-1 whitespace-nowrap" : "px-2"} py-1.5 text-xs font-bold transition ${
                   release === r.key ? "bg-[#e0923b] text-[#0f1117] shadow" : "text-gray-400 hover:text-white"
                 }`}
               >
@@ -91,7 +93,7 @@ export function ControlPanel({ side, activeBag, discIndex, onSelectDisc, release
                 type="button"
                 onClick={() => setThrowStyle(s.key)}
                 aria-pressed={throwStyle === s.key}
-                className={`flex-1 rounded-md ${side ? "px-1 whitespace-nowrap" : "px-2"} py-1.5 text-xs font-bold transition ${
+                className={`${tall} flex-1 rounded-md ${side ? "px-1 whitespace-nowrap" : "px-2"} py-1.5 text-xs font-bold transition ${
                   throwStyle === s.key ? "bg-[#36D7B7] text-[#0f1117] shadow" : "text-gray-400 hover:text-white"
                 }`}
               >
@@ -104,7 +106,7 @@ export function ControlPanel({ side, activeBag, discIndex, onSelectDisc, release
             type="button"
             onClick={onMenu}
             aria-label="Menu"
-            className="shrink-0 w-10 h-[34px] flex items-center justify-center bg-[#0f1117] border border-white/10 hover:border-white/25 text-white rounded-lg active:bg-white/10 transition"
+            className="relative after:absolute after:-inset-x-0.5 after:-inset-y-1.5 after:content-[''] shrink-0 w-10 h-[34px] flex items-center justify-center bg-[#0f1117] border border-white/10 hover:border-white/25 text-white rounded-lg active:bg-white/10 transition"
           >
             ☰
           </button>}

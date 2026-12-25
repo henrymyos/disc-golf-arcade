@@ -7,12 +7,14 @@ import type { ArcadeScore } from "@/lib/arcade-types";
 import { TOTAL_PAR, WINTHROP_PAR, OLYMPUS_PAR, dailySeed, buildRound } from "@/lib/discgolf/engine";
 import { TOUR_COURSE_INFOS } from "../game/courses";
 import { StyledDropdown, boardNote, type BoardRows } from "./ui";
+import { useSaved } from "./useSaved";
 import { useMinuteClock } from "../menu/WeeklyStopCard";
 
 
 // Browse the global (Supabase) leaderboard for any course from the title
 // screen. The Weekly Tour Stop and the Daily reset; the fixed courses are all-time.
-export function LeaderboardPanel({ onClose, initialDaily = false }: { onClose: () => void; initialDaily?: boolean }) {
+// Opens on the board you last picked here, unless the button names one (`initial`).
+export function LeaderboardPanel({ onClose, initial }: { onClose: () => void; initial?: "daily" | "weekly" }) {
   // Daily first, then the two fixed venues, then every pro-tour course on the app.
   type Board = { label: string; courseKey: string; par: number; daily?: boolean; week?: number; end?: number };
   const [boards] = useState<Board[]>(() => {
@@ -28,7 +30,10 @@ export function LeaderboardPanel({ onClose, initialDaily = false }: { onClose: (
       ...TOUR_COURSE_INFOS.map((c) => ({ label: c.name, courseKey: `tour-${c.seed}`, par: c.par })),
     ];
   });
-  const [pick, setPick] = useState<Board>(() => (initialDaily && boards.find((b) => b.daily)) || boards[0]);
+  // The weekly and Daily keys change with the date, so those two are remembered by name.
+  const nameOf = (b: Board) => (b.week != null ? "weekly" : b.daily ? "daily" : b.courseKey);
+  const [saved, save] = useSaved<string>("board", boards.map(nameOf));
+  const [pick, setPick] = useState<Board>(() => boards.find((b) => nameOf(b) === (initial ?? saved)) ?? boards[0]);
   const [rows, setRows] = useState<BoardRows>(null);
   // Last week's Tour Stop winner, shown under the weekly board.
   const [lastWinner, setLastWinner] = useState<{ row: ArcadeScore; name: string; par: number } | null>(null);
@@ -58,7 +63,7 @@ export function LeaderboardPanel({ onClose, initialDaily = false }: { onClose: (
           icon="🏆"
           ariaLabel="Choose a leaderboard"
           value={pick.courseKey}
-          onChange={(key) => { const b = boards.find((x) => x.courseKey === key); if (b) setPick(b); }}
+          onChange={(key) => { const b = boards.find((x) => x.courseKey === key); if (b) { setPick(b); save(nameOf(b)); } }}
           options={boards.map((b) => ({ key: b.courseKey, label: b.label, group: b.courseKey.startsWith("tour-") ? "Pro Tour" : undefined }))}
         />
         <p className="text-gray-500 text-[11px]">

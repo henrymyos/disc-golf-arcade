@@ -32,7 +32,7 @@ import {
   dailyChallenges, weeklyChallenges, roundsThisDay, roundsThisWeek, challengeDone, dailyClaimKey, eventClaimKey, missedClaims, countPutterBirdies, type EventRound,
 } from "@/lib/discgolf/events";
 import {
-  W, H, DISC_R, CATCH_R, MAX_DRAG, CANCEL_R, CANCEL_POWER, HOLES, leaderboardCourse, TOURN_KEY, TOURNAMENTS, tournDef, tournRoundPlayHoles, tournPlace, tournFieldRound, tournLiveStandings, ACHIEVEMENTS, earnedAchievements, achievementReward, scoreLabel, STRAIGHT_SPEED_MUL, releaseSpeedMul, ADV_DISCS, levelUpChoices, validDiscIndex, DEFAULT_DISC_INDEX, BAG_MAX, discIndexByKey, unlockedDiscKeys, reconcileBag, tourVenue, isProTourSeed, proTourCourseBySeed, loadProTour, needsProTour, aimAt, camXFor, buildTournGhosts, buildRacerGhosts, ghostPosAt, AudioEngine, dailySeed, dailyStarThresholds, dailyStarsEarned, buildRound, withWindMph, elevAt, vibrate, pxToFeet, distBetween, autoDiscIndex, windAlong, resolvePenalty, isTeeLie, catchRFor, treesAtLie, stepFlight, type Vec, type Hole, type Mode, type Tournament, type TournLiveRow, type Achievement, type FlightPath, type Release, type Flight, type GhostState,
+  W, H, DISC_R, CATCH_R, MAX_DRAG, CANCEL_R, CANCEL_POWER, HOLES, leaderboardCourse, TOURN_KEY, TOURNAMENTS, tournDef, tournRoundPlayHoles, tournPlace, tournFieldRound, tournLiveStandings, ACHIEVEMENTS, earnedAchievements, achievementReward, scoreLabel, STRAIGHT_SPEED_MUL, releaseSpeedMul, ADV_DISCS, levelUpChoices, validDiscIndex, DEFAULT_DISC_INDEX, BAG_MAX, discByKey, discIndexByKey, unlockedDiscKeys, reconcileBag, tourVenue, isProTourSeed, proTourCourseBySeed, loadProTour, needsProTour, aimAt, camXFor, buildTournGhosts, buildRacerGhosts, ghostPosAt, AudioEngine, dailySeed, dailyStarThresholds, dailyStarsEarned, buildRound, withWindMph, elevAt, vibrate, pxToFeet, distBetween, autoDiscIndex, windAlong, resolvePenalty, isTeeLie, catchRFor, treesAtLie, stepFlight, type Vec, type Hole, type Mode, type Tournament, type TournLiveRow, type Achievement, type FlightPath, type Release, type Flight, type GhostState,
 } from "@/lib/discgolf/engine";
 import { parseChallenge, challengeParam, isChallengeTourSeed } from "@/lib/discgolf/challenge";
 import { cleanName } from "@/lib/leaderboard/server-core";
@@ -74,6 +74,7 @@ import { ChallengesPanel } from "./panels/ChallengesPanel";
 import { SettingsPanel } from "./panels/SettingsPanel";
 import { AttractBackdrop } from "./menu/AttractBackdrop";
 import { DailyCard } from "./menu/DailyCard";
+import { UndoToast, type Undo } from "./menu/UndoToast";
 import { DailyBoardPreview, WeeklyBoardPreview, useWideMenu } from "./menu/WeeklyBoardPreview";
 import { SupportLink, SupportNudge } from "./support/Support";
 import { UtilityRow } from "./menu/UtilityRow";
@@ -238,9 +239,16 @@ export function DiscGolfGame() {
   // Hole Practice wind pick (mph, null = the course's own wind), reused by Retry hole.
   const practiceWindRef = useRef<number | null>(null);
   const [statsOpen, setStatsOpen] = useState(false);
-  const [boardsOpen, setBoardsOpen] = useState<boolean | "daily">(false); // "daily" opens on the Daily board
+  const [boardsOpen, setBoardsOpen] = useState<boolean | "daily" | "weekly">(false); // a name opens that board, true the one picked last
   const [coursesOpen, setCoursesOpen] = useState(false);
   const [proTourOpen, setProTourOpen] = useState(false);
+  // The last thing you can take back, for 5 s and only on the screen it was offered on.
+  const [undo, setUndo] = useState<Undo | null>(null);
+  useEffect(() => {
+    if (!undo) return;
+    const id = window.setTimeout(() => setUndo(null), undo.on === screen ? 5000 : 0);
+    return () => window.clearTimeout(id);
+  }, [undo, screen]);
   const [pauseMenu, setPauseMenu] = useState<RoundMenu | null>(null); // in-round menu (restart / sim / home / continue)
   const [tournamentOpen, setTournamentOpen] = useState(false);
   const [tournament, setTournament] = useState<Tournament | null>(null);
@@ -304,12 +312,22 @@ export function DiscGolfGame() {
   }, []);
   // Delete a save from the picker (or via Abandon in the hub).
   const deleteCareerSlot = useCallback((slot: number) => {
-    const next = careersRef.current.slice();
-    next[slot] = null;
-    careersRef.current = next;
-    setCareers(next);
-    try { localStorage.setItem(CAREERS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
-  }, []);
+    const put = (at: number, c: Career | null) => {
+      const next = careersRef.current.slice();
+      next[at] = c;
+      careersRef.current = next;
+      setCareers(next);
+      try { localStorage.setItem(CAREERS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+    };
+    const gone = careersRef.current[slot];
+    put(slot, null);
+    if (gone) setUndo({ text: `Deleted ${gone.name}`, on: "title", run: () => {
+      const at = careersRef.current[slot] ? careersRef.current.findIndex((c) => !c) : slot; // a new career may have taken the slot
+      if (at < 0) return;
+      put(at, gone);
+      if (careerSlotRef.current === at) openCareerSlot(at);
+    } });
+  }, [openCareerSlot]);
 
   // ── Online Friendly Challenge lobby (Supabase Realtime) ──
   const [lobby, setLobby] = useState<{ code: string; isHost: boolean; mode: Mode; seed?: number; courseKey: string; courseLabel: string } | null>(null);
@@ -555,7 +573,13 @@ export function DiscGolfGame() {
   }, [setBagDiscs]);
   const removeFromBag = useCallback((key: string) => {
     if (bagRef.current.length <= 1) return; // never empty the bag
+    const at = bagRef.current.indexOf(key);
+    if (at < 0) return;
     setBagDiscs(bagRef.current.filter((k) => k !== key));
+    setUndo({ text: `${discByKey(key)?.name ?? "Disc"} is out of your bag`, on: "title", run: () => {
+      const cur = bagRef.current;
+      if (!cur.includes(key) && cur.length < BAG_MAX) setBagDiscs([...cur.slice(0, at), key, ...cur.slice(at)]);
+    } });
   }, [setBagDiscs]);
   // Reorder a disc within the bag (dir -1 = up/earlier, +1 = down/later). The
   // order sets the rack layout and the 1–5 number-key slots.
@@ -884,15 +908,17 @@ export function DiscGolfGame() {
     setBagLoaded(true); // let the bag-reconcile effect run now that storage is read
   }, [addCoins]);
 
-  // Snapshot / clear the resumable solo round.
+  // Snapshot / clear the resumable solo round. The Daily is one-and-done: exit it and
+  // you start over, so it is never snapshotted. Rounds that aren't kept leave the kept one alone.
+  const keepsRound = useCallback((g: GameState) =>
+    !(g.replay || g.mode === "daily" || g.mode === "ranked" || g.practice || g.party || g.online || g.career || tournamentPlayRef.current || challengePlayRef.current || careerPlayRef.current), []);
   const persistResume = useCallback((g: GameState) => {
-    // The Daily is one-and-done: exit it and you start over, so never snapshot it.
-    if (g.replay || g.mode === "daily" || g.mode === "ranked" || g.practice || g.party || g.online || g.career || tournamentPlayRef.current || challengePlayRef.current || careerPlayRef.current) return;
+    if (!keepsRound(g)) return;
     const scores = g.scores.slice(0, g.holeIndex + 1).map((n) => n ?? 0);
     try {
       localStorage.setItem(RESUME_KEY, JSON.stringify({ v: 1, mode: g.mode, seed: g.seed, scores }));
     } catch { /* ignore */ }
-  }, []);
+  }, [keepsRound]);
   const clearResume = useCallback(() => {
     setResumeRound(null);
     try { localStorage.removeItem(RESUME_KEY); } catch { /* ignore */ }
@@ -1224,10 +1250,9 @@ export function DiscGolfGame() {
     setPartyView(null);
     setOnlineView(null);
     setSettingsOpen(false);
-    clearResume(); // a brand-new round supersedes any saved one
     setScreen("playing");
     syncHud();
-  }, [muted, musicVolume, syncHud, clearResume]);
+  }, [muted, musicVolume, syncHud]);
 
   // Start the next unplayed round of a tournament. Tournaments are played straight
   // through — there's no save-and-continue; you finish the event in one sitting or
@@ -1319,10 +1344,9 @@ export function DiscGolfGame() {
     setTournLiveView(null); // clear any prior round's live board until the first hole completes
     setSettingsOpen(false);
     setRankedOpen(false);
-    clearResume();
     setScreen("playing");
     syncHud();
-  }, [muted, musicVolume, syncHud, clearResume, addCoins]);
+  }, [muted, musicVolume, syncHud, addCoins]);
 
   // ── Career handlers ──
 
@@ -2061,6 +2085,7 @@ export function DiscGolfGame() {
 
   const finishGame = useCallback((scores: number[]) => {
     const g = stateRef.current;
+    const kept = !!g && keepsRound(g); // read now: the flags it checks are cleared below
     // Every solo round can be watched back (and shared) from the results screen.
     if (g && !g.practice && !g.party && !g.online && !g.mini && !g.replay && scores.length === g.roundHoles.length) {
       setLastReplay(buildReplay({
@@ -2107,7 +2132,6 @@ export function DiscGolfGame() {
       careerFieldRef.current = null;
       audioRef.current?.sfx("win");
       vibrate([20, 40, 20]);
-      clearResume();
       setCareerOpen(true);
       setScreen("title");
       return;
@@ -2300,7 +2324,7 @@ export function DiscGolfGame() {
       setFinalTournament(false);
     }
 
-    clearResume(); // the round is over — nothing left to resume
+    if (kept) clearResume(); // the round is over — nothing left to resume
     audioRef.current?.sfx("win");
     vibrate([20, 40, 20]);
     setScreen("gameComplete");
@@ -2365,7 +2389,7 @@ export function DiscGolfGame() {
       setCoinReward(reward);
       addCoins(reward);
     }
-  }, [saveProgress, saveTournament, clearResume, saveCareer, addCoins, applyAccountLook, grantPassport]);
+  }, [saveProgress, saveTournament, keepsRound, clearResume, saveCareer, addCoins, applyAccountLook, grantPassport]);
   // Dev-only (verify): end the round now, every hole scored par + delta.
   useEffect(() => {
     const dga = (window as unknown as { __dga?: Record<string, unknown> }).__dga;
@@ -2391,11 +2415,10 @@ export function DiscGolfGame() {
       setCareerCoins(0);
     }
     audioRef.current?.stopMusic();
-    clearResume();
     setPauseMenu(null);
     setCareerOpen(true);
     setScreen("title");
-  }, [saveCareer, clearResume, applyAccountLook]);
+  }, [saveCareer, applyAccountLook]);
 
   const nextHole = useCallback(() => {
     const g = stateRef.current;
@@ -2421,6 +2444,10 @@ export function DiscGolfGame() {
     if (!g) return;
     if (g.replay) { startReplay(g.replay.data, replayView?.fromResults ?? false); return; }
     audioRef.current?.resume();
+    if (!g.party && g.holeIndex + g.scores.length > 0) { // a stray tap shouldn't cost the holes played
+      const from = screenRef.current;
+      setUndo({ text: "Round restarted", on: "playing", run: () => { stateRef.current = g; setPauseMenu(null); setScreen(from); syncHud(); } });
+    }
     stateRef.current = {
       ...g,
       holeIndex: 0,
@@ -2442,7 +2469,21 @@ export function DiscGolfGame() {
   const exitToHome = useCallback(() => {
     audioRef.current?.stopMusic();
     if (stateRef.current?.replay) { setReplayView(null); stateRef.current = null; setPauseMenu(null); setScreen("title"); return; }
-    if (stateRef.current?.online) leaveLobby();
+    const g = stateRef.current;
+    if (g?.online) leaveLobby();
+    // Leaving a round takes one tap, and only some rounds are kept for later: offer the way back.
+    if (g && !g.online && !g.practice && !g.party && !g.mini && !careerPlayRef.current && g.holeIndex + g.scores.length + g.throws > 0) {
+      const from = screenRef.current, ranked = rankedPlayRef.current, event = tournamentPlayRef.current ? tournamentRef.current : null;
+      setUndo({ text: "Left the round", on: "title", run: () => {
+        topClose()?.click(); // a menu opened in the meantime
+        rankedPlayRef.current = ranked;
+        if (event) { saveTournament(event); tournamentPlayRef.current = true; }
+        stateRef.current = g;
+        audioRef.current?.resume(); audioRef.current?.startMusic();
+        setScreen(from);
+        syncHud();
+      } });
+    }
     tournamentPlayRef.current = false;
     rankedPlayRef.current = false;
     const wasCareer = careerPlayRef.current;
@@ -2452,7 +2493,7 @@ export function DiscGolfGame() {
     setResumeRound(readResume()); // surface "Resume" if we left a solo round mid-way
     if (wasCareer) setCareerOpen(true); // bail back to the career hub
     setScreen("title");
-  }, [leaveLobby, applyAccountLook]);
+  }, [leaveLobby, applyAccountLook, saveTournament, syncHud]);
 
   // Lesson steps move on when the player uses the control a step is about, throws
   // (throw step) or holes out (finish step); Next/Skip on the card do the rest.
@@ -4118,7 +4159,7 @@ export function DiscGolfGame() {
         />
 
         {/* Disc golf 101 tip: never blocks a throw (no pointer events), fades on its own. */}
-        {screen === "playing" && tip && (
+        {screen === "playing" && tip && !undo && (
           <div className="pointer-events-none absolute inset-x-0 top-12 z-10 flex justify-center px-3" role="status">
             <p className="max-w-xs rounded-lg border border-[#36D7B7]/40 bg-[#0f1117]/90 px-3 py-2 text-[12px] leading-snug text-gray-100 shadow-lg">
               <span className="font-bold text-[#36D7B7]">Tip · </span>{TIPS[tip]}
@@ -4199,7 +4240,7 @@ export function DiscGolfGame() {
                   >
                     <span className={`text-2xl leading-none shrink-0 ${owned.includes("passport:frame") ? "rounded-full ring-2 ring-[#36D7B7] ring-offset-2 ring-offset-[#1a1d23] p-0.5" : ""}`}>{profile.avatar || DEFAULT_AVATAR}</span>
                     <div className="min-w-0 flex-1">
-                      <span className="block text-white font-bold text-sm truncate">{profile.name?.trim() || "Set up profile"}</span>
+                      <span className={`block text-white font-bold leading-tight [overflow-wrap:anywhere] ${profile.name.trim().length > 10 ? "text-xs lg:text-sm" : "text-sm"}`}>{profile.name?.trim() || "Set up profile"}</span>
                       <div className="mt-1 flex items-center gap-1.5">
                         <div className="flex-1 h-1.5 bg-white/10 rounded overflow-hidden">
                           <div className="h-full bg-[#36D7B7] rounded" style={{ width: `${lvl.need ? Math.round((lvl.into / lvl.need) * 100) : 100}%` }} />
@@ -4241,13 +4282,17 @@ export function DiscGolfGame() {
               {/* Resume an interrupted solo round (the Daily is excluded — exiting
                   it restarts, so it never offers a resume). */}
               {resumeBanner && (
+                <div className="relative w-full">
                 <button
                   type="button"
                   onClick={() => runWithProTour(resumeBanner.mode, resumeBanner.seed, () => startResume(resumeBanner), setReplayLoadErr)}
-                  className="w-full rounded-xl border border-[#36D7B7]/60 bg-[#36D7B7]/15 hover:bg-[#36D7B7]/25 text-white font-bold py-3 px-3 mt-4 transition text-sm"
+                  className="w-full rounded-xl border border-[#36D7B7]/60 bg-[#36D7B7]/15 hover:bg-[#36D7B7]/25 text-white font-bold py-3 pl-3 pr-11 mt-4 transition text-sm"
                 >
                   ↻ Continue round · {resumeBanner.mode === "course" ? "Glendoveer" : resumeBanner.mode === "winthrop" ? "Winthrop Lake" : resumeBanner.mode === "olympus" ? "Olympus" : resumeBanner.mode === "tour" ? tourVenue(resumeBanner.seed) : resumeBanner.mode === "ranked" ? "Ranked" : "round"} · hole {resumeBanner.scores.length + 1}
                 </button>
+                <button type="button" aria-label="Clear the saved round" className="absolute right-0 top-4 bottom-0 w-11 text-xl text-gray-400 hover:text-white"
+                  onClick={() => { const r = resumeBanner; clearResume(); setUndo({ text: "Saved round cleared", on: "title", run: () => { try { localStorage.setItem(RESUME_KEY, JSON.stringify(r)); } catch { /* ignore */ } setResumeRound(r); } }); }}>×</button>
+                </div>
               )}
 
               {/* On the old vercel.app link with progress to move: one click ships it
@@ -4310,7 +4355,7 @@ export function DiscGolfGame() {
                     )}
                   </div>
 
-                  {wideMenu && <div className="w-full mt-4"><WeeklyBoardPreview key={today} onOpenBoards={() => setBoardsOpen(true)} /></div>}
+                  {wideMenu && <div className="w-full mt-4"><WeeklyBoardPreview key={today} onOpenBoards={() => setBoardsOpen("weekly")} /></div>}
 
                   {/* Utilities: Bag, Shop, Goals, Leaderboards as one icon row (Settings = top-right gear) */}
                   <UtilityRow
@@ -4552,6 +4597,8 @@ export function DiscGolfGame() {
         {goalToast ? <GoalToast emoji={goalToast.emoji} text={`Goal complete: ${goalToast.title}`} />
           : missedCoins > 0 && <GoalToast emoji="🎯" text={`Goals you finished: +${fmtCoins(missedCoins)} coins`} />}
 
+        {undo && undo.on === screen && <UndoToast undo={undo} onUndo={() => { setUndo(null); undo.run(); }} />}
+
         {/* Mounted only once the level-up disc pick is closed, so the two never
             stack (and the name field's autofocus doesn't land behind the picker). */}
         {namePrompt && !levelUp && (
@@ -4567,7 +4614,7 @@ export function DiscGolfGame() {
 
         {statsOpen && <StatsPanel onClose={() => setStatsOpen(false)} />}
 
-        {boardsOpen && <LeaderboardPanel initialDaily={boardsOpen === "daily"} onClose={() => setBoardsOpen(false)} />}
+        {boardsOpen && <LeaderboardPanel initial={boardsOpen === true ? undefined : boardsOpen} onClose={() => setBoardsOpen(false)} />}
 
         {partyOpen && (
           <PartyPanel
@@ -4659,7 +4706,7 @@ export function DiscGolfGame() {
             onAllocateSkill={(k, d) => { const c = careerRef.current; if (c) saveCareer(spendSkillPoint(c, k, d)); }}
             onAdvance={() => advanceCareerSeason({})}
             onRetire={() => { const c = careerRef.current; if (c) saveCareer(retire(c)); }}
-            onAbandon={() => { saveCareer(null); leaveCareer(); }}
+            onAbandon={() => { deleteCareerSlot(careerSlot); leaveCareer(); }}
             onSign={(id) => { const c = careerRef.current; if (c) saveCareer(signSponsor(c, id)); }}
             onUnsign={(id) => { const c = careerRef.current; if (c) saveCareer(unsignSponsor(c, id)); }}
             onBuyTrain={() => { const c = careerRef.current; if (c) saveCareer(buyTrainingPoint(c)); }}
@@ -4822,7 +4869,7 @@ export function DiscGolfGame() {
           <div className="mx-auto w-full max-w-[480px] px-3 pt-2.5 pb-[max(calc(env(safe-area-inset-bottom)+0.4rem),1.25rem)] flex flex-col gap-2">
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#36D7B7]">▶ Replay</span>
-              <span className="text-[11px] text-gray-400 truncate min-w-0">{replayView.data.name} · {replayCap?.course} · {replayCap?.score}</span>
+              <span className="text-[11px] text-gray-400 text-right min-w-0">{replayView.data.name} · {replayCap?.course} · {replayCap?.score}</span>
             </div>
             <div className="text-white text-sm font-bold">
               {replayView.ended ? "Round complete" : `Hole ${hud.hole} of ${hud.holes} · par ${hud.par}${replayOnHole ? ` · scored ${replayOnHole}` : ""}`}
@@ -5230,8 +5277,7 @@ export function DiscGolfGame() {
                   {newAchievements.map((a) => (
                     <div key={a.id} className="flex items-center gap-2 text-sm">
                       <span className="text-lg">{a.emoji}</span>
-                      <span className="text-white font-semibold">{a.name}</span>
-                      <span className="text-gray-400 text-xs flex-1 truncate">— {a.desc}</span>
+                      <span className="flex-1 min-w-0"><span className="block text-white font-semibold">{a.name}</span><span className="block text-gray-400 text-xs">{a.desc}</span></span>
                       <span className="text-[#f5d24a] font-mono text-xs shrink-0 inline-flex items-center gap-1">+{a.coins} <Coin /></span>
                     </div>
                   ))}
@@ -5316,7 +5362,10 @@ export function DiscGolfGame() {
 
             <div className="flex flex-wrap justify-center gap-2">
               {finalPracticeHole != null ? (
-                <button type="button" onClick={() => startPractice(finalMode, finalPracticeHole - 1, finalSeed, practiceWindRef.current)} className={btn}>↻ Retry hole</button>
+                <>
+                  <button type="button" onClick={() => startPractice(finalMode, finalPracticeHole - 1, finalSeed, practiceWindRef.current)} className={btn}>↻ Retry hole</button>
+                  <button type="button" onClick={() => startPractice(finalMode, finalPracticeHole % 18, finalSeed, practiceWindRef.current)} className={btn}>Hole {(finalPracticeHole % 18) + 1} ›</button>
+                </>
               ) : finalTournament ? (
                 tournament && !tournament.finished ? (
                   // More rounds to go — continue straight into the next one (the only
@@ -5357,7 +5406,12 @@ export function DiscGolfGame() {
               {finalMode !== "ranked" && (
                 <button
                   type="button"
-                  onClick={() => { audioRef.current?.stopMusic(); if (finalOnline) leaveLobby(); setScreen("title"); }}
+                  onClick={() => {
+                    audioRef.current?.stopMusic(); if (finalOnline) leaveLobby();
+                    const t = finalTournament && tournament && !tournament.finished ? tournament : null;
+                    if (t) setUndo({ text: `Left ${tournDef(t.id)?.name ?? "the tournament"}`, on: "title", run: () => { saveTournament(t); setScreen("gameComplete"); } });
+                    setScreen("title");
+                  }}
                   className="mt-1 bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white font-bold px-6 py-3 rounded-lg transition"
                 >
                   {finalTournament && tournament && !tournament.finished ? "🏠 Quit tournament" : "🏠 Home"}

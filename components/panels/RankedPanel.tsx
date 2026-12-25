@@ -117,7 +117,7 @@ export function RankedPanel({ ranked, onPlay, onClose }: {
             type="button"
             onClick={() => setShowRanks((v) => !v)}
             aria-expanded={showRanks}
-            className="w-full flex items-center gap-2 bg-[#1a1d23] border border-white/10 hover:border-white/25 rounded-xl px-3 py-2.5 text-left transition-colors"
+            className="w-full flex items-center gap-2 bg-[#1a1d23] border border-white/10 hover:border-white/25 rounded-xl px-3 py-2.5 min-h-11 text-left transition-colors"
           >
             <span className="flex-1 text-white text-sm font-semibold">Division Info</span>
             <span className={`text-gray-400 text-xs leading-none transition-transform ${showRanks ? "rotate-180" : ""}`}>▾</span>
