@@ -181,10 +181,10 @@ describe("mergeProgress — Daily bests (streak source)", () => {
 });
 
 describe("mergeProgress — career slots", () => {
-  const car = (season: number) => ({ season, results: [], careerPoints: 0 }) as unknown as NonNullable<Progress["career"]>;
+  const car = (season: number, seed = 1) => ({ season, seed, results: [], careerPoints: 0 }) as unknown as NonNullable<Progress["career"]>;
 
   it("merges each slot independently — two devices each holding different slots both survive", () => {
-    const s0 = car(3), s1 = car(5);
+    const s0 = car(3), s1 = car(5, 2);
     const a: Progress = { ...base, careers: [s0, null, null] };
     const b: Progress = { ...base, careers: [null, s1, null] };
     const m = mergeProgress(a, b);
@@ -206,6 +206,35 @@ describe("mergeProgress — career slots", () => {
     const m = mergeProgress(a, b);
     expect(m.careers?.[0]).toBe(slot0Cloud); // further-along of legacy(4) vs cloud(7)
     expect(m.careers).toHaveLength(3);
+  });
+
+  it("a deleted career stays deleted, and doesn't replace the new one in its slot", () => {
+    const old = car(9), fresh = car(0, 2);
+    const here: Progress = { ...base, careers: [fresh, null, null], careersGone: { 1: 1 } };
+    const there: Progress = { ...base, careers: [old, null, null] };
+    for (const m of [mergeProgress(here, there), mergeProgress(there, here)]) {
+      expect(m.careers).toEqual([fresh, null, null]);
+      expect(mergeProgress(there, m).careers).toEqual([fresh, null, null]); // the other device hears of it
+    }
+  });
+
+  it("Undo wins over a deletion that reached the cloud before it", () => {
+    const c = car(4);
+    const undone: Progress = { ...base, careers: [c, null, null], careersGone: { 1: 2 } };
+    const cloud: Progress = { ...base, careers: [null, null, null], careersGone: { 1: 1 } };
+    expect(mergeProgress(undone, cloud).careers).toEqual([c, null, null]);
+    expect(mergeProgress(cloud, undone).careers).toEqual([c, null, null]);
+  });
+
+  it("keeps both when each device started its own career in the same slot, and settles", () => {
+    const x = car(2), y = car(5, 2);
+    const one: Progress = { ...base, careers: [x, null, null] }, two: Progress = { ...base, careers: [y, null, null] };
+    const cloud = mergeProgress(two, one);
+    expect(cloud.careers).toEqual([y, x, null]);
+    expect(mergeProgress(one, cloud).careers).toEqual([y, x, null]); // moved here too, not doubled
+    expect(mergeProgress(cloud, cloud).careers).toEqual([y, x, null]);
+    const full: Progress = { ...base, careers: [y, car(3, 3), car(4, 4)] };
+    expect(mergeProgress(one, full).careers).toEqual(full.careers); // no room: the one further along stays
   });
 
   it("always yields exactly CAREER_SLOTS slots", () => {

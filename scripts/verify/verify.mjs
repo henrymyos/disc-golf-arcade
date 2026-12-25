@@ -887,7 +887,7 @@ groups.comfort = async size => {
   await press("Delete Keeper"); await tap("^Yes$");
   const gone = await undoText() === "Deleted Keeper" && (await read("discgolf.careers.v1")).every(c => !c);
   await audit("Career slots"); await clickText(p, "^Undo$");
-  check(gone && (await read("discgolf.careers.v1")).some(c => c?.name === "Keeper"), "a deleted career has Undo");
+  check(gone && (await read("discgolf.careers.v1")).some(c => c?.name === "Keeper") && Object.values(await read("discgolf.careersgone.v1")).join() === "2", "a deleted career has Undo, and other devices hear of both");
   await close();
   // Views that remember themselves, and the rest of the menus.
   await tap("^Courses$"); await tap("Tour Venues$"); await audit("Courses"); await close(); await tap("^Courses$");
