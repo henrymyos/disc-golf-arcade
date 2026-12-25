@@ -60,6 +60,13 @@ export function LobbyPanel({ lobby, players, hostLeft, error, courses, onPickCou
   const host = players.find((p) => p.host);
   const [copied, setCopied] = useState(false);
   const copy = () => { navigator.clipboard?.writeText(lobby.code).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }, () => {}); };
+  const [invited, setInvited] = useState(false);
+  const invite = () => {
+    const url = `${location.origin}/?join=${lobby.code}`;
+    const copyLink = () => { navigator.clipboard?.writeText(url).then(() => { setInvited(true); setTimeout(() => setInvited(false), 2000); }, () => {}); };
+    if (navigator.share) navigator.share({ title: "Disc Golf Arcade", text: "Join my disc golf round", url }).catch((e) => { if (e?.name !== "AbortError") copyLink(); });
+    else copyLink();
+  };
   // Host steers the course via the dropdown (lobby.courseLabel); joiners just read
   // whatever the host is currently broadcasting through presence.
   const courseLabel = lobby.isHost ? lobby.courseLabel : host?.courseLabel ?? lobby.courseLabel;
@@ -75,6 +82,7 @@ export function LobbyPanel({ lobby, players, hostLeft, error, courses, onPickCou
           <span className="block text-[#36D7B7] font-black text-4xl tracking-[0.25em] mt-1">{lobby.code}</span>
           <span role="status" className="block text-gray-400 text-xs mt-1">{copied ? "Copied ✓" : "Tap to copy"}</span>
         </button>
+        <button type="button" onClick={invite} className="w-full min-h-11 !mt-2 rounded-xl border border-[#36D7B7]/50 hover:bg-[#36D7B7]/10 text-[#36D7B7] text-sm font-bold transition"><span role="status">{invited ? "Link copied ✓" : "Send an invite link"}</span></button>
         <div>
           <p className="text-gray-400 text-xs font-semibold mb-1.5">Course</p>
           {lobby.isHost ? (

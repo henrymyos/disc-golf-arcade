@@ -54,7 +54,7 @@ import {
 } from "./game/storage";
 import {
   catchUpMessages,
-  makeClientId, ghostColorFor, makeLobbyCode, sendThrows, onlineGhostPos, replayCaption, type LobbyPlayer, type OnlineScore, type OnlineGhost,
+  makeClientId, ghostColorFor, inviteCode, makeLobbyCode, sendThrows, onlineGhostPos, replayCaption, type LobbyPlayer, type OnlineScore, type OnlineGhost,
 } from "./game/online";
 import {
   CHALLENGE_COURSES, challengeKey, FIXED_COURSES, TOUR_COURSE_INFOS, type CourseInfo,
@@ -376,6 +376,11 @@ export function DiscGolfGame() {
       }
     } catch { /* ignore malformed links */ }
   }, []);
+  // ── Invite links: ?join=CODE opens a friend's lobby in one tap. ──
+  const [invite, setInvite] = useState<string | null>(null);
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => setInvite(inviteCode(location.search)), []);
+  const clearInvite = () => { setInvite(null); try { window.history.replaceState(null, "", location.pathname); } catch { /* ignore */ } };
   const challengeRef = useRef<Challenge | null>(null);
   useEffect(() => { challengeRef.current = challenge; }, [challenge]);
   const [finalPars, setFinalPars] = useState<number[]>(HOLES.map((h) => h.par));
@@ -4280,6 +4285,20 @@ export function DiscGolfGame() {
                 </button>
                 <button type="button" aria-label="Dismiss the challenge" className="absolute right-0 top-4 bottom-0 w-11 text-xl text-gray-400 hover:text-white"
                   onClick={() => { setChallenge(null); setUndo({ text: "Challenge dismissed", on: "title", run: () => setChallenge(challenge) }); try { window.history.replaceState(null, "", location.pathname); } catch { /* ignore */ } }}>×</button>
+                </div>
+              )}
+
+              {/* A friend's invite link */}
+              {invite && supa && (
+                <div className="relative w-full">
+                <button
+                  type="button"
+                  onClick={() => { clearInvite(); joinLobby(invite, profile.name); }}
+                  className="w-full rounded-xl border border-[#e0923b]/60 bg-[#e0923b]/15 hover:bg-[#e0923b]/25 text-white font-bold py-3 pl-3 pr-11 mt-4 transition text-sm"
+                >
+                  👋 A friend invited you: join game {invite}
+                </button>
+                <button type="button" aria-label="Dismiss the invite" className="absolute min-h-11 right-0 top-4 bottom-0 w-11 text-xl text-gray-400 hover:text-white" onClick={clearInvite}>×</button>
                 </div>
               )}
 

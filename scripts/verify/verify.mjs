@@ -902,6 +902,13 @@ groups.comfort = async size => {
   check(await p.evaluate(() => /Olympus/.test(document.querySelector('[aria-label="Practice course"]').textContent) && document.querySelector('[aria-label="15 mph"]').getAttribute("aria-pressed") === "true"), "Hole Practice remembers the course and wind");
   await tap("^‹ Back$"); await tap("^‹ Back$");
   await tap("^2026 Pro Tour"); await p.waitForSelector("[data-stop='6']"); await audit("Pro Tour"); await p.$eval("[data-stop='6']", b => b.click()); await waitText(p, "^Play 18$"); await audit("Pro Tour course");
+  // An invite link: no real server here, so the lobby opens and offers its own link.
+  await p.goto(`${BASE}/?join=K7QX`); await waitText(p, "join game K7QX"); await audit("Invite link");
+  await clickText(p, "join game K7QX"); await waitText(p, "Send an invite link"); await audit("Lobby");
+  await p.evaluate(() => { Object.defineProperty(navigator, "share", { value: (d) => { window.__shared = d.url; return Promise.resolve(); }, configurable: true }); });
+  await clickText(p, "Send an invite link");
+  check(await p.evaluate(() => window.__shared === `${location.origin}/?join=K7QX` && location.search === ""), "an invite link opens that lobby, which shares the same link");
+  await press("Leave lobby");
   // A challenge link: dismissed, back again, played; then the name prompt, results and replay.
   await p.goto(`${BASE}${CHALLENGE}`); await waitText(p, "challenged you"); await press("Dismiss the challenge");
   const off = await undoText() === "Challenge dismissed" && !(await clickText(p, "challenged you"));

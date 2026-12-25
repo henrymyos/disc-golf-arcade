@@ -13,11 +13,16 @@ import type { Replay } from "@/lib/discgolf/replay";
 export type LobbyPlayer = { id: string; name: string; host: boolean; mode?: Mode; courseLabel?: string };
 export type OnlineScore = { name: string; scores: number[]; total: number; thru: number };
 // 4-char codes, omitting easily-confused characters (0/O, 1/I, etc.).
+const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export function makeLobbyCode(): string {
-  const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
   let out = "";
   for (let i = 0; i < 4; i++) out += alphabet[(Math.random() * alphabet.length) | 0];
   return out;
+}
+/** The game an invite link (?join=CODE) is for, or null when that isn't a code we make. */
+export function inviteCode(search: string): string | null {
+  const c = new URLSearchParams(search).get("join")?.toUpperCase() ?? "";
+  return c.length === 4 && [...c].every((x) => alphabet.includes(x)) ? c : null;
 }
 export function makeClientId(): string {
   return `${(Math.random() * 1e9) | 0}-${(Math.random() * 1e9) | 0}`;
