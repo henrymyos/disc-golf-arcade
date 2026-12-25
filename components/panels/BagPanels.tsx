@@ -127,10 +127,12 @@ export function BagPanel({ bag, unlocked, owned, level, mastery = {}, onAdd, onR
   // Drag a disc by its slot number. Rows only slide (transform) until the drop: moving the
   // held row in the DOM would end the drag on touch screens.
   const rows = useRef<(HTMLDivElement | null)[]>([]);
-  const [drag, setDrag] = useState<{ from: number; to: number; y0: number; dy: number; h: number } | null>(null);
-  const dragTo = (y: number) => setDrag((g) => {
-    const held = g && rows.current[g.from];
-    if (!held) return null; // the bag changed under the drag (a cloud merge)
+  const [drag, setDrag] = useState<{ bag: string; from: number; to: number; y0: number; dy: number; h: number } | null>(null);
+  // The bag changed under the drag (a cloud merge): end it, the held handle may be gone and never get its release.
+  const bagNow = bag.join();
+  if (drag && drag.bag !== bagNow) setDrag(null);
+  const dragAt = (g: NonNullable<typeof drag>, y: number) => {
+    const held = rows.current[g.from]!;
     const mid = (i: number) => { const r = rows.current[i]!; return r.offsetTop + r.offsetHeight / 2; };
     const dy = y - g.y0;
     // Its leading edge passes the middle of a row: take that row's slot.
@@ -138,7 +140,7 @@ export function BagPanel({ bag, unlocked, owned, level, mastery = {}, onAdd, onR
     while (to < inBag.length - 1 && held.offsetTop + held.offsetHeight + dy > mid(to + 1)) to++;
     while (to > 0 && held.offsetTop + dy < mid(to - 1)) to--;
     return { ...g, dy, to };
-  });
+  };
   const shift = (i: number) => !drag ? undefined
     : i === drag.from ? `translateY(${drag.dy}px)`
     : i > drag.from && i <= drag.to ? `translateY(${-drag.h}px)`
@@ -198,10 +200,16 @@ export function BagPanel({ bag, unlocked, owned, level, mastery = {}, onAdd, onR
                 onPointerDown={(e) => {
                   if (e.button !== 0 || !e.isPrimary || inBag.length < 2) return;
                   e.currentTarget.setPointerCapture(e.pointerId);
-                  setDrag({ from: i, to: i, y0: e.clientY, dy: 0, h: rows.current[i]!.offsetHeight + 8 }); // 8 = the list's space-y-2
+                  setDrag({ bag: bagNow, from: i, to: i, y0: e.clientY, dy: 0, h: rows.current[i]!.offsetHeight + 8 }); // 8 = the list's space-y-2
                 }}
-                onPointerMove={(e) => { if (drag) dragTo(e.clientY); }}
-                onPointerUp={() => { if (drag && drag.to !== drag.from) onMove(d.key, drag.to); setDrag(null); }}
+                onPointerMove={(e) => { if (drag && e.isPrimary) setDrag(dragAt(drag, e.clientY)); }}
+                onPointerUp={(e) => {
+                  if (!drag || !e.isPrimary) return; // a second finger on another row's number
+                  // From the release point: a flick's last move may not have rendered yet.
+                  const { to } = dragAt(drag, e.clientY);
+                  if (to !== i) onMove(d.key, to);
+                  setDrag(null);
+                }}
                 onPointerCancel={() => setDrag(null)}>
                 <span className="w-3.5 text-center text-[10px] font-mono text-gray-500 leading-none">{i + 1}<span aria-hidden className="block mt-1 text-xs">⠿</span></span>
                 <DiscDot color={d.color} points={mastery[d.key] ?? 0} />
