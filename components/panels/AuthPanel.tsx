@@ -19,7 +19,7 @@ export function AuthPanel(props: {
   const [showPw, setShowPw] = useState(false);
   const switchTo = (m: "login" | "signup") => { if (m !== mode) { setMode(m); clearFeedback(); } };
   const seg = (active: boolean) =>
-    `flex-1 rounded-md py-1.5 text-sm font-bold transition ${active ? "bg-[#36D7B7] text-[#0f1117] shadow" : "text-gray-400 hover:text-white"}`;
+    `flex-1 rounded-md min-h-11 text-sm font-bold transition ${active ? "bg-[#36D7B7] text-[#0f1117] shadow" : "text-gray-400 hover:text-white"}`;
   const input = "w-full bg-[#0f1117] border border-white/10 rounded-lg px-3 py-2.5 text-white text-sm placeholder-gray-600 focus:outline-none focus:border-[#36D7B7] transition";
   return (
     <div className="absolute inset-0 z-30 overflow-y-auto bg-[#0f1117]/95 backdrop-blur-sm px-4 pt-[max(env(safe-area-inset-top),1rem)] pb-[max(env(safe-area-inset-bottom),1rem)] flex items-start justify-center rounded-lg">
@@ -42,7 +42,7 @@ export function AuthPanel(props: {
               </div>
               {error && <p className="text-red-400 text-xs">{error}</p>}
               {message && <p className="text-[#36D7B7] text-xs">{message}</p>}
-              <button type="submit" disabled={busy || !password} className="w-full bg-[#36D7B7] hover:bg-[#2ec2a6] active:scale-[0.99] text-[#0f1117] font-bold py-2.5 rounded-lg transition disabled:opacity-50">
+              <button type="submit" disabled={busy || !password} className="w-full bg-[#36D7B7] hover:bg-[#2ec2a6] active:scale-[0.99] text-[#0f1117] font-bold min-h-11 rounded-lg transition disabled:opacity-50">
                 {busy ? "…" : "Update password"}
               </button>
             </form>
@@ -61,7 +61,7 @@ export function AuthPanel(props: {
             {/* e.g. a dead email link landed here while already signed in */}
             {error && <p className="text-red-400 text-xs">{error}</p>}
             {message && <p className="text-[#36D7B7] text-xs">{message}</p>}
-            <button type="button" onClick={onSignOut} className="w-full bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white font-bold py-2.5 rounded-lg transition">Log out</button>
+            <button type="button" onClick={onSignOut} className="w-full bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white font-bold min-h-11 rounded-lg transition">Log out</button>
           </div>
         ) : (
           <div className="space-y-4">
@@ -98,7 +98,7 @@ export function AuthPanel(props: {
               {error && <p className="text-red-400 text-xs">{error}</p>}
               {message && <p className="text-[#36D7B7] text-xs">{message}</p>}
 
-              <button type="submit" disabled={busy || !email || !password} className="w-full bg-[#36D7B7] hover:bg-[#2ec2a6] active:scale-[0.99] text-[#0f1117] font-bold py-2.5 rounded-lg transition disabled:opacity-50">
+              <button type="submit" disabled={busy || !email || !password} className="w-full bg-[#36D7B7] hover:bg-[#2ec2a6] active:scale-[0.99] text-[#0f1117] font-bold min-h-11 rounded-lg transition disabled:opacity-50">
                 {busy ? "…" : mode === "login" ? "Log in" : "Create account"}
               </button>
             </form>
@@ -111,9 +111,9 @@ export function AuthPanel(props: {
 
             <p className="text-center text-gray-500 text-xs">
               {mode === "login" ? (
-                <>New here? <button type="button" onClick={() => switchTo("signup")} className="text-[#36D7B7] font-semibold hover:brightness-110">Create an account</button></>
+                <>New here? <button type="button" onClick={() => switchTo("signup")} className="min-h-11 px-1 text-[#36D7B7] font-semibold hover:brightness-110">Create an account</button></>
               ) : (
-                <>Already have an account? <button type="button" onClick={() => switchTo("login")} className="text-[#36D7B7] font-semibold hover:brightness-110">Log in</button></>
+                <>Already have an account? <button type="button" onClick={() => switchTo("login")} className="min-h-11 px-1 text-[#36D7B7] font-semibold hover:brightness-110">Log in</button></>
               )}
             </p>
             <p className="text-gray-600 text-xs text-center">Your scores also save on this device without an account.</p>

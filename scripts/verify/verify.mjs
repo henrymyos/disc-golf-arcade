@@ -824,7 +824,7 @@ groups.comfort = async size => {
   const audit = async name => {
     const a = await p.evaluate(() => ({
       cut: [...document.querySelectorAll("*")].filter(e => { const s = getComputedStyle(e); return (s.textOverflow === "ellipsis" && e.scrollWidth > e.clientWidth) || (s.webkitLineClamp !== "none" && e.scrollHeight > e.clientHeight + 1); }).map(e => e.textContent.trim()),
-      low: [...document.querySelectorAll(".absolute.inset-0 button")].filter(b => b.offsetHeight && b.offsetHeight < 44).map(b => b.textContent.trim().slice(0, 30)),
+      low: [...document.querySelectorAll(".absolute.inset-0 button, .fixed.inset-0 button")].filter(b => b.offsetHeight && b.offsetHeight < 44).map(b => b.textContent.trim().slice(0, 30)),
       sw: document.documentElement.scrollWidth,
     }));
     check(!a.cut.length && !a.low.length && a.sw <= size.width, `${name}: no name cut short, buttons 44 px${a.cut.length ? `, cut: ${a.cut.slice(0, 3).join(" | ")}` : ""}${a.low.length ? `, low: ${a.low.slice(0, 4).join(" | ")}` : ""}`);
@@ -898,6 +898,23 @@ groups.comfort = async size => {
   check(await p.evaluate(() => /Olympus/.test(document.querySelector('[aria-label="Practice course"]').textContent) && document.querySelector('[aria-label="15 mph"]').getAttribute("aria-pressed") === "true"), "Hole Practice remembers the course and wind");
   await tap("^‹ Back$"); await tap("^‹ Back$");
   await tap("^2026 Pro Tour"); await p.waitForSelector("[data-stop='6']"); await audit("Pro Tour"); await p.$eval("[data-stop='6']", b => b.click()); await waitText(p, "^Play 18$"); await audit("Pro Tour course");
+  // A challenge link: dismissed, back again, played; then the name prompt, results and replay.
+  await p.goto(`${BASE}${CHALLENGE}`); await waitText(p, "challenged you"); await press("Dismiss the challenge");
+  const off = await undoText() === "Challenge dismissed" && !(await clickText(p, "challenged you"));
+  await clickText(p, "^Undo$");
+  check(off && await waitText(p, "challenged you", 3000).then(() => true, () => false), "a challenge can be dismissed, with Undo");
+  await clickText(p, "challenged you"); await nextState(p); await p.evaluate(() => window.__dga.finish(-1));
+  for (let i = 0; i < 10; i++) { // level-up picks come first
+    const r = await p.waitForFunction(() => {
+      if ([...document.querySelectorAll("button")].some(b => b.textContent.trim() === "Skip")) return "skip";
+      const b = document.querySelector('[aria-label*="pick a new disc"] button'); b?.click(); return b ? "level" : null;
+    }, { timeout: 10_000, polling: 150 }).then(h => h.jsonValue(), () => "none");
+    if (r !== "level") break;
+  }
+  await audit("Name prompt"); await clickText(p, "^Skip$"); await p.evaluate(() => document.querySelector("details summary")?.click());
+  await waitText(p, "Not posted"); await audit("Results");
+  await p.screenshot({ path: path.join(OUT, `${size.width}-comfort-results.png`), fullPage: false });
+  await clickText(p, "Watch replay$"); await waitText(p, "^Skip hole"); await audit("Replay");
   await close().catch(() => {});
   check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.slice(0, 3).join(" | ") : ""}`);
   return p;

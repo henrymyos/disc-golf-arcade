@@ -4270,13 +4270,17 @@ export function DiscGolfGame() {
 
               {/* A pending challenge from a shared link */}
               {challenge && (
+                <div className="relative w-full">
                 <button
                   type="button"
                   onClick={() => runWithProTour(challenge.mode, challenge.seed, () => { startGame(challenge.mode, challenge.seed); challengePlayRef.current = true; }, setReplayLoadErr)}
-                  className="w-full rounded-xl border border-[#e0923b]/60 bg-[#e0923b]/15 hover:bg-[#e0923b]/25 text-white font-bold py-3 px-3 mt-4 transition text-sm"
+                  className="w-full rounded-xl border border-[#e0923b]/60 bg-[#e0923b]/15 hover:bg-[#e0923b]/25 text-white font-bold py-3 pl-3 pr-11 mt-4 transition text-sm"
                 >
                   ⚔ {challenge.name} challenged you: {challenge.score} on {challenge.label} — play it!
                 </button>
+                <button type="button" aria-label="Dismiss the challenge" className="absolute right-0 top-4 bottom-0 w-11 text-xl text-gray-400 hover:text-white"
+                  onClick={() => { setChallenge(null); setUndo({ text: "Challenge dismissed", on: "title", run: () => setChallenge(challenge) }); try { window.history.replaceState(null, "", location.pathname); } catch { /* ignore */ } }}>×</button>
+                </div>
               )}
 
               {/* Resume an interrupted solo round (the Daily is excluded — exiting
@@ -4876,15 +4880,15 @@ export function DiscGolfGame() {
             </div>
             <div className="flex gap-2">
               {replayView.ended ? (<>
-                <button type="button" onClick={() => startReplay(replayView.data, replayView.fromResults)} className="flex-1 bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white font-bold py-2.5 rounded-lg transition text-sm">↻ Watch again</button>
+                <button type="button" onClick={() => startReplay(replayView.data, replayView.fromResults)} className="flex-1 bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white font-bold min-h-11 rounded-lg transition text-sm">↻ Watch again</button>
                 {!replayView.fromResults && replayCard(replayView.data).play ? (
-                  <button type="button" onClick={() => playReplayCourse(replayView.data)} className={`${btn} flex-1 !mt-0 !py-2.5 text-sm`}>⛳ Play it</button>
+                  <button type="button" onClick={() => playReplayCourse(replayView.data)} className={`${btn} flex-1 !mt-0 !py-2.5 min-h-11 text-sm`}>⛳ Play it</button>
                 ) : null}
-                <button type="button" onClick={endReplay} className={`${btn} flex-1 !mt-0 !py-2.5 text-sm`}>Done</button>
+                <button type="button" onClick={endReplay} className={`${btn} flex-1 !mt-0 !py-2.5 min-h-11 text-sm`}>Done</button>
               </>) : (<>
-                <button type="button" onClick={() => setReplaySpeed(replayView.speed === 1 ? 2 : 1)} className="flex-1 bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white font-bold py-2.5 rounded-lg transition text-sm">{replayView.speed === 1 ? "2× speed" : "1× speed"}</button>
-                <button type="button" onClick={skipReplayHole} className="flex-1 bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white font-bold py-2.5 rounded-lg transition text-sm">Skip hole ›</button>
-                <button type="button" onClick={endReplay} className="flex-1 bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white font-bold py-2.5 rounded-lg transition text-sm">Exit</button>
+                <button type="button" onClick={() => setReplaySpeed(replayView.speed === 1 ? 2 : 1)} className="flex-1 bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white font-bold min-h-11 rounded-lg transition text-sm">{replayView.speed === 1 ? "2× speed" : "1× speed"}</button>
+                <button type="button" onClick={skipReplayHole} className="flex-1 bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white font-bold min-h-11 rounded-lg transition text-sm">Skip hole ›</button>
+                <button type="button" onClick={endReplay} className="flex-1 bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white font-bold min-h-11 rounded-lg transition text-sm">Exit</button>
               </>)}
             </div>
           </div>
@@ -4920,9 +4924,9 @@ export function DiscGolfGame() {
               </div>
               <button type="button" onClick={() => startReplay(pendingReplay)} className={`${btn} w-full !mt-1`}>▶ Watch the replay</button>
               {pendingCard?.play && (
-                <button type="button" onClick={() => playReplayCourse(pendingReplay)} className="w-full bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white font-bold py-2.5 rounded-lg transition text-sm">⛳ Play this course</button>
+                <button type="button" onClick={() => playReplayCourse(pendingReplay)} className="w-full bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white font-bold min-h-11 rounded-lg transition text-sm">⛳ Play this course</button>
               )}
-              <button type="button" onClick={() => { setPendingReplay(null); try { window.history.replaceState(null, "", location.pathname); } catch { /* ignore */ } }} className="text-gray-400 text-xs hover:text-white">Not now</button>
+              <button type="button" onClick={() => { setPendingReplay(null); try { window.history.replaceState(null, "", location.pathname); } catch { /* ignore */ } }} className="min-h-11 -my-1 text-gray-400 text-xs hover:text-white">Not now</button>
             </>) : (<>
               <div className="text-white font-bold">{replayLoadErr}</div>
               <button type="button" onClick={() => { setReplayLoadErr(null); try { window.history.replaceState(null, "", location.pathname); } catch { /* ignore */ } }} className={`${btn} w-full !mt-1`}>OK</button>
@@ -5013,7 +5017,7 @@ export function DiscGolfGame() {
             {miniPost?.status === "skipped" && (
               <p className="text-center text-gray-400 text-xs">
                 Not posted (you chose Skip).{" "}
-                <button type="button" onClick={() => reaskBoardName((c) => void runMiniPost(miniResult, c, () => true))} className="text-[#36D7B7] font-semibold hover:underline">Post my scores</button>
+                <button type="button" onClick={() => reaskBoardName((c) => void runMiniPost(miniResult, c, () => true))} className="min-h-11 px-1 text-[#36D7B7] font-semibold hover:underline">Post my scores</button>
               </p>
             )}
             {miniPost?.status === "queued" && <p role="status" className="text-center text-gray-400 text-xs">No connection. This score posts by itself once you&apos;re back online.</p>}
@@ -5297,7 +5301,7 @@ export function DiscGolfGame() {
             ) : postStatus === "skipped" ? (
               <p className="text-center text-gray-400 text-sm">
                 Not posted (you chose Skip).{" "}
-                <button type="button" onClick={() => reaskBoardName((c) => { setPostStatus(null); void saveScore(c); })} className="text-[#36D7B7] font-semibold hover:underline">Post my scores</button>
+                <button type="button" onClick={() => reaskBoardName((c) => { setPostStatus(null); void saveScore(c); })} className="min-h-11 px-1 text-[#36D7B7] font-semibold hover:underline">Post my scores</button>
               </p>
             ) : postStatus === "asking" ? (
               <p className="text-center text-gray-400 text-sm">Choose a leaderboard name to post this round.</p>
@@ -5305,7 +5309,7 @@ export function DiscGolfGame() {
               <p role="status" className="text-center text-gray-400 text-sm">No connection. This score posts by itself once you&apos;re back online.</p>
             ) : saveErr ? (
               <button type="button" onClick={() => void saveScore()} disabled={saving}
-                className="w-full bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white text-sm font-semibold py-2 rounded-lg transition disabled:opacity-50">
+                className="w-full bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white text-sm font-semibold min-h-11 rounded-lg transition disabled:opacity-50">
                 {saving ? "Saving…" : "Retry save"}
               </button>
             ) : (
@@ -5393,11 +5397,11 @@ export function DiscGolfGame() {
               {lastReplay && (
                 <div className="w-full flex justify-center gap-2">
                   <button type="button" onClick={() => startReplay(lastReplay, true)}
-                    className="mt-1 bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white font-bold px-4 py-2.5 rounded-lg transition text-sm">
+                    className="mt-1 bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white font-bold px-4 min-h-11 rounded-lg transition text-sm">
                     ▶ Watch replay
                   </button>
                   <button type="button" onClick={() => void shareReplay()} disabled={replayBusy}
-                    className="mt-1 bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white font-bold px-4 py-2.5 rounded-lg transition text-sm disabled:opacity-50">
+                    className="mt-1 bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white font-bold px-4 min-h-11 rounded-lg transition text-sm disabled:opacity-50">
                     {replayBusy ? "Saving…" : "🔗 Share replay"}
                   </button>
                 </div>

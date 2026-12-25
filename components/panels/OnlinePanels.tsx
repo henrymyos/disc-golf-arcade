@@ -35,13 +35,13 @@ export function ChallengePanel({ online, onBack, onCreate, onJoin }: {
       ))}
 
       {step === "join" && (
-        <div className="space-y-3 text-left mt-1">
+        <form onSubmit={(e) => { e.preventDefault(); if (code.length === 4) onJoin(code); }} className="space-y-3 text-left mt-1">
           <p className="text-gray-400 text-xs">Enter the 4-character game code your friend shared.</p>
-          <input aria-label="Game code" type="text" inputMode="text" autoCapitalize="characters" autoComplete="off" value={code} maxLength={4}
+          <input autoFocus enterKeyHint="go" aria-label="Game code" type="text" inputMode="text" autoCapitalize="characters" autoComplete="off" value={code} maxLength={4}
             onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4))}
             placeholder="CODE" className={`${input} tracking-[0.3em] text-center font-mono uppercase`} />
-          <button type="button" onClick={() => code.trim().length === 4 && onJoin(code)} disabled={code.trim().length !== 4} className={`${btn} w-full disabled:opacity-50`}>Join Game</button>
-        </div>
+          <button type="submit" disabled={code.length !== 4} className={`${btn} w-full disabled:opacity-50`}>Join Game</button>
+        </form>
       )}
     </div>
   );
@@ -58,6 +58,8 @@ export function LobbyPanel({ lobby, players, hostLeft, error, courses, onPickCou
   onLeave: () => void;
 }) {
   const host = players.find((p) => p.host);
+  const [copied, setCopied] = useState(false);
+  const copy = () => { navigator.clipboard?.writeText(lobby.code).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }, () => {}); };
   // Host steers the course via the dropdown (lobby.courseLabel); joiners just read
   // whatever the host is currently broadcasting through presence.
   const courseLabel = lobby.isHost ? lobby.courseLabel : host?.courseLabel ?? lobby.courseLabel;
@@ -68,10 +70,11 @@ export function LobbyPanel({ lobby, players, hostLeft, error, courses, onPickCou
           <h2 className="text-white font-black text-xl">Lobby</h2>
           <button type="button" onClick={onLeave} aria-label="Leave lobby" className="w-11 h-11 -my-2 -mr-3 text-gray-400 hover:text-white text-2xl leading-none">×</button>
         </div>
-        <div className="rounded-xl bg-[#1a1d23] border border-white/10 p-4 text-center">
-          <p className="text-gray-500 text-[10px] uppercase tracking-[0.2em]">Join code</p>
-          <p className="text-[#36D7B7] font-black text-4xl tracking-[0.25em] mt-1">{lobby.code}</p>
-        </div>
+        <button type="button" onClick={copy} aria-label={`Copy the join code ${lobby.code}`} className="w-full rounded-xl bg-[#1a1d23] border border-white/10 hover:border-[#36D7B7]/50 p-4 text-center transition">
+          <span className="block text-gray-500 text-[10px] uppercase tracking-[0.2em]">Join code</span>
+          <span className="block text-[#36D7B7] font-black text-4xl tracking-[0.25em] mt-1">{lobby.code}</span>
+          <span role="status" className="block text-gray-400 text-xs mt-1">{copied ? "Copied ✓" : "Tap to copy"}</span>
+        </button>
         <div>
           <p className="text-gray-400 text-xs font-semibold mb-1.5">Course</p>
           {lobby.isHost ? (
