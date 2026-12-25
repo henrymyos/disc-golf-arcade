@@ -599,6 +599,10 @@ groups.goals = async size => {
   check(await claim(), "the daily bonus is ready once all three goals are done");
   const b = await read();
   check(b.coins === a.coins + 150 && !(await claim()), `it pays 150 coins, once (${a.coins} -> ${b.coins})`);
+  const rest = await p.evaluate(() => { const b = [...document.querySelectorAll(".z-30 button")].find(b => /^Claim all/.test(b.textContent)); const t = b?.textContent; b?.click(); return Number(/\+(\d+)/.exec(t)?.[1]); });
+  await p.waitForFunction(() => !document.querySelector('.z-30 button[aria-label^="Claim "]'), { timeout: 5000, polling: 50 }).catch(() => {});
+  const c = await read();
+  check(rest > 0 && c.coins === b.coins + rest && (c.text.match(/Claimed/g) ?? []).length === 6 && !/Claim all/.test(c.text), `Claim all takes the other five finished goals, not the two unfinished (+${rest}: ${b.coins} -> ${c.coins})`);
   check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.join(" | ") : ""}`);
   return p;
 };
