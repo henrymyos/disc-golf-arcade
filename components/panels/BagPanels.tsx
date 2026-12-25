@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ADV_DISCS, DISC_PRICE, isDiscUnlocked, BAG_MAX, discByKey } from "@/lib/discgolf/engine";
 import { Coin } from "./ui";
 import { FlightShapeCard } from "./FlightShapeCard";
@@ -113,7 +113,7 @@ export function BagPanel({ bag, unlocked, owned, level, mastery = {}, onAdd, onR
   mastery?: DiscMastery;
   onAdd: (key: string) => void;
   onRemove: (key: string) => void;
-  onMove: (key: string, dir: -1 | 1) => void;
+  onMove: (key: string, to: number) => void;
   onShop: () => void;
   onClose: () => void;
 }) {
@@ -124,6 +124,25 @@ export function BagPanel({ bag, unlocked, owned, level, mastery = {}, onAdd, onR
   const nums = (d: { blurb: string }) => (d.blurb.split("· ")[1] ?? "").replaceAll(" / ", "/"); // tight, so "▾ flight" fits beside the buttons at 390 px
   // Tap a disc's name to open its flight-shape card under the row.
   const [open, setOpen] = useState<string | null>(null);
+  // Drag a disc by its slot number. Rows only slide (transform) until the drop: moving the
+  // held row in the DOM would end the drag on touch screens.
+  const rows = useRef<(HTMLDivElement | null)[]>([]);
+  const [drag, setDrag] = useState<{ from: number; to: number; y0: number; dy: number; h: number } | null>(null);
+  const dragTo = (y: number) => setDrag((g) => {
+    const held = g && rows.current[g.from];
+    if (!held) return null; // the bag changed under the drag (a cloud merge)
+    const mid = (i: number) => { const r = rows.current[i]!; return r.offsetTop + r.offsetHeight / 2; };
+    const dy = y - g.y0;
+    // Its leading edge passes the middle of a row: take that row's slot.
+    let to = g.from;
+    while (to < inBag.length - 1 && held.offsetTop + held.offsetHeight + dy > mid(to + 1)) to++;
+    while (to > 0 && held.offsetTop + dy < mid(to - 1)) to--;
+    return { ...g, dy, to };
+  });
+  const shift = (i: number) => !drag ? undefined
+    : i === drag.from ? `translateY(${drag.dy}px)`
+    : i > drag.from && i <= drag.to ? `translateY(${-drag.h}px)`
+    : i < drag.from && i >= drag.to ? `translateY(${drag.h}px)` : undefined;
   const info = (d: NonNullable<ReturnType<typeof discByKey>>) => (
     <button type="button" onClick={() => setOpen(open === d.key ? null : d.key)} aria-expanded={open === d.key} className="min-w-0 flex-1 min-h-11 text-left">
       <p className="text-white text-sm font-bold">{d.name} <span className="text-gray-500 font-normal text-[10px]">{d.brand}</span></p>
@@ -169,16 +188,28 @@ export function BagPanel({ bag, unlocked, owned, level, mastery = {}, onAdd, onR
         </div>
         <p className="text-gray-500 text-[11px] mt-1 shrink-0">Carry up to {BAG_MAX} discs into a round — only these are usable. {full ? "Bag's full; remove one to swap." : "Add discs from your collection below."}</p>
         <div className="flex-1 overflow-y-auto mt-2.5 space-y-2 pr-0.5 -mr-0.5">
-          <p className="text-gray-400 text-xs font-bold uppercase tracking-wide">In your bag <span className="text-gray-600 font-normal normal-case tracking-normal">· ▲▼ reorder (slots 1–{BAG_MAX})</span></p>
+          <p className="text-gray-400 text-xs font-bold uppercase tracking-wide">In your bag <span className="text-gray-600 font-normal normal-case tracking-normal">· drag the number, or ▲▼</span></p>
           {inBag.map((d, i) => (
-            <div key={d.key} className="bg-[#1a1d23] border border-white/5 rounded-lg px-2.5 py-2 space-y-2">
+            <div key={d.key} ref={(el) => { rows.current[i] = el; }} style={{ transform: shift(i) }}
+              className={`bg-[#1a1d23] border rounded-lg px-2.5 py-2 space-y-2 ${drag?.from === i ? "relative z-10 border-[#36D7B7] shadow-xl" : `border-white/5 ${drag ? "transition-transform" : ""}`}`}>
               <div className="flex items-center gap-2">
-              <span className="shrink-0 w-3.5 text-center text-[10px] font-mono text-gray-500">{i + 1}</span>
-              <DiscDot color={d.color} points={mastery[d.key] ?? 0} />
+              {/* The number and dot are the handle (44 px with the row's padding). ▲▼ do the same for keyboards. */}
+              <span data-testid="bag-handle" className="shrink-0 flex items-center gap-2 min-h-11 -my-2 py-2 -ml-2.5 pl-2.5 touch-none select-none cursor-grab active:cursor-grabbing"
+                onPointerDown={(e) => {
+                  if (e.button !== 0 || !e.isPrimary || inBag.length < 2) return;
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  setDrag({ from: i, to: i, y0: e.clientY, dy: 0, h: rows.current[i]!.offsetHeight + 8 }); // 8 = the list's space-y-2
+                }}
+                onPointerMove={(e) => { if (drag) dragTo(e.clientY); }}
+                onPointerUp={() => { if (drag && drag.to !== drag.from) onMove(d.key, drag.to); setDrag(null); }}
+                onPointerCancel={() => setDrag(null)}>
+                <span className="w-3.5 text-center text-[10px] font-mono text-gray-500 leading-none">{i + 1}<span aria-hidden className="block mt-1 text-xs">⠿</span></span>
+                <DiscDot color={d.color} points={mastery[d.key] ?? 0} />
+              </span>
               {info(d)}
               <div className="flex items-center gap-1 shrink-0">
-                <button type="button" onClick={() => onMove(d.key, -1)} disabled={i === 0} aria-label={`Move ${d.name} up`} className="w-8 h-11 rounded bg-white/10 hover:bg-white/15 text-gray-200 text-[11px] leading-none disabled:opacity-25">▲</button>
-                <button type="button" onClick={() => onMove(d.key, 1)} disabled={i === inBag.length - 1} aria-label={`Move ${d.name} down`} className="w-8 h-11 rounded bg-white/10 hover:bg-white/15 text-gray-200 text-[11px] leading-none disabled:opacity-25">▼</button>
+                <button type="button" onClick={() => onMove(d.key, i - 1)} disabled={i === 0} aria-label={`Move ${d.name} up`} className="w-8 h-11 rounded bg-white/10 hover:bg-white/15 text-gray-200 text-[11px] leading-none disabled:opacity-25">▲</button>
+                <button type="button" onClick={() => onMove(d.key, i + 1)} disabled={i === inBag.length - 1} aria-label={`Move ${d.name} down`} className="w-8 h-11 rounded bg-white/10 hover:bg-white/15 text-gray-200 text-[11px] leading-none disabled:opacity-25">▼</button>
                 <button type="button" onClick={() => onRemove(d.key)} disabled={bag.length <= 1} aria-label={`Remove ${d.name} from bag`} className="w-8 h-11 rounded-lg bg-white/10 hover:bg-white/15 text-gray-300 hover:text-white text-base leading-none disabled:opacity-25">×</button>
               </div>
               </div>

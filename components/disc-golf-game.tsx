@@ -588,15 +588,13 @@ export function DiscGolfGame() {
       if (!cur.includes(key) && cur.length < BAG_MAX) setBagDiscs([...cur.slice(0, at), key, ...cur.slice(at)]);
     } });
   }, [setBagDiscs]);
-  // Reorder a disc within the bag (dir -1 = up/earlier, +1 = down/later). The
+  // Move a disc to another slot in the bag; the ones between shift by one. The
   // order sets the rack layout and the 1–5 number-key slots.
-  const moveInBag = useCallback((key: string, dir: -1 | 1) => {
+  const moveInBag = useCallback((key: string, to: number) => {
     const cur = bagRef.current;
-    const i = cur.indexOf(key);
-    const j = i + dir;
-    if (i < 0 || j < 0 || j >= cur.length) return;
-    const next = cur.slice();
-    [next[i], next[j]] = [next[j], next[i]];
+    if (!cur.includes(key) || to < 0 || to >= cur.length) return;
+    const next = cur.filter((k) => k !== key);
+    next.splice(to, 0, key);
     setBagDiscs(next);
   }, [setBagDiscs]);
   const buyItem = useCallback((ownKey: string, price: number) => {
