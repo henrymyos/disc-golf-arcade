@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { HIST_KEY, readLifetime } from "@/lib/progress";
-import { totalStats, pctLabel, toParSummary, toParLabel, type RoundStats } from "@/lib/discgolf/stats";
+import { totalStats, pctLabel, toPars, toParSummary, toParLabel, type RoundStats } from "@/lib/discgolf/stats";
 
 // C1X / C2 putting, parked throws and penalty strokes — the round summary and
 // the Stats screen's "Your game" section share this grid.
@@ -25,6 +25,29 @@ export function GameStatsGrid({ stats, className = "" }: { stats: RoundStats; cl
   );
 }
 
+// The last rounds to par, oldest first, so a player can see whether they are improving.
+export function RecentForm({ rounds }: { rounds: { scores?: number[]; pars?: number[] }[] }) {
+  const all = toPars(rounds).slice(-20);
+  if (all.length < 3) return null;
+  const avg = (xs: number[]) => toParLabel(Math.round((xs.reduce((s, x) => s + x, 0) / xs.length) * 10) / 10);
+  const max = Math.max(1, ...all.map(Math.abs));
+  const before = all.slice(0, -5);
+  return (
+    <div>
+      <p className="text-gray-400 text-xs font-semibold mb-1.5">Last {all.length} rounds, to par</p>
+      <div role="img" aria-label={`Oldest first: ${all.map(toParLabel).join(", ")}`} className="flex h-16 gap-0.5 bg-[#1a1d23] border border-white/10 rounded-lg px-2 py-1.5">
+        {all.map((v, i) => (
+          <div key={i} className="relative flex-1 max-w-6">
+            <div className="absolute inset-x-0 min-h-0.5 rounded-sm" style={{ height: `${(Math.abs(v) / max) * 50}%`, [v > 0 ? "bottom" : "top"]: "50%", background: v < 0 ? "#36D7B7" : v > 0 ? "#e0923b" : "#cbd5e1" }} />
+          </div>
+        ))}
+      </div>
+      <p className="text-gray-400 text-xs mt-1">
+        {before.length ? <>Last 5: <b className="text-white font-mono">{avg(all.slice(-5))}</b> a round · before that: <b className="text-white font-mono">{avg(before)}</b></> : <>Average: <b className="text-white font-mono">{avg(all)}</b> a round</>}
+      </p>
+    </div>
+  );
+}
 
 export function StatsPanel({ onClose }: { onClose: () => void }) {
   const [hist] = useState<{ mode: string; total: number; date: number; scores?: number[]; pars?: number[]; stats?: unknown }[]>(() => {
@@ -101,6 +124,7 @@ export function StatsPanel({ onClose }: { onClose: () => void }) {
                 </div>
               ))}
             </div>
+            <RecentForm rounds={hist} />
             <div>
               <p className="text-gray-400 text-xs font-semibold mb-1.5">Your game{game.rounds ? ` (${game.rounds} round${game.rounds === 1 ? "" : "s"})` : ""}</p>
               {game.rounds ? <GameStatsGrid stats={game.stats} /> : <p className="text-gray-500 text-xs">– Putting, parked and OB stats start with your next round.</p>}

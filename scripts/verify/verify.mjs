@@ -226,6 +226,24 @@ groups.mastery = async size => {
   return p;
 };
 
+// Stats: the recent-rounds chart shows and fits.
+groups.stats = async size => {
+  const pars = [3, 3, 3, 3, 4, 3, 3, 4, 3];
+  const row = (over, i) => ({ mode: "course", total: 29 + over, date: Date.now() - (30 - i) * 864e5, pars, scores: pars.map((x, h) => x + (h < Math.abs(over) ? Math.sign(over) : 0)) });
+  const storage = { "discgolf.history.v1": JSON.stringify([5, 3, 6, 2, 4, 1, 3, 0, 2, -1, 1, 3, -2, 0, 1, -1, -3, 0, -2, -4, -2].map(row)) };
+  const p = await open("/", { ...size, storage });
+  await waitText(p, "^Single Player$");
+  await clickText(p, "^🥏"); // Profile
+  await waitText(p, "Stats$");
+  await clickText(p, "Stats$");
+  await waitText(p, "^Last 20 rounds");
+  const s = await p.evaluate(() => ({ text: document.body.innerText, sw: document.documentElement.scrollWidth, iw: innerWidth, bars: document.querySelector('[aria-label^="Oldest first"]')?.children.length }));
+  check(/Last 5: -2.2 a round · before that: \+1.5/.test(s.text), "stats: the last 5 rounds against the ones before");
+  check(s.bars === 20 && s.sw <= s.iw, `stats: 20 bars, no horizontal overflow (${s.bars}, ${s.sw} <= ${s.iw})`);
+  check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.slice(0, 3).join(" | ") : ""}`);
+  return p;
+};
+
 // Tour Passport page: reached from the Pro Tour panel; grid fits (no horizontal
 // overflow), every cell >= 44 px, share renders offline; a save with old bests is
 // already stamped, and its milestones pay once.
