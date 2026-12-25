@@ -20,3 +20,10 @@ describe("aria-label needs a role on generic elements", () => {
     expect(bad).toEqual([]);
   });
 });
+
+// A bare × is about 14 x 24 px: a thumb misses it and hits what is behind.
+it("every × button is 44 px tall", () => {
+  const xs = files("components").flatMap((f) => (readFileSync(f, "utf8").match(/<button\b.*>×<\/button>/g) ?? []).map((tag) => ({ f, tag })));
+  expect(xs.length).toBeGreaterThan(15);
+  expect(xs.filter(({ tag }) => !/\bh-11\b/.test(tag)).map(({ f }) => f)).toEqual([]);
+});

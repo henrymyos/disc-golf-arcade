@@ -108,7 +108,7 @@ export function RankedPanel({ ranked, onPlay, onClose }: {
               </div>
             )}
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="text-gray-400 hover:text-white text-2xl leading-none">×</button>
+          <button type="button" onClick={onClose} aria-label="Close" className="w-11 h-11 -my-2 -mr-3 text-gray-400 hover:text-white text-2xl leading-none">×</button>
         </div>
 
         {/* Division Info — a clear open/close dropdown (arrow flips when open) */}
