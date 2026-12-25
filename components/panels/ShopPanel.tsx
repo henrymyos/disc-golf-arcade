@@ -1,6 +1,5 @@
 "use client";
 
-import { fmtCoins } from "@/lib/discgolf/wallet";
 import type { PlayerProfile } from "@/lib/discgolf/profile";
 import { TRAILS, DEFAULT_TRAIL, type Trail } from "@/lib/discgolf/trails";
 import {
@@ -96,7 +95,7 @@ export function ShopPanel({ coins, unlocked, owned, level, profile, onBuy, onEqu
         <div className="flex items-center justify-between">
           <h2 className="text-white font-black text-xl">Shop</h2>
           <div className="flex items-center gap-2">
-            <span className="text-[#f5d24a] font-bold font-mono text-sm">{fmtCoins(coins)} <Coin /></span>
+            <span className="text-[#f5d24a] font-bold font-mono text-sm">{coins.toLocaleString("en-US")} <Coin /></span>
             <button type="button" onClick={onClose} aria-label="Close" className="w-11 h-11 -my-2 -mr-3 text-gray-400 hover:text-white text-2xl leading-none">×</button>
           </div>
         </div>

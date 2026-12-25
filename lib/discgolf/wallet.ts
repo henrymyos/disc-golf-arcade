@@ -61,8 +61,9 @@ export function dailyStarCoins(stars: number): number {
   return DAILY_STAR_COINS[Math.max(0, Math.min(3, Math.round(stars)))];
 }
 
+// Rounded down, never up: 10,460 shown as "10.5k" looks like enough for a 10,500 item.
 export function fmtCoins(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n % 1_000_000 === 0 ? 0 : 1)}M`;
-  if (n >= 10_000) return `${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}k`;
+  if (n >= 1_000_000) return `${Math.floor(n / 100_000) / 10}M`;
+  if (n >= 10_000) return `${Math.floor(n / 100) / 10}k`;
   return `${n}`;
 }
