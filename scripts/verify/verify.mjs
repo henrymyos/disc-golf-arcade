@@ -840,6 +840,26 @@ groups.comfort = async size => {
   check(await undoText() === "Sidewinder is out of your bag" && (await read("discgolf.bag.v1")).length === 4, "taking a disc out of the bag offers Undo");
   await audit("Bag"); await clickText(p, "^Undo$");
   check((await read("discgolf.bag.v1")).join() === bag.join(), "Undo puts it back in the same slot");
+  // Drag the second disc's number past the fourth row, then back above the first; a click alone moves nothing.
+  const dragDisc = async (from, to, shot) => {
+    const at = await p.$$eval("[data-testid=bag-handle]", (hs, i) => { const r = hs[i].getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height }; }, from);
+    const y = await p.$$eval("[data-testid=bag-handle]", (hs, i) => { const r = hs[i].getBoundingClientRect(); return r.y + r.height / 2; }, to);
+    const via = size.width < 600 ? { down: () => p.touchscreen.touchStart(at.x, at.y), move: y => p.touchscreen.touchMove(at.x, y), up: () => p.touchscreen.touchEnd() }
+      : { down: async () => { await p.mouse.move(at.x, at.y); await p.mouse.down(); }, move: y => p.mouse.move(at.x, y), up: () => p.mouse.up() };
+    await via.down();
+    for (let k = 1; k <= 8; k++) await via.move(at.y + (y - at.y) * k / 8);
+    if (shot) await p.screenshot({ path: path.join(OUT, `${size.width}-bag-drag.png`) });
+    await via.up();
+    return at;
+  };
+  const grip = await dragDisc(1, 3, true);
+  check((await read("discgolf.bag.v1")).join() === "thunderbird,destroyer,leopard,sidewinder,firebird", "dragging a disc's number moves it down the bag");
+  check(grip.w >= 40 && grip.h >= 44, `the drag handle is big enough for a thumb (${Math.round(grip.w)}x${Math.round(grip.h)})`);
+  await dragDisc(3, 0);
+  check((await read("discgolf.bag.v1")).join() === "sidewinder,thunderbird,destroyer,leopard,firebird", "and up the bag");
+  await dragDisc(2, 2);
+  await press("Move Sidewinder down");
+  check((await read("discgolf.bag.v1")).join() === bag.join(), "a tap on the number moves nothing, and the arrows still work");
   await close();
   // The shop: coins need two taps, and the open tab is remembered.
   await press("Shop"); await waitText(p, "^Shop$"); await tap("Trails$");
