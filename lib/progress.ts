@@ -20,6 +20,7 @@ export const HIST_KEY = "discgolf.history.v1";
 export const CAREER_KEY = "discgolf.career.v1"; // legacy single career — mirrored to slot 0
 export const CAREERS_KEY = "discgolf.careers.v1"; // up to 3 career save slots
 export const CAREER_SLOTS = 3;
+export const CAREERSGONE_KEY = "discgolf.careersgone.v1"; // deletes + undos per career seed: odd = deleted, so a merge can't bring it back
 export const COINS_KEY = "discgolf.coins.v1";
 export const DAILY_KEY = "discgolf.dailyreward.v1";
 export const OWNED_KEY = "discgolf.owned.v1"; // unlocked discs + cosmetics
@@ -92,6 +93,7 @@ export type Progress = {
   discMastery?: DiscMastery; // Disc Mastery points per disc (monotonic; merge keeps the larger)
   tourBests?: Record<string, number>; // course seed → best score (merge keeps the lower)
   goldStamps?: number[]; // course seeds with a gold Passport stamp (union merge)
+  careersGone?: Record<string, number>; // career seed → deletes + undos (odd = deleted; merge keeps the larger)
 };
 
 // Normalize any progress to a fixed-length array of career slots. Older progress
@@ -110,6 +112,18 @@ function moreAdvancedCareer(a: Career | null, b: Career | null): Career | null {
   const ra = a.results?.length ?? 0, rb = b.results?.length ?? 0;
   if (ra !== rb) return ra > rb ? a : b;
   return (a.careerPoints ?? 0) >= (b.careerPoints ?? 0) ? a : b;
+}
+
+// Both sides' careers, one save per career (told apart by seed) and none that was deleted.
+// A career keeps its slot; when each side started a different one there, the one further
+// along stays and the other takes an empty slot.
+function mergeCareers(a: (Career | null)[], b: (Career | null)[], gone: Record<string, number>): (Career | null)[] {
+  const left = new Map<number, Career>();
+  for (const c of [...a, ...b]) if (c && !((gone[c.seed] ?? 0) % 2)) left.set(c.seed, moreAdvancedCareer(left.get(c.seed) ?? null, c)!);
+  const take = (c: Career | null | undefined) => { const best = (c && left.get(c.seed)) ?? null; if (best) left.delete(best.seed); return best; };
+  const inSlot = (c: Career | null) => (c && left.get(c.seed)) ?? null;
+  const out = a.map((c, i) => take(moreAdvancedCareer(inSlot(c), inSlot(b[i]))));
+  return out.map((c) => c ?? take([...left.values()][0]));
 }
 
 function parse<T>(raw: string | null, fallback: T): T {
@@ -181,6 +195,17 @@ export function readTourBests(): Record<string, number> {
   return typeof localStorage === "undefined" ? {} : cleanTourBests(parse<unknown>(localStorage.getItem(TOURBEST_KEY), null));
 }
 const cleanSeeds = (v: unknown): number[] => (Array.isArray(v) ? v.filter((n): n is number => Number.isInteger(n)) : []);
+// Count a career being deleted, or brought back by Undo. The count only grows, so the
+// last of the two wins a merge whichever device or save got there first.
+export function countCareerGone(seed: number) {
+  try {
+    const gone = readCareersGone();
+    localStorage.setItem(CAREERSGONE_KEY, JSON.stringify({ ...gone, [seed]: (gone[seed] ?? 0) + 1 }));
+  } catch { /* ignore */ }
+}
+function readCareersGone(): Record<string, number> {
+  return cleanTourBests(parse<unknown>(localStorage.getItem(CAREERSGONE_KEY), null)); // same shape: a number above 0 per seed
+}
 export function readGoldStamps(): number[] {
   return typeof localStorage === "undefined" ? [] : cleanSeeds(parse<unknown>(localStorage.getItem(GOLDSTAMPS_KEY), []));
 }
@@ -226,7 +251,7 @@ export function readLocalProgress(): Progress {
   const discMastery = readMastery();
   const uaRaw = localStorage.getItem(UPDATEDAT_KEY);
   const updatedAt = uaRaw != null && Number.isFinite(Number(uaRaw)) ? Number(uaRaw) : undefined;
-  return { best, winthropBest, olympusBest, holeBest, courseHoleBest, achievements, history, settings, career, careers, coins, daily, owned, profile, ranked, bag, bagSeen, levelRewarded, dailyStars, dailyBests, coinsEarned, coinsSpent, updatedAt, lifetime, discMastery, tourBests: readTourBests(), goldStamps: readGoldStamps() };
+  return { best, winthropBest, olympusBest, holeBest, courseHoleBest, achievements, history, settings, career, careers, coins, daily, owned, profile, ranked, bag, bagSeen, levelRewarded, dailyStars, dailyBests, coinsEarned, coinsSpent, updatedAt, lifetime, discMastery, tourBests: readTourBests(), goldStamps: readGoldStamps(), careersGone: readCareersGone() };
 }
 
 // Wipe this device's saved progress (device SETTINGS are kept). Used on sign-out
@@ -236,7 +261,7 @@ export function readLocalProgress(): Progress {
 export function clearLocalProgress() {
   if (typeof localStorage === "undefined") return;
   const ghosts = Object.keys(localStorage).filter((k) => k.startsWith(GHOST_PREFIX));
-  for (const k of [...ghosts, BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, UPDATEDAT_KEY, LIFETIME_KEY, MASTERY_KEY, TOURBEST_KEY, GOLDSTAMPS_KEY]) {
+  for (const k of [...ghosts, BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, UPDATEDAT_KEY, LIFETIME_KEY, MASTERY_KEY, TOURBEST_KEY, GOLDSTAMPS_KEY, CAREERSGONE_KEY]) {
     try { localStorage.removeItem(k); } catch { /* ignore */ }
   }
 }
@@ -275,6 +300,8 @@ export function applyProgress(p: Progress) {
     const tourBests = cleanTourBests(p.tourBests);
     if (Object.keys(tourBests).length) localStorage.setItem(TOURBEST_KEY, JSON.stringify(tourBests));
     if (p.goldStamps?.length) localStorage.setItem(GOLDSTAMPS_KEY, JSON.stringify(cleanSeeds(p.goldStamps)));
+    const careersGone = cleanTourBests(p.careersGone);
+    if (Object.keys(careersGone).length) localStorage.setItem(CAREERSGONE_KEY, JSON.stringify(careersGone));
   } catch { /* ignore */ }
 }
 
@@ -374,9 +401,9 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
   const older = newer === a ? b : a;
   const updatedAt = Math.max(ua, ub);
 
-  // Career slots merged per-slot (each keeps the further-along of the two saves).
-  const ca = careersOf(a), cb = careersOf(b);
-  const careers = ca.map((_, i) => moreAdvancedCareer(ca[i], cb[i]));
+  const careersGone = cleanTourBests(a.careersGone);
+  for (const [seed, n] of Object.entries(cleanTourBests(b.careersGone))) careersGone[seed] = Math.max(n, careersGone[seed] ?? 0);
+  const careers = mergeCareers(careersOf(a), careersOf(b), careersGone);
 
   // Daily-Challenge stars: per-day max, so a better run on either device wins
   // that day and nothing earned is ever lost.
@@ -401,10 +428,9 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
     achievements,
     history: history.slice(-100),
     settings: newer.settings ?? older.settings,
-    // Merge each career slot independently (keeping the further-along save per
-    // slot), so two devices each holding different slots both survive.
     career: careers[0],
     careers,
+    careersGone,
     coins,
     coinsEarned,
     coinsSpent,

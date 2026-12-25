@@ -7,7 +7,7 @@ import {
   submitArcadeScore, getArcadeLeaderboard, submitMiniScore, getMiniLeaderboard, submitWeeklyScore, getWeeklyLeaderboard,
 } from "@/actions/arcade";
 import {
-  BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, courseHoleBestKey, readCourseHoleBest, SETTINGS_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, CAREER_SLOTS, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, LIFETIME_KEY, MASTERY_KEY, touchPrefs, touchAutoBag, writeSettings, readMastery, readLifetime, nextLifetime, readLocalProgress, applyProgress, mergeProgress, clearLocalProgress, trimDailyStars, trimDailyBests, TOURBEST_KEY, GOLDSTAMPS_KEY, readTourBests, readGoldStamps, type HistoryRow,
+  BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, courseHoleBestKey, readCourseHoleBest, SETTINGS_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, CAREER_SLOTS, countCareerGone, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, LIFETIME_KEY, MASTERY_KEY, touchPrefs, touchAutoBag, writeSettings, readMastery, readLifetime, nextLifetime, readLocalProgress, applyProgress, mergeProgress, clearLocalProgress, trimDailyStars, trimDailyBests, TOURBEST_KEY, GOLDSTAMPS_KEY, readTourBests, readGoldStamps, type HistoryRow,
 } from "@/lib/progress";
 import {
   dayNumber, claimDailyReward, dailyAvailable, coinsForRound, modeCoinMult, fmtCoins, dailyStarCoins, type DailyReward,
@@ -321,10 +321,12 @@ export function DiscGolfGame() {
     };
     const gone = careersRef.current[slot];
     put(slot, null);
+    if (gone) countCareerGone(gone.seed);
     if (gone) setUndo({ text: `Deleted ${gone.name}`, on: "title", run: () => {
       const at = careersRef.current[slot] ? careersRef.current.findIndex((c) => !c) : slot; // a new career may have taken the slot
       if (at < 0) return;
       put(at, gone);
+      countCareerGone(gone.seed);
       if (careerSlotRef.current === at) openCareerSlot(at);
     } });
   }, [openCareerSlot]);
@@ -833,6 +835,12 @@ export function DiscGolfGame() {
         return c && c.v === 1 && c.skills ? normalizeCareer(c) : null;
       });
       careersRef.current = loadedCareers; setCareers(loadedCareers);
+      // A cloud merge can move the open career to another slot: follow it, or its next save lands on the one that took its place.
+      const openAt = careerRef.current ? loadedCareers.findIndex((c) => c?.seed === careerRef.current!.seed) : -1;
+      if (openAt >= 0) {
+        careerSlotRef.current = openAt; careerRef.current = loadedCareers[openAt];
+        setCareerSlot(openAt); setCareer(loadedCareers[openAt]);
+      }
       // One-time: course backgrounds are now fixed per course, so ground themes are
       // no longer purchasable. Refund coins spent on any owned ones and drop them
       // from the owned set (guarded so it runs exactly once).
