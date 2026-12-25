@@ -860,6 +860,26 @@ groups.comfort = async size => {
   await dragDisc(2, 2);
   await press("Move Sidewinder down");
   check((await read("discgolf.bag.v1")).join() === bag.join(), "a tap on the number moves nothing, and the arrows still work");
+  // A flick: the finger is up before the last move has rendered. The disc goes where it was let go.
+  const grab = async i => { const at = await p.$$eval("[data-testid=bag-handle]", (hs, i) => { const r = hs[i].getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, i); await p.mouse.move(at.x, at.y); await p.mouse.down(); };
+  await grab(0);
+  await p.$$eval("[data-testid=bag-handle]", hs => {
+    hs[4].dispatchEvent(new PointerEvent("pointerup", { bubbles: true, isPrimary: false, pointerId: 9 })); // a second finger moves nothing
+    const r = hs[2].getBoundingClientRect(), o = { bubbles: true, isPrimary: true, pointerId: 1, clientX: r.x, clientY: r.y + r.height / 2 };
+    for (const type of ["pointermove", "pointerup"]) hs[0].dispatchEvent(new PointerEvent(type, o));
+  });
+  await p.mouse.up();
+  check((await read("discgolf.bag.v1")).join() === "sidewinder,destroyer,thunderbird,leopard,firebird", "a quick flick drops the disc where it was let go");
+  await dragDisc(2, 0);
+  // The held disc leaves the bag mid-drag (a cloud merge can do that; × here): its handle never gets the release.
+  await grab(1);
+  await p.mouse.move(0, 0);
+  const shifted = () => p.$$eval("[data-testid=bag-handle]", hs => hs.filter(h => h.closest("[style*=translate]")).length);
+  const before = await shifted();
+  await press("Remove Sidewinder"); await undoText();
+  check(before > 0 && await shifted() === 0, "a disc that leaves the bag mid-drag ends the drag");
+  await p.mouse.up(); await clickText(p, "^Undo$");
+  check((await read("discgolf.bag.v1")).join() === bag.join(), "and nothing else moved");
   await close();
   // The shop: coins need two taps, and the open tab is remembered.
   await press("Shop"); await waitText(p, "^Shop$"); await tap("Trails$");
