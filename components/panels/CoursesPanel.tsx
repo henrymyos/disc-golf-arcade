@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { courseStars, courseDifficultyOf, courseStarDifficulty, type Mode } from "@/lib/discgolf/engine";
 import type { CourseInfo } from "../game/courses";
 import { DiffStars } from "./ui";
+import { useSaved } from "./useSaved";
 
 export function CoursesPanel({ courses, tourCourses, bests, tourBests, onClose, onPlay }: {
   courses: CourseInfo[];
@@ -13,7 +14,7 @@ export function CoursesPanel({ courses, tourCourses, bests, tourBests, onClose, 
   onClose: () => void;
   onPlay: (m: Mode, seed?: number) => void;
 }) {
-  const [tab, setTab] = useState<"championship" | "tour">("championship");
+  const [tab, setTab] = useSaved("courses", ["championship", "tour"]);
   const scrollRef = useRef<HTMLDivElement>(null); // the tab list's scroll region
   // Both tabs share one scroll container, so without this a long Pro Tour scroll
   // would carry over to the short Championship list and leave it scrolled out of
@@ -21,7 +22,7 @@ export function CoursesPanel({ courses, tourCourses, bests, tourBests, onClose, 
   useEffect(() => { scrollRef.current?.scrollTo(0, 0); }, [tab]);
   const over = (n: number) => (n === 0 ? "E" : n > 0 ? `+${n}` : `${n}`);
   const seg = (active: boolean) =>
-    `flex-1 rounded-md px-2 py-2 text-xs font-bold transition ${active ? "bg-[#36D7B7] text-[#0f1117]" : "text-gray-400 hover:text-white"}`;
+    `flex-1 rounded-md px-2 min-h-11 text-xs font-bold transition ${active ? "bg-[#36D7B7] text-[#0f1117]" : "text-gray-400 hover:text-white"}`;
   const bestFor = (c: CourseInfo) => (c.seed != null ? tourBests[c.seed] ?? null : bests[c.mode] ?? null);
   // Sort each tab easiest → hardest by intrinsic difficulty.
   const byDiff = (cs: CourseInfo[]) => cs.map((c) => ({ c, d: courseDifficultyOf(c.mode, c.seed) })).sort((a, b) => a.d - b.d);
@@ -35,7 +36,7 @@ export function CoursesPanel({ courses, tourCourses, bests, tourBests, onClose, 
     return (
       <div key={c.seed != null ? `tour-${c.seed}` : c.mode} className="rounded-xl bg-[#1a1d23] border border-white/10 p-3">
         <div className="flex items-start justify-between gap-2">
-          <span className="text-white font-bold text-sm truncate pt-0.5">{c.name}</span>
+          <span className="text-white font-bold text-sm pt-0.5">{c.name}</span>
           <div className="shrink-0 text-right">
             <DiffStars n={diff} />
             <span className="block text-gray-500 text-[10px] mt-0.5">{c.holes} holes · par {c.par}</span>
@@ -53,7 +54,7 @@ export function CoursesPanel({ courses, tourCourses, bests, tourBests, onClose, 
               {best != null ? <>Best <span className="text-[#36D7B7] font-bold">{best}</span> ({over(best - c.par)})</> : "Not played yet"}
             </span>
           </div>
-          <button type="button" onClick={() => onPlay(c.mode, c.seed)} className="shrink-0 rounded-lg bg-[#36D7B7] hover:bg-[#2ec2a6] text-[#0f1117] text-sm font-bold px-5 py-1.5 transition">Play</button>
+          <button type="button" onClick={() => onPlay(c.mode, c.seed)} className="shrink-0 rounded-lg bg-[#36D7B7] hover:bg-[#2ec2a6] text-[#0f1117] text-sm font-bold px-5 min-h-11 transition">Play</button>
         </div>
       </div>
     );

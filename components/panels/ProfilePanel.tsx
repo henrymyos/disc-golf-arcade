@@ -9,6 +9,7 @@ import {
   TOTAL_PAR, WINTHROP_PAR, OLYMPUS_PAR, ACHIEVEMENTS, BAG_MAX, ADV_DISCS, discByKey, type Achievement,
 } from "@/lib/discgolf/engine";
 import { Coin } from "./ui";
+import { useArm } from "./useArm";
 import { countAtTier, GOLD_TIER, DIAMOND_TIER, MASTERY_TIERS, type DiscMastery } from "@/lib/discgolf/mastery";
 
 import { focusAndRestore } from "@/lib/discgolf/gamepad";
@@ -52,6 +53,7 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
   };
   const progressOf = (a: Achievement) =>
     a.goal && !unlocked.includes(a.id) ? { have: Math.min(counts[a.id] ?? 0, a.goal), goal: a.goal } : null;
+  const [armed, tapBuy] = useArm(onBuyAvatar);
   const [badgeInfo, setBadgeInfo] = useState<Achievement | null>(null); // tapped badge → its how-to-earn card
   return (
     <>
@@ -128,13 +130,13 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
                 <button
                   key={a.key}
                   type="button"
-                  onClick={() => (have ? onSave({ ...profile, avatar: a.emoji }) : afford ? onBuyAvatar(a.key, a.price) : undefined)}
+                  onClick={() => (have ? onSave({ ...profile, avatar: a.emoji }) : afford ? tapBuy(a.key, a.price) : undefined)}
                   disabled={!have && !afford}
                   title={have ? a.key : `${a.price} coins`}
-                  aria-label={have ? `${a.key} avatar` : `Buy the ${a.key} avatar for ${a.price} coins`}
+                  aria-label={have ? `${a.key} avatar` : `${armed === a.key ? "Tap again to buy" : "Buy"} the ${a.key} avatar for ${a.price} coins`}
                   aria-pressed={selected}
                   className={`relative aspect-square rounded-lg flex items-center justify-center text-xl transition ${
-                    selected ? "bg-[#36D7B7]/25 ring-2 ring-[#36D7B7]" : "bg-white/5 hover:bg-white/10"
+                    selected ? "bg-[#36D7B7]/25 ring-2 ring-[#36D7B7]" : armed === a.key ? "bg-[#f5d24a]/20 ring-2 ring-[#f5d24a]" : "bg-white/5 hover:bg-white/10"
                   } ${!have && !afford ? "opacity-40" : ""}`}
                 >
                   <span className={have ? "" : "grayscale opacity-70"}>{a.emoji}</span>
@@ -145,7 +147,7 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
               );
             })}
           </div>
-          <p className="text-gray-600 text-[10px] mt-1.5">Tap a locked avatar to buy it with coins, then tap again to wear it.</p>
+          <p className="text-gray-600 text-[10px] mt-1.5">Tap a locked avatar, then tap it again to buy it with coins. Tap one you own to wear it.</p>
         </div>
 
         {/* Badges — tap one to see how it's earned */}

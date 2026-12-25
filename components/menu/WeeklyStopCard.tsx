@@ -26,7 +26,7 @@ export function WeeklyStopCard({ className, onPlay }: { className: string; onPla
       aria-label={stop ? `Weekly Tour Stop: ${stop.name}, ${timeLeftLabel(stop.end, now!)}. Play` : "Weekly Tour Stop"}
     >
       <span className="text-[#f5d24a] text-[11px] lg:text-xs font-bold uppercase tracking-wide">Weekly Tour Stop</span>
-      <span className="font-black text-lg lg:text-xl leading-tight truncate max-w-full">{stop ? stop.name : "…"}</span>
+      <span className={`font-black leading-tight text-balance max-w-full ${stop && stop.name.length > 13 ? "text-[15px] lg:text-lg" : "text-lg lg:text-xl"}`}>{stop ? stop.name : "…"}</span>
       <span className="text-gray-400 text-[11px] lg:text-sm lg:font-medium">{stop ? `${timeLeftLabel(stop.end, now!)} · ▶ Play` : " "}</span>
     </button>
   );

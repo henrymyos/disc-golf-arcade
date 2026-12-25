@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { fmtCoins } from "@/lib/discgolf/wallet";
 import type { PlayerProfile } from "@/lib/discgolf/profile";
 import { TRAILS, DEFAULT_TRAIL, type Trail } from "@/lib/discgolf/trails";
@@ -9,6 +8,8 @@ import {
 } from "@/lib/discgolf/cosmetics";
 import { ADV_DISCS, DISC_PRICE, isDiscUnlocked } from "@/lib/discgolf/engine";
 import { Coin } from "./ui";
+import { useSaved } from "./useSaved";
+import { useArm } from "./useArm";
 
 
 // ── Shop swatch previews (CSS backgrounds for each cosmetic category). ──
@@ -45,7 +46,8 @@ export function ShopPanel({ coins, unlocked, owned, level, profile, onBuy, onEqu
   onEquip: (field: CosmeticField, key: string) => void;
   onClose: () => void;
 }) {
-  const [tab, setTab] = useState<"discs" | "trails" | "discskin" | "basket" | "aim" | "celebration">("discs");
+  const [tab, setTab] = useSaved("shop", ["discs", "trails", "discskin", "basket", "aim", "celebration"]);
+  const [armed, tapBuy] = useArm(onBuy);
   const seg = (active: boolean) =>
     `shrink-0 rounded-md px-2.5 min-h-11 text-xs font-bold whitespace-nowrap transition ${active ? "bg-[#36D7B7] text-[#0f1117]" : "text-gray-400 hover:text-white"}`;
   // The full catalog, cheapest first — the free starters (no price) lead the list.
@@ -61,7 +63,7 @@ export function ShopPanel({ coins, unlocked, owned, level, profile, onBuy, onEqu
       <div key={item.key} className="flex items-center gap-2.5 bg-[#1a1d23] border border-white/5 rounded-lg px-3 py-2">
         <span className="w-8 h-3 rounded-full shrink-0 border border-white/10" style={{ background: swatch }} />
         <div className="min-w-0 flex-1">
-          <p className="text-white text-sm font-bold truncate">{item.name}</p>
+          <p className="text-white text-sm font-bold">{item.name}</p>
           <p className="text-[10px] text-gray-500">{item.desc}</p>
         </div>
         {have ? (
@@ -72,9 +74,9 @@ export function ShopPanel({ coins, unlocked, owned, level, profile, onBuy, onEqu
         ) : item.earned ? (
           <span className="shrink-0 text-xs font-bold text-gray-400">🔒 {item.earned}</span>
         ) : (
-          <button type="button" onClick={() => onBuy(cosmeticOwnKey(prefix, item.key), item.price)} disabled={!afford} aria-label={`Buy ${item.name} for ${item.price} coins`}
+          <button type="button" onClick={() => tapBuy(cosmeticOwnKey(prefix, item.key), item.price)} disabled={!afford} aria-label={`${armed === cosmeticOwnKey(prefix, item.key) ? "Tap again to buy" : "Buy"} ${item.name} for ${item.price} coins`}
             className="shrink-0 inline-flex items-center justify-center gap-1 rounded-lg bg-[#f5d24a] hover:brightness-110 text-[#0f1117] text-xs font-bold px-2.5 min-h-11 disabled:opacity-40 disabled:bg-white/10 disabled:text-gray-500">
-            {item.price} <Coin />
+            {armed === cosmeticOwnKey(prefix, item.key) && "Buy?"} {item.price} <Coin />
           </button>
         )}
       </div>
@@ -115,15 +117,15 @@ export function ShopPanel({ coins, unlocked, owned, level, profile, onBuy, onEqu
               <div key={d.key} className="flex items-center gap-2.5 bg-[#1a1d23] border border-white/5 rounded-lg px-3 py-2">
                 <span className="w-3 h-3 rounded-full shrink-0" style={{ background: d.color }} />
                 <div className="min-w-0 flex-1">
-                  <p className="text-white text-sm font-bold truncate">{d.name} <span className="text-gray-500 font-normal text-[10px]">{d.brand}</span></p>
+                  <p className="text-white text-sm font-bold">{d.name} <span className="text-gray-500 font-normal text-[10px]">{d.brand}</span></p>
                   <p className="text-[10px] font-mono text-gray-500">{d.blurb.split("· ")[1] ?? d.blurb}</p>
                 </div>
                 {have ? (
                   <span className="shrink-0 text-[11px] font-bold text-[#36D7B7]">{price == null ? "Starter ✓" : bought ? "Owned ✓" : "Earned ✓"}</span>
                 ) : (
-                  <button type="button" onClick={() => onBuy(d.key, price)} disabled={!afford} aria-label={`Buy ${d.name} for ${price} coins`}
+                  <button type="button" onClick={() => tapBuy(d.key, price)} disabled={!afford} aria-label={`${armed === d.key ? "Tap again to buy" : "Buy"} ${d.name} for ${price} coins`}
                     className="shrink-0 inline-flex items-center justify-center gap-1 rounded-lg bg-[#f5d24a] hover:brightness-110 text-[#0f1117] text-xs font-bold px-2.5 min-h-11 disabled:opacity-40 disabled:bg-white/10 disabled:text-gray-500">
-                    {price} <Coin />
+                    {armed === d.key && "Buy?"} {price} <Coin />
                   </button>
                 )}
               </div>

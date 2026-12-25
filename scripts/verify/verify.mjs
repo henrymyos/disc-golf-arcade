@@ -807,6 +807,102 @@ groups.tutorial = async size => {
   return p;
 };
 
+// Everyday comfort: a stray tap can be taken back, a saved round outlives the Daily, views
+// reopen where they were left, and no menu cuts a name short or has a button under 44 px.
+groups.comfort = async size => {
+  const bag = ["thunderbird", "sidewinder", "destroyer", "leopard", "firebird"];
+  const p = await open("/", { ...size, storage: {
+    "discgolf.owned.v1": JSON.stringify(bag), "discgolf.bag.v1": JSON.stringify(bag), "discgolf.bagseen.v1": JSON.stringify(bag), "discgolf.coins.v1": "5000",
+    "discgolf.profile.v1": JSON.stringify({ name: "Maximiliano Long", avatar: "🥏" }),
+    "discgolf.resume.v1": JSON.stringify({ v: 1, mode: "course", seed: 5, scores: Array(13).fill(3) }),
+  } });
+  const read = k => p.evaluate(k => JSON.parse(localStorage.getItem(k) || "null"), k);
+  const press = label => p.waitForSelector(`button[aria-label^="${label}"]`, { timeout: 10_000 }).then(b => b.evaluate(e => e.click()));
+  const tap = async t => { await waitText(p, t); await clickText(p, t); };
+  const close = () => p.evaluate(() => [...document.querySelectorAll('[aria-label="Close"]')].at(-1).click());
+  const undoText = () => p.waitForFunction(() => document.querySelector("[data-testid=undo] span")?.textContent, { timeout: 3000, polling: 50 }).then(h => h.jsonValue(), () => null);
+  const audit = async name => {
+    const a = await p.evaluate(() => ({
+      cut: [...document.querySelectorAll("*")].filter(e => { const s = getComputedStyle(e); return (s.textOverflow === "ellipsis" && e.scrollWidth > e.clientWidth) || (s.webkitLineClamp !== "none" && e.scrollHeight > e.clientHeight + 1); }).map(e => e.textContent.trim()),
+      low: [...document.querySelectorAll(".absolute.inset-0 button")].filter(b => b.offsetHeight && b.offsetHeight < 44).map(b => b.textContent.trim().slice(0, 30)),
+      sw: document.documentElement.scrollWidth,
+    }));
+    check(!a.cut.length && !a.low.length && a.sw <= size.width, `${name}: no name cut short, buttons 44 px${a.cut.length ? `, cut: ${a.cut.slice(0, 3).join(" | ")}` : ""}${a.low.length ? `, low: ${a.low.slice(0, 4).join(" | ")}` : ""}`);
+  };
+  await waitText(p, "Continue round");
+  await audit("Home");
+  // The bag: Undo puts the disc back in its own slot.
+  await press("Bag"); await waitText(p, "^Your Bag"); await press("Remove Sidewinder");
+  check(await undoText() === "Sidewinder is out of your bag" && (await read("discgolf.bag.v1")).length === 4, "taking a disc out of the bag offers Undo");
+  await audit("Bag"); await clickText(p, "^Undo$");
+  check((await read("discgolf.bag.v1")).join() === bag.join(), "Undo puts it back in the same slot");
+  await close();
+  // The shop: coins need two taps, and the open tab is remembered.
+  await press("Shop"); await waitText(p, "^Shop$"); await tap("Trails$");
+  const coins = await read("discgolf.coins.v1");
+  await p.evaluate(() => document.querySelector('.z-30 button[aria-label^="Buy "]:not([disabled])').click());
+  const armed = await waitText(p, "^Buy\\?", 3000).then(() => true, () => false);
+  check(armed && await read("discgolf.coins.v1") === coins, "one tap on a price asks \"Buy?\" and spends nothing");
+  await clickText(p, "^Buy\\?");
+  check(await p.waitForFunction(c => Number(localStorage.getItem("discgolf.coins.v1")) < c, { timeout: 3000 }, coins).then(() => true, () => false), "the second tap buys");
+  await audit("Shop"); await close(); await press("Shop"); await waitText(p, "^Shop$");
+  check(await p.evaluate(() => [...document.querySelectorAll('[aria-pressed="true"]')].some(b => /Trails/.test(b.textContent))), "the Shop reopens on the tab you left");
+  await close();
+  // The Daily doesn't cost you the saved round, and leaving a round can be taken back.
+  await tap("Play today's Daily"); await nextState(p); await planAndThrow(p); await nextState(p);
+  const mid = await lie(p);
+  await p.keyboard.press("p"); await tap("^Exit to home$");
+  check(await undoText() === "Left the round", "leaving a round offers Undo");
+  await clickText(p, "^Undo$"); await nextState(p);
+  const back = await lie(p);
+  check(back.hole === mid.hole && back.disc.x === mid.disc.x && back.disc.y === mid.disc.y, "Undo is back at the same lie");
+  await p.evaluate(() => window.__dga.finish(1)); await p.goto(`${BASE}/`);
+  check(await waitText(p, "Continue round .* hole 14$").then(() => true, () => false), "a finished Daily leaves the saved round alone");
+  await press("Clear the saved round");
+  const cleared = await undoText() === "Saved round cleared" && await read("discgolf.resume.v1") === null;
+  await clickText(p, "^Undo$");
+  check(cleared && (await read("discgolf.resume.v1"))?.scores.length === 13, "the saved round can be cleared, with Undo");
+  await tap("Continue round"); await nextState(p);
+  await p.keyboard.press("p"); await tap("^Restart round$");
+  const again = (await undoText()) === "Round restarted" && (await lie(p)).hole === 0;
+  await clickText(p, "^Undo$");
+  check(again && (await lie(p)).hole === 13, "Restart round offers Undo, back to hole 14");
+  await p.goto(`${BASE}/`);
+  // A tournament is dropped the moment you leave it: Undo brings it back.
+  await tap("^Single Player$"); await tap("^Tournaments"); await waitText(p, "^Play$"); await audit("Tournaments"); await clickText(p, "^Play$"); await nextState(p);
+  await planAndThrow(p); await nextState(p);
+  await p.keyboard.press("p"); await tap("^Exit to home$");
+  const left = await undoText() === "Left the round" && await read("discgolf.tournament.v1") === null;
+  await clickText(p, "^Undo$"); await nextState(p);
+  check(left && !!(await read("discgolf.tournament.v1")), "Undo brings a tournament round back");
+  await p.goto(`${BASE}/`);
+  // Careers: a deleted one comes back.
+  await tap("^Single Player$"); await tap("^Career$"); await tap("Empty slot");
+  await p.waitForSelector('input[aria-label="Your name"]'); await p.type('input[aria-label="Your name"]', "Keeper"); await clickText(p, "^Begin career$");
+  await tap("^Bag$"); await audit("Career bag"); await tap("^Sponsors$"); await audit("Career sponsors"); await tap("^Events$"); await audit("Career events"); await close();
+  await press("Delete Keeper"); await tap("^Yes$");
+  const gone = await undoText() === "Deleted Keeper" && (await read("discgolf.careers.v1")).every(c => !c);
+  await audit("Career slots"); await clickText(p, "^Undo$");
+  check(gone && (await read("discgolf.careers.v1")).some(c => c?.name === "Keeper"), "a deleted career has Undo");
+  await close();
+  // Views that remember themselves, and the rest of the menus.
+  await tap("^Courses$"); await tap("Tour Venues$"); await audit("Courses"); await close(); await tap("^Courses$");
+  check(await p.evaluate(() => [...document.querySelectorAll('[aria-pressed="true"]')].some(b => /Tour Venues/.test(b.textContent))), "Courses reopens on the tab you left");
+  await close(); await tap("^‹ Back$");
+  await tap("^Practice$"); await tap("^Hole Practice$");
+  await press("Practice course"); await audit("Practice courses"); await p.evaluate(() => [...document.querySelectorAll("[role=option]")].find(o => /Olympus/.test(o.textContent)).click());
+  await tap("^15$"); await tap("^4par"); await nextState(p); await p.evaluate(() => window.__dga.finish());
+  await tap("^Hole 5 ›$"); await nextState(p);
+  check(await p.evaluate(() => window.__dga.screen()) === "playing", "after a practice hole, one tap plays the next");
+  await p.goto(`${BASE}/`); await tap("^Practice$"); await tap("^Hole Practice$");
+  check(await p.evaluate(() => /Olympus/.test(document.querySelector('[aria-label="Practice course"]').textContent) && document.querySelector('[aria-label="15 mph"]').getAttribute("aria-pressed") === "true"), "Hole Practice remembers the course and wind");
+  await tap("^‹ Back$"); await tap("^‹ Back$");
+  await tap("^2026 Pro Tour"); await p.waitForSelector("[data-stop='6']"); await audit("Pro Tour"); await p.$eval("[data-stop='6']", b => b.click()); await waitText(p, "^Play 18$"); await audit("Pro Tour course");
+  await close().catch(() => {});
+  check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.slice(0, 3).join(" | ") : ""}`);
+  return p;
+};
+
 // ── main ────────────────────────────────────────────────────────────────
 const argv = process.argv.slice(2);
 const full = argv.includes("--full");

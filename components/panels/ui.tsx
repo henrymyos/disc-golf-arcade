@@ -113,10 +113,10 @@ export function StyledDropdown({ icon, options, value, onChange, ariaLabel }: {
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={ariaLabel}
-        className="w-full flex items-center gap-2 bg-gradient-to-b from-[#22262e] to-[#16191f] border border-white/10 hover:border-[#36D7B7]/50 rounded-xl px-3 py-2.5 text-left transition-colors"
+        className="w-full flex items-center gap-2 bg-gradient-to-b from-[#22262e] to-[#16191f] border border-white/10 hover:border-[#36D7B7]/50 rounded-xl px-3 py-2.5 min-h-11 text-left transition-colors"
       >
         {icon && <span className="text-[#f5d24a] text-sm leading-none">{icon}</span>}
-        <span className="flex-1 min-w-0 truncate text-white text-sm font-bold">{current?.label ?? ""}</span>
+        <span className="flex-1 min-w-0 text-white text-sm font-bold">{current?.label ?? ""}</span>
         <span className={`text-[#36D7B7] text-xs leading-none transition-transform ${open ? "rotate-180" : ""}`}>▾</span>
       </button>
       {open && (
@@ -132,9 +132,9 @@ export function StyledDropdown({ icon, options, value, onChange, ariaLabel }: {
                   role="option"
                   aria-selected={active}
                   onClick={() => { onChange(o.key); close(); }}
-                  className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors ${active ? "bg-[#36D7B7]/10 font-bold text-[#36D7B7]" : "text-gray-300 hover:bg-white/5 hover:text-white"}`}
+                  className={`flex w-full items-center gap-2 px-3 py-2 min-h-11 text-left text-sm transition-colors ${active ? "bg-[#36D7B7]/10 font-bold text-[#36D7B7]" : "text-gray-300 hover:bg-white/5 hover:text-white"}`}
                 >
-                  <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                  <span className="min-w-0 flex-1">{o.label}</span>
                   {active && <span className="text-[#36D7B7] text-xs leading-none">✓</span>}
                 </button>
               </div>

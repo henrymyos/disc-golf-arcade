@@ -91,7 +91,7 @@ export function LevelUpPanel({ level, choices, bagHasRoom, onPick }: {
             >
               <span className="w-4 h-4 rounded-full shrink-0" style={{ background: d.color }} />
               <div className="min-w-0 flex-1">
-                <p className="text-white font-bold text-sm truncate">{d.name} <span className="text-gray-500 font-normal text-[10px]">{d.brand}</span></p>
+                <p className="text-white font-bold text-sm">{d.name} <span className="text-gray-500 font-normal text-[10px]">{d.brand}</span></p>
                 <p className="text-[10px] font-mono text-gray-400 truncate">{d.blurb.split("· ")[1]}</p>
               </div>
               <span className="text-[#36D7B7] text-xl shrink-0 leading-none">＋</span>
@@ -126,7 +126,7 @@ export function BagPanel({ bag, unlocked, owned, level, mastery = {}, onAdd, onR
   const [open, setOpen] = useState<string | null>(null);
   const info = (d: NonNullable<ReturnType<typeof discByKey>>) => (
     <button type="button" onClick={() => setOpen(open === d.key ? null : d.key)} aria-expanded={open === d.key} className="min-w-0 flex-1 min-h-11 text-left">
-      <p className="text-white text-sm font-bold truncate">{d.name} <span className="text-gray-500 font-normal text-[10px]">{d.brand}</span></p>
+      <p className="text-white text-sm font-bold">{d.name} <span className="text-gray-500 font-normal text-[10px]">{d.brand}</span></p>
       <p className="text-[10px] font-mono text-gray-500 truncate">{nums(d)} <span className="font-sans text-[#36D7B7]">{open === d.key ? "▴ flight" : "▾ flight"}</span></p>
       {bar(d.key)}
     </button>
@@ -202,7 +202,7 @@ export function BagPanel({ bag, unlocked, owned, level, mastery = {}, onAdd, onR
                   <div key={d.key} className="flex items-center gap-2.5 bg-white/[0.02] border border-white/5 rounded-lg px-3 py-2 opacity-70">
                     <span className="w-3 h-3 rounded-full shrink-0 bg-[#444]" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-gray-300 text-sm font-bold truncate">🔒 {d.name} <span className="text-gray-600 font-normal text-[10px]">{d.brand}</span></p>
+                      <p className="text-gray-300 text-sm font-bold">🔒 {d.name} <span className="text-gray-600 font-normal text-[10px]">{d.brand}</span></p>
                       <p className="text-[10px] font-mono text-gray-600">{price != null ? <span className="inline-flex items-center gap-1">In the Shop · {price} <Coin className="!w-2.5 !h-2.5" /></span> : "Draft at level-up"}</p>
                     </div>
                   </div>

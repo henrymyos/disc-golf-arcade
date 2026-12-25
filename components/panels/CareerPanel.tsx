@@ -12,6 +12,7 @@ import {
 import { btn, Coin } from "./ui";
 import { focusAndRestore } from "@/lib/discgolf/gamepad";
 import { FlightShapeCard } from "./FlightShapeCard";
+import { useSaved } from "./useSaved";
 
 
 // Inline "Drop? Yes · No" answers: small text, full-size tap area.
@@ -64,7 +65,7 @@ export function CareerSlots({ careers, onPick, onDelete, onBack }: {
           {c ? (
             <div className="flex items-center gap-2">
               <button type="button" onClick={() => onPick(slot)} className="flex-1 min-w-0 text-left">
-                <p className="text-white font-bold truncate">{c.name}{c.retired ? <span className="text-gray-500 font-normal"> · Retired</span> : null}</p>
+                <p className="text-white font-bold">{c.name}{c.retired ? <span className="text-gray-500 font-normal"> · Retired</span> : null}</p>
                 <p className="text-gray-400 text-[11px]">{STAGE_LABEL[c.stage]} · Age {c.age} · Overall {Math.round(careerRating(c.skills))}{c.stage === "pro" && c.worldRank ? ` · World #${c.worldRank}` : ` · Rating ${c.pdgaRating}`}</p>
               </button>
               {confirmDel === slot ? (
@@ -74,14 +75,14 @@ export function CareerSlots({ careers, onPick, onDelete, onBack }: {
               )}
             </div>
           ) : (
-            <button type="button" onClick={() => onPick(slot)} className="w-full text-left flex items-center gap-2 text-gray-400 hover:text-white transition">
+            <button type="button" onClick={() => onPick(slot)} className="w-full min-h-11 text-left flex items-center gap-2 text-gray-400 hover:text-white transition">
               <span className="text-xl leading-none text-[#36D7B7]">＋</span>
               <span className="text-sm font-semibold">Empty slot — start a career</span>
             </button>
           )}
         </div>
       ))}
-      <button type="button" onClick={onBack} className="w-full text-gray-500 hover:text-gray-300 text-xs py-1.5 transition">‹ Back to Single Player</button>
+      <button type="button" onClick={onBack} className="w-full min-h-11 text-gray-500 hover:text-gray-300 text-xs transition">‹ Back to Single Player</button>
     </div></div>
   );
 }
@@ -114,7 +115,7 @@ export function CareerPanel({ career, lastResult, lastCoins, notes, onClose, onS
   const [sessionBase, setSessionBase] = useState<CareerSkills>(() => career?.skills ?? { power: 0, control: 0, putt: 0, stamina: 0 });
   const [confirm, setConfirm] = useState<"retire" | "abandon" | null>(null);
   const [dropId, setDropId] = useState<string | null>(null); // sponsor pending a drop confirmation
-  const [tab, setTab] = useState<"skills" | "bag" | "schedule" | "sponsors">("skills"); // career hub tab
+  const [tab, setTab] = useSaved("career", ["skills", "bag", "schedule", "sponsors"]); // career hub tab: back from an event, you are where you left off
   const scrollRef = useRef<HTMLDivElement>(null); // the tab panel's scroll region
   // Each tab shares one scroll container, so switching would otherwise keep the
   // previous tab's scroll offset — jump back to the top whenever the tab changes.
@@ -222,7 +223,7 @@ export function CareerPanel({ career, lastResult, lastCoins, notes, onClose, onS
       <div className="w-full max-w-sm h-full flex flex-col gap-3 text-left">
       <div className="shrink-0 flex items-center justify-between">
         <div className="min-w-0">
-          <h2 className="text-white font-black text-lg leading-tight truncate">{career.name}</h2>
+          <h2 className="text-white font-black text-lg leading-tight">{career.name}</h2>
           <p className="text-gray-400 text-[11px]">{STAGE_LABEL[career.stage]}{career.stage === "pro" ? ` · ${careerYear(career)} season` : ""} · Age {career.age} · Season {career.season + 1}</p>
           <p className="text-[11px] mt-0.5">
             {career.stage === "pro" && career.worldRank
@@ -245,7 +246,7 @@ export function CareerPanel({ career, lastResult, lastCoins, notes, onClose, onS
           panel BELOW scrolls. The header's Overall/cash/energy stay on every tab. */}
       <div className="shrink-0 flex gap-1 bg-[#1a1d23] border border-white/10 rounded-lg p-1 text-[11px] font-bold">
         {([["skills", "Skills"], ["bag", "Bag"], ["schedule", "Events"], ["sponsors", "Sponsors"]] as const).map(([key, label]) => (
-          <button key={key} type="button" onClick={() => setTab(key)} aria-pressed={tab === key} className={`flex-1 rounded-md min-h-11 transition ${tab === key ? "bg-[#36D7B7] text-[#0f1117]" : "text-gray-400 hover:text-white"}`}>{label}</button>
+          <button key={key} type="button" onClick={() => setTab(key)} aria-pressed={tab === key} className={`flex-1 rounded-md min-h-11 transition ${tab === key ? "bg-[#36D7B7] text-[#0f1117]" : "text-gray-400 hover:text-white"}`}>{label}{key === "skills" && career.trainPts > 0 ? ` · ${career.trainPts}` : ""}</button>
         ))}
       </div>
 
@@ -435,7 +436,7 @@ export function CareerPanel({ career, lastResult, lastCoins, notes, onClose, onS
               </div>
               {held && (
                 <div className={`flex items-center justify-between gap-2 text-[11px] ${held.brand ? "text-[#f5d24a]" : ""}`}>
-                  <span className={`min-w-0 truncate ${held.brand ? "font-bold" : "text-white"}`}>{held.brand ? "🥏 " : ""}{held.name}{held.coach ? " 🎓" : ""}{held.brand ? <span className="text-gray-500 font-normal"> · exclusive</span> : ""}</span>
+                  <span className={`min-w-0 ${held.brand ? "font-bold" : "text-white"}`}>{held.brand ? "🥏 " : ""}{held.name}{held.coach ? " 🎓" : ""}{held.brand ? <span className="text-gray-500 font-normal"> · exclusive</span> : ""}</span>
                   <span className="shrink-0 flex items-center gap-2">
                     <span className={held.brand ? "font-mono" : "text-gray-400 font-mono"}>{fmtCash(held.stipend)}/yr</span>
                     {dropId === held.id ? (
@@ -452,7 +453,7 @@ export function CareerPanel({ career, lastResult, lastCoins, notes, onClose, onS
                 return (
                   <div key={s.id} className={`flex items-center justify-between gap-2 rounded px-2 py-1.5 ${s.brand ? "bg-[#f5d24a]/[0.07] border border-[#f5d24a]/25" : "bg-white/[0.03]"}`}>
                     <div className="min-w-0">
-                      <p className={`text-xs font-semibold truncate ${s.brand ? "text-[#f5d24a]" : "text-white"}`}>{s.brand ? "🥏 " : ""}{s.name}{s.coach ? " 🎓" : ""}</p>
+                      <p className={`text-xs font-semibold ${s.brand ? "text-[#f5d24a]" : "text-white"}`}>{s.brand ? "🥏 " : ""}{s.name}{s.coach ? " 🎓" : ""}</p>
                       <p className="text-gray-500 text-[10px]">{!paid && `${fmtCash(s.signing)} signing · `}{fmtCash(s.stipend)}/yr{s.coach ? " · +1 training" : ""}</p>
                       {s.brand && <p className="text-[#e0923b] text-[10px] font-semibold">Exclusive — locks your bag to {s.name}’ lineup.</p>}
                       {isSwap && <p className="text-gray-500 text-[10px]">Swaps out {held!.name}.</p>}
@@ -489,9 +490,9 @@ export function CareerPanel({ career, lastResult, lastCoins, notes, onClose, onS
             <div key={ev.id} className={`bg-[#1a1d23] border border-white/5 rounded-lg px-3 py-2 ${!r && broke ? "opacity-60" : ""}`}>
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-white text-sm font-semibold truncate">{ev.name}</p>
+                  <p className="text-white text-sm font-semibold">{ev.name}</p>
                   <p className="text-[10px] text-gray-500"><span className={impColor}>{impWord}</span> · {courseLabel} · {ev.fieldSize + 1} players · <span className="text-[#f5d24a] font-mono">{cost}⚡</span></p>
-                  {ev.character && <p className="text-[10px] text-gray-500 truncate">{ev.emoji} {ev.character}</p>}
+                  {ev.character && <p className="text-[10px] text-gray-500">{ev.emoji} {ev.character}</p>}
                   {!r && (() => {
                     const fieldN = ev.fieldSize + 1;
                     return (

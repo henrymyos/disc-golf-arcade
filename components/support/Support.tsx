@@ -75,7 +75,7 @@ export function SupportPromptsToggle() {
     <button
       type="button"
       onClick={() => { setSupportPromptsOff(!off); setOff(!off); }}
-      className="w-full flex items-center justify-between bg-[#1a1d23] border border-white/10 rounded-lg px-3 py-2.5"
+      className="w-full min-h-11 flex items-center justify-between bg-[#1a1d23] border border-white/10 rounded-lg px-3 py-2.5"
     >
       <span className="text-white text-sm font-semibold">Hide support prompts</span>
       <span className={`text-xs font-bold px-2 py-0.5 rounded ${off ? "bg-[#36D7B7] text-[#0f1117]" : "bg-white/10 text-gray-400"}`}>
