@@ -57,6 +57,9 @@ export function ChallengesPanel({ history, owned, coins, today, onClaim, onClose
       </div>
     );
   };
+  const daily = dailyChallenges(today).map((c) => ({ c, rows: dayRows, key: dailyClaimKey(today, c.id) }));
+  const weekly = weeklyChallenges(week).map((c) => ({ c, rows: weekRows, key: eventClaimKey(week, c.id) }));
+  const ready = [...daily, ...weekly].filter(({ c, rows, key }) => c.measure(rows) >= c.goal && !owned.includes(key));
   return (
     <div className="absolute inset-0 z-30 overflow-y-auto bg-[#0f1117]/95 backdrop-blur-sm px-4 pt-[max(env(safe-area-inset-top),1rem)] pb-[max(env(safe-area-inset-bottom),1rem)] flex items-start justify-center rounded-lg">
       <div className="w-full max-w-xs lg:max-w-md space-y-1.5 my-auto text-left">
@@ -70,11 +73,17 @@ export function ChallengesPanel({ history, owned, coins, today, onClaim, onClose
 
         {/* Daily: one or two sittings, reset every day */}
         <p className="text-gray-400 text-[10px] font-semibold uppercase tracking-wide">Daily · {dailyResetLabel(today)}</p>
-        {dailyChallenges(today).map((c) => row(c, dayRows, dailyClaimKey(today, c.id)))}
+        {daily.map(({ c, rows, key }) => row(c, rows, key))}
 
         {/* Weekly: a few rounds, reset every week */}
         <p className="text-gray-400 text-[10px] font-semibold uppercase tracking-wide pt-0.5">Weekly · {weeklyResetLabel(week)}</p>
-        {weeklyChallenges(week).map((c) => row(c, weekRows, eventClaimKey(week, c.id)))}
+        {weekly.map(({ c, rows, key }) => row(c, rows, key))}
+
+        {ready.length > 1 && (
+          <button type="button" onClick={() => ready.forEach(({ c, key }) => onClaim(key, c.reward))} className="w-full min-h-11 !mt-3 rounded-lg bg-[#36D7B7] hover:bg-[#2bc4a6] text-[#0f1117] text-sm font-bold">
+            Claim all {ready.length} · +{ready.reduce((n, { c }) => n + c.reward, 0)} <Coin />
+          </button>
+        )}
 
       </div>
     </div>
