@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { dayNumber, dailyCoins, claimDailyReward, dailyAvailable, coinsForRound, dailyStarCoins } from "../lib/discgolf/wallet";
+import { dayNumber, dailyCoins, claimDailyReward, dailyAvailable, coinsForRound, dailyStarCoins, fmtCoins } from "../lib/discgolf/wallet";
 
 describe("daily reward", () => {
   it("dayNumber rolls over at midnight Central, not UTC", () => {
@@ -55,5 +55,11 @@ describe("dailyStarCoins (Daily-Challenge star bounties)", () => {
     // 0★ → 2★ then 2★ → 3★ must sum to the same as 0★ → 3★ directly.
     const upgrade = (from: number, to: number) => dailyStarCoins(to) - dailyStarCoins(from);
     expect(upgrade(0, 2) + upgrade(2, 3)).toBe(dailyStarCoins(3));
+  });
+});
+
+describe("fmtCoins", () => {
+  it("never shows more coins than there are", () => {
+    expect([9999, 10_000, 10_460, 14_999, 999_999, 1_000_000, 1_960_000].map(fmtCoins)).toEqual(["9999", "10k", "10.4k", "14.9k", "999.9k", "1M", "1.9M"]);
   });
 });
