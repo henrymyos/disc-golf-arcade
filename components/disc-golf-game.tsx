@@ -836,11 +836,13 @@ export function DiscGolfGame() {
       });
       careersRef.current = loadedCareers; setCareers(loadedCareers);
       // A cloud merge can move the open career to another slot: follow it, or its next save lands on the one that took its place.
-      const openAt = careerRef.current ? loadedCareers.findIndex((c) => c?.seed === careerRef.current!.seed) : -1;
+      // If the merge removed it, or filled the empty slot a new one was about to start in, back to the slot picker.
+      const slot = careerSlotRef.current, open = careerRef.current;
+      const openAt = open ? loadedCareers.findIndex((c) => c?.seed === open.seed) : slot != null && !loadedCareers[slot] ? slot : -1;
       if (openAt >= 0) {
         careerSlotRef.current = openAt; careerRef.current = loadedCareers[openAt];
         setCareerSlot(openAt); setCareer(loadedCareers[openAt]);
-      }
+      } else if (slot != null) leaveCareer();
       // One-time: course backgrounds are now fixed per course, so ground themes are
       // no longer purchasable. Refund coins spent on any owned ones and drop them
       // from the owned set (guarded so it runs exactly once).
@@ -919,7 +921,7 @@ export function DiscGolfGame() {
       /* ignore */
     }
     setBagLoaded(true); // let the bag-reconcile effect run now that storage is read
-  }, [addCoins]);
+  }, [addCoins, leaveCareer]);
 
   // Snapshot / clear the resumable solo round. The Daily is one-and-done: exit it and
   // you start over, so it is never snapshotted. Rounds that aren't kept leave the kept one alone.

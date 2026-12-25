@@ -931,6 +931,54 @@ groups.comfort = async size => {
   return p;
 };
 
+// Signed in, a cloud merge lands while a career slot is open and puts another device's career
+// there (or removes the open one): the next save must not land on the career that took the slot.
+groups.careermerge = async size => {
+  const p = await open("/", { ...size, storage: { "sb-127-auth-token": JSON.stringify({
+    access_token: "verify", refresh_token: "verify", token_type: "bearer", expires_in: 1e6, expires_at: 4e9, user: { id: "verify" } }) } });
+  const tap = async t => { await waitText(p, t); await clickText(p, t); };
+  const careers = () => p.evaluate(() => JSON.parse(localStorage.getItem("discgolf.careers.v1") || "[]"));
+  const begin = async () => { await p.waitForSelector('input[aria-label="Your name"]'); await p.type('input[aria-label="Your name"]', "Mine"); };
+  // The dead address starts answering: the row holds `slots` and `gone`, and hiding the page saves (so merges).
+  const merge = async (slots, gone) => {
+    await p.evaluate((slots, gone) => {
+      const real = window.fetch, json = b => Promise.resolve(new Response(JSON.stringify(b), { headers: { "content-type": "application/json" } }));
+      const data = { best: null, winthropBest: null, holeBest: [], achievements: [], history: [], settings: null, career: slots[0], careers: slots, careersGone: gone,
+        coins: 0, daily: null, owned: [], profile: null, ranked: null, bag: [], bagSeen: [], levelRewarded: null };
+      window.fetch = (u, o) => {
+        const url = String(u?.url ?? u);
+        if (!url.includes("127.0.0.1:9/")) return real(u, o);
+        if (url.includes("/auth/")) return json({ id: "verify" });
+        if (o?.method === "POST") { window.__merged = true; return Promise.resolve(new Response(null, { status: 201 })); }
+        return json(new Headers(o?.headers).get("accept")?.includes("pgrst.object") ? { data } : [{ data }]);
+      };
+    }, slots, gone);
+    await p.waitForFunction(() => window.__merged || (window.dispatchEvent(new Event("pagehide")), false), { timeout: 10_000, polling: 300 });
+  };
+  const picker = () => waitText(p, "Empty slot", 3000).then(() => true, () => false);
+  let theirs = null;
+  for (const at of ["hub", "round", "form"]) {
+    await p.evaluate(() => { localStorage.removeItem("discgolf.careers.v1"); localStorage.removeItem("discgolf.careersgone.v1"); });
+    await p.goto(`${BASE}/`);
+    await tap("^Single Player$"); await tap("^Career$"); await tap("Empty slot"); await begin();
+    if (at !== "form") {
+      await clickText(p, "^Begin career$"); await waitText(p, "^Events$");
+      const slots = await careers(), mine = slots.find(Boolean);
+      theirs = { ...mine, name: "Theirs", seed: mine.seed + 1 };
+      if (at === "round") { await tap("^Events$"); await tap("^Play$"); await nextState(p); }
+      await merge(slots.map(c => c && theirs), { [mine.seed]: 1 });
+      if (at === "round") await p.evaluate(() => window.__dga.finish()); else await clickText(p, "^Advance to next season");
+    } else {
+      await merge([null, null, theirs], {}); // clickText opened the last empty slot
+      await clickText(p, "^Begin career$");
+    }
+    const shown = await picker(), names = (await careers()).filter(Boolean).map(c => `${c.name} S${c.season}`).join();
+    check(shown && names === `Theirs S${theirs.season}`, `a merge that takes the open career slot (${at}) goes back to the slots and keeps the career there (${shown ? "slots" : "still open"}, ${names})`);
+  }
+  check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.slice(0, 3).join(" | ") : ""}`);
+  return p;
+};
+
 // ── main ────────────────────────────────────────────────────────────────
 const argv = process.argv.slice(2);
 const full = argv.includes("--full");
