@@ -12,6 +12,7 @@ describe("first-visit tutorial", () => {
     expect(shouldAutoStartTutorial({ ...fresh, roundsPlayed: 1 })).toBe(false);
     expect(shouldAutoStartTutorial({ ...fresh, search: "?ch=course.1.60.Sam" })).toBe(false);
     expect(shouldAutoStartTutorial({ ...fresh, search: "?rp=abc" })).toBe(false);
+    expect(shouldAutoStartTutorial({ ...fresh, search: "?join=K7QX" })).toBe(false);
     expect(shouldAutoStartTutorial({ ...fresh, hash: "#access_token=x&type=recovery" })).toBe(false);
   });
 

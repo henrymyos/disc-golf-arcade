@@ -134,7 +134,7 @@ export async function open(urlPath, { width, height, pad = false, touch = false,
   const errors = [];
   page.on("pageerror", e => errors.push(String(e).split("\n")[0]));
   // Blocked requests log "Failed to load resource"; local HTTP errors are caught below instead.
-  page.on("console", m => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push(m.text().split("\n")[0]); });
+  page.on("console", m => { if (m.type() === "error" && !/Failed to load resource|WebSocket connection to .ws:\/\/127\.0\.0\.1:9\//.test(m.text())) errors.push(m.text().split("\n")[0]); });
   page.on("response", r => { if (r.status() >= 400 && LOCAL.test(r.url()) && !SUPABASE.test(r.url())) errors.push(`HTTP ${r.status()} ${r.url()}`); });
   await page.setRequestInterception(true);
   page.on("request", r => {

@@ -30,7 +30,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
 export function shouldAutoStartTutorial(p: { seen: boolean; signedIn: boolean; roundsPlayed: number; search: string; hash: string }): boolean {
   if (p.seen || p.signedIn || p.roundsPlayed > 0 || p.hash.length > 1) return false;
   const q = new URLSearchParams(p.search);
-  return !["ch", "rp", "holesheet"].some((k) => q.has(k));
+  return !["ch", "rp", "join", "holesheet"].some((k) => q.has(k));
 }
 
 /** supabase-js keeps a signed-in session under `sb-<project>-auth-token`. */
