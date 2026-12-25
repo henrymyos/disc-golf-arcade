@@ -614,9 +614,13 @@ const ANON_LAST = [
   "Quigley", "Rahman", "Solberg", "Tomlin", "Ueda", "Voss", "Whitaker", "Yamada", "Zielinski", "Abara",
   "Brandt", "Cienfuegos", "Dvorak", "Engel", "Fontaine", "Guerrero", "Haas", "Ibarra", "Jansen", "Kerr",
 ];
-function anonName(seed: number, i: number): string {
-  const h = (seed ^ Math.imul(i + 1, 2654435761)) >>> 0;
-  return `${ANON_FIRST[h % ANON_FIRST.length]} ${ANON_LAST[(h >>> 5) % ANON_LAST.length]}`;
+// Everyone in a field of up to 200 gets their own name, and the first 40 their own
+// last name: two "K. Voss" on one leaderboard, or on a ranked card, can't be told apart.
+export function anonName(seed: number, i: number): string {
+  const h = Math.imul(seed, 2654435761) >>> 0;
+  const last = ANON_LAST[(h + i * 13) % ANON_LAST.length];
+  const first = ANON_FIRST[((h >>> 8) + i * 5 + Math.floor(i / ANON_LAST.length)) % ANON_FIRST.length];
+  return `${first} ${last}`;
 }
 // Per-hole scores for a rating. `diff[i]` (optional) adds the hole's conditions
 // difficulty so windy/uphill/tight holes cost the field more strokes there too;
