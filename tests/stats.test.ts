@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { countLongMakes, roundStats, totalStats, pctLabel, toParSummary, toParLabel } from "../lib/discgolf/stats";
+import { countLongMakes, roundStats, totalStats, pctLabel, toPars, toParSummary, toParLabel } from "../lib/discgolf/stats";
 import type { Vec } from "../lib/discgolf/engine";
 
 // FEET_PER_PX is 1.8: a point `ft` feet straight below the basket.
@@ -59,6 +59,12 @@ describe("totalStats (history rows)", () => {
   it("labels percentages, or a dash with no attempts", () => {
     expect(pctLabel([7, 9])).toBe("7/9 · 78%");
     expect(pctLabel([0, 0])).toBe("–");
+  });
+});
+
+describe("toPars", () => {
+  it("keeps the order played and skips rounds without pars", () => {
+    expect(toPars([{ scores: [3, 4], pars: [3, 3] }, {}, { scores: [2, 2], pars: [3, 3] }, { scores: [3], pars: [3, 3] }])).toEqual([1, -2]);
   });
 });
 
