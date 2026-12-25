@@ -27,7 +27,7 @@ const waitDialog = (p, title, open) => p.waitForFunction((t, o) =>
 
 // Every button on the open full-screen panel (its × has its own 44 px tap area).
 async function tallButtons(p, name) {
-  const low = await p.evaluate(() => [...document.querySelectorAll(".z-30 button:not([aria-label='Close'])")].filter(b => b.offsetHeight && b.offsetHeight < 44).map(b => b.textContent.trim()));
+  const low = await p.evaluate(() => [...document.querySelectorAll(".z-30 button")].filter(b => b.offsetHeight && b.offsetHeight < 44).map(b => b.textContent.trim()));
   check(!low.length, `${name} buttons are 44 px tall${low.length ? ": " + low.slice(0, 4).join(", ") : ""}`);
 }
 async function startChallenge(p) {
