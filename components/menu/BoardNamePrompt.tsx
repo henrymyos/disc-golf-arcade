@@ -41,15 +41,15 @@ export function BoardNamePrompt({ initialName, error, canSignIn, onPost, onSkip,
         />
         {error && <p className="text-[#e08a3b] text-xs font-semibold">{error}</p>}
         <div className="flex gap-2">
-          <button type="button" onClick={onSkip} className="flex-1 rounded-lg border border-white/15 hover:border-white/35 text-gray-200 text-sm font-semibold py-2.5 transition">
+          <button type="button" onClick={onSkip} className="flex-1 rounded-lg border border-white/15 hover:border-white/35 text-gray-200 text-sm font-semibold min-h-11 transition">
             Skip
           </button>
-          <button type="submit" disabled={!clean} className="flex-1 rounded-lg bg-[#36D7B7] hover:bg-[#2ec2a6] disabled:opacity-40 text-[#0f1117] text-sm font-bold py-2.5 transition">
+          <button type="submit" disabled={!clean} className="flex-1 rounded-lg bg-[#36D7B7] hover:bg-[#2ec2a6] disabled:opacity-40 text-[#0f1117] text-sm font-bold min-h-11 transition">
             Post
           </button>
         </div>
         {canSignIn && (
-          <button type="button" onClick={onSignIn} className="w-full text-[#36D7B7] text-xs font-semibold hover:underline">
+          <button type="button" onClick={onSignIn} className="w-full min-h-11 -mb-2 text-[#36D7B7] text-xs font-semibold hover:underline">
             Or sign in to keep your name across devices
           </button>
         )}

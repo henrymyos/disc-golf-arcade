@@ -15,7 +15,7 @@ function TipsToggle() {
     <button
       type="button"
       onClick={() => { setTipsOff(on); setOn(!on); }}
-      className="w-full min-h-11 flex items-center justify-between bg-[#1a1d23] border border-white/10 rounded-lg px-3 py-2.5"
+      className="w-full min-h-11 flex items-center justify-between gap-3 bg-[#1a1d23] border border-white/10 rounded-lg px-3 py-2.5"
     >
       <span className="text-left">
         <span className="block text-white text-sm font-semibold">Disc golf tips</span>
@@ -75,7 +75,7 @@ export function SettingsPanel(props: {
         <button
           type="button"
           onClick={() => setLeftHanded(!leftHanded)}
-          className="w-full min-h-11 flex items-center justify-between bg-[#1a1d23] border border-white/10 rounded-lg px-3 py-2.5"
+          className="w-full min-h-11 flex items-center justify-between gap-3 bg-[#1a1d23] border border-white/10 rounded-lg px-3 py-2.5"
         >
           <span className="text-white text-sm font-semibold">Left-handed</span>
           <span className={`text-xs font-bold px-2 py-0.5 rounded ${leftHanded ? "bg-[#36D7B7] text-[#0f1117]" : "bg-white/10 text-gray-400"}`}>
@@ -86,7 +86,7 @@ export function SettingsPanel(props: {
         <button
           type="button"
           onClick={() => setShowGhost(!showGhost)}
-          className="w-full min-h-11 flex items-center justify-between bg-[#1a1d23] border border-white/10 rounded-lg px-3 py-2.5"
+          className="w-full min-h-11 flex items-center justify-between gap-3 bg-[#1a1d23] border border-white/10 rounded-lg px-3 py-2.5"
         >
           <span className="text-left">
             <span className="block text-white text-sm font-semibold">Best-round ghost</span>
@@ -102,7 +102,7 @@ export function SettingsPanel(props: {
         <button
           type="button"
           onClick={onToggleSound}
-          className="w-full min-h-11 flex items-center justify-between bg-[#1a1d23] border border-white/10 rounded-lg px-3 py-2.5"
+          className="w-full min-h-11 flex items-center justify-between gap-3 bg-[#1a1d23] border border-white/10 rounded-lg px-3 py-2.5"
         >
           <span className="text-white text-sm font-semibold">Sound</span>
           <span className={`text-xs font-bold px-2 py-0.5 rounded ${!muted ? "bg-[#36D7B7] text-[#0f1117]" : "bg-white/10 text-gray-400"}`}>
@@ -118,7 +118,7 @@ export function SettingsPanel(props: {
           <input aria-label="Music volume"
             type="range" min={0} max={1} step={0.05} value={musicVolume}
             onChange={(e) => setMusicVolume(Number(e.target.value))}
-            className="w-full accent-[#36D7B7]"
+            className="block w-full h-11 accent-[#36D7B7]"
           />
         </div>
 

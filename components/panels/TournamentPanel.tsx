@@ -36,7 +36,7 @@ export function TournamentPanel({ tournaments, active, bests, onStart, onAbandon
               <button type="button" onClick={onClose} aria-label="Close" className="w-11 h-11 -my-2 -mr-3 text-gray-400 hover:text-white text-2xl leading-none">×</button>
             </div>
           </div>
-          <p className="text-gray-500 text-[11px] shrink-0">{def.venues} · {def.rounds.length} rounds{hasCut ? " · cut after R2" : ""}</p>
+          <p className="text-gray-500 text-[11px] shrink-0">{def.venues} · {def.rounds.length} round{def.rounds.length === 1 ? "" : "s"}{hasCut ? " · cut after R2" : ""}</p>
 
           {champion && (
             <div className="bg-[#f5d24a]/10 border border-[#f5d24a]/40 rounded-xl p-2.5 text-center mt-2 shrink-0">
@@ -118,7 +118,7 @@ export function TournamentPanel({ tournaments, active, bests, onStart, onAbandon
                   <span className="text-white font-bold text-sm pt-0.5">{d.name}</span>
                   <div className="shrink-0 text-right">
                     <DiffStars n={tournStarDifficulty(d)} />
-                    <span className="block text-gray-500 text-[10px] mt-0.5">{d.rounds.length} rounds</span>
+                    <span className="block text-gray-500 text-[10px] mt-0.5">{d.rounds.length} round{d.rounds.length === 1 ? "" : "s"}</span>
                   </div>
                 </div>
                 <p className="text-gray-500 text-[11px] mt-0.5">{d.venues}</p>
