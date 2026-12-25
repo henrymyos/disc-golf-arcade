@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  anonName,
   newCareer,
   skillMods,
   momentumAfter,
@@ -315,6 +316,15 @@ describe("rivals", () => {
     const loseRes = recordResult(c, ev, 999, true); // last → beat nobody
     expect(loseRes.result.beatRivals).toBe(0);
     loseRes.career.rivals.forEach((r) => expect(r.lost).toBe(1));
+  });
+  it("nobody in a field shares a name, and a ranked card has five different last names", () => {
+    for (let seed = 1; seed <= 300; seed++) {
+      const names = Array.from({ length: 200 }, (_, k) => anonName(seed * 7919, k));
+      expect(new Set(names).size).toBe(200);
+      expect(new Set(names.slice(0, 40).map((n) => n.split(" ")[1])).size).toBe(40);
+    }
+    // Neighbouring seeds aren't the same people.
+    expect(new Set(Array.from({ length: 30 }, (_, s) => anonName(s, 0))).size).toBeGreaterThan(20);
   });
   it("a rival can win the event and pick up a title", () => {
     const c = newCareer("Kid", 7);
