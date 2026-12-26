@@ -23,7 +23,22 @@ export function readPlaceMarks(): (number | null)[] {
 // round after re-centers on your running projection. So placement always starts
 // from the same rung and climbs (or falls) based on how you do.
 export const PLACEMENT_START_RP = 700;
-export type ResumeSnap = { v: 1; mode: Mode; seed: number; scores: number[] };
+// paths / discs: every throw of the finished holes, which the stats, Disc Mastery, goals and ghost
+// are counted from. Missing on rounds saved before 2026-12-26 or when storage was too full for them.
+export type ResumeSnap = { v: 1; mode: Mode; seed: number; scores: number[]; paths?: Vec[][][]; discs?: string[][] };
+export function writeResume(snap: ResumeSnap) {
+  const tenth = (n: number) => Math.round(n * 10) / 10;
+  const paths = snap.paths?.map((hole) => hole.map((path) => path.map((pt) => ({ x: tenth(pt.x), y: tenth(pt.y) }))));
+  try { localStorage.setItem(RESUME_KEY, JSON.stringify({ ...snap, paths })); }
+  catch {
+    // Full: the holes played matter more than their throws.
+    try { localStorage.setItem(RESUME_KEY, JSON.stringify({ ...snap, paths: undefined, discs: undefined })); } catch { /* ignore */ }
+  }
+}
+const isThrows = (paths: unknown, discs: unknown, holes: number) =>
+  Array.isArray(paths) && Array.isArray(discs) && paths.length === holes && discs.length === holes &&
+  paths.every((hole) => Array.isArray(hole) && hole.every((path) => Array.isArray(path) && path.every((pt) => Number.isFinite(pt?.x) && Number.isFinite(pt?.y)))) &&
+  discs.every((hole) => Array.isArray(hole) && hole.every((key) => typeof key === "string"));
 export function holesForMode(mode: Mode): number {
   return mode === "daily" || mode === "academy" ? 9 : 18;
 }
@@ -34,7 +49,7 @@ export function readResume(): ResumeSnap | null {
     if (r.mode !== "course" && r.mode !== "winthrop" && r.mode !== "olympus" && r.mode !== "tour" && r.mode !== "daily") return null;
     // Nothing played yet, or already finished — not resumable.
     if (r.scores.length === 0 || r.scores.length >= holesForMode(r.mode)) return null;
-    return r as ResumeSnap;
+    return isThrows(r.paths, r.discs, r.scores.length) ? r : { ...r, paths: undefined, discs: undefined };
   } catch {
     return null;
   }

@@ -635,6 +635,9 @@ groups.resume = async size => {
   const t = await open("/", { ...size, storage: snap("tour", TOUR_SEED, 3) });
   check(await waitText(t, "Continue round .* hole 4$").then(() => clickText(t, "Continue round"), () => false), "the menu offers the Pro Tour round at hole 4");
   check((await nextState(t).catch(() => "timeout")) === "aim" && (await lie(t)).hole === 3, "it resumes on hole 4's tee");
+  for (let i = 0; i < 25 && (await nextState(t).catch(() => "timeout")) === "aim"; i++) await planAndThrow(t);
+  const left = await t.evaluate(() => { const r = JSON.parse(localStorage.getItem("discgolf.resume.v1")); return { holes: r.scores.length, throws: r.paths?.map((h) => h.length), discs: r.discs?.map((h) => h.length), kb: Math.round(JSON.stringify(r).length / 102.4) / 10 }; });
+  check(left.holes === 4 && left.throws?.length === 4 && left.throws[3] > 0 && left.discs?.[3] === left.throws[3], `a finished hole saves its throws (${JSON.stringify(left)})`);
   await t.evaluate(() => window.__dga.finish());
   const tour = await t.waitForFunction(k => localStorage.getItem(k), { timeout: 5000 }, `discgolf.ghost.tour-${TOUR_SEED}`).then(h => h.jsonValue(), () => null);
   check(!!tour && JSON.parse(tour).length === 18, `a Pro Tour best round is kept as a ghost (${tour?.length ?? 0} characters)`);
@@ -650,6 +653,16 @@ groups.resume = async size => {
   await p.evaluate(() => window.__dga.finish());
   const ghost = await p.waitForFunction(() => JSON.parse(localStorage.getItem("discgolf.ghost.course") || "null"), { timeout: 5000 }).then(h => h.jsonValue(), () => []);
   check(ghost.length === 18 && ghost[0].length === 0 && ghost[17].length > 0, `the best round's ghost lines sit on hole 18, not hole 1 (${ghost.length} holes)`);
+  // The throws before the break count too: stats, goals, mastery and the ghost.
+  const q = await open("/", { ...size, storage: { "discgolf.resume.v1": JSON.stringify({ v: 1, mode: "course", seed: 5, scores: Array(17).fill(3),
+    paths: Array(17).fill([[{ x: 0, y: 0 }, { x: 50, y: 50 }], [{ x: 50, y: 50 }, { x: 60, y: 60 }]]), discs: Array(17).fill(["wraith", "aviar"]) }) } });
+  await waitText(q, "Continue round");
+  await clickText(q, "Continue round");
+  await nextState(q);
+  await q.evaluate(() => window.__dga.finish());
+  const kept = await q.waitForFunction(() => { const h = JSON.parse(localStorage.getItem("discgolf.history.v1") || "[]"), g = JSON.parse(localStorage.getItem("discgolf.ghost.course") || "null"); return g && h.length && { ghost: g.map((x) => x.length), penalties: h.at(-1).stats.penalties, long: h.at(-1).longMakes }; }, { timeout: 5000 }).then(h => h.jsonValue(), () => null);
+  check(kept?.ghost.slice(0, 17).every((n) => n === 2) && kept.penalties > 0 && kept.long === 17, `throws from before the break still count (${JSON.stringify(kept)})`);
+  await q.ctx.close();
   return p;
 };
 // A round that ends with no connection is kept for later, and isn't posted over and over

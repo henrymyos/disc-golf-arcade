@@ -51,7 +51,7 @@ import {
   freshHole, puttHole, targetHole, puttFeet, targetRadiusPx, type GameState, type Screen, type HudInfo, type RoundMenu,
 } from "./game/state";
 import {
-  readResume, readGhost, saveGhost, readPlaceMarks, PLACEMARKS_KEY, TOURNBEST_KEY, RESUME_KEY, ENTRY_KEY, PLACEMENT_START_RP, writeLobbySession, clearLobbySession, readLobbySession, type ResumeSnap,
+  readResume, writeResume, readGhost, saveGhost, readPlaceMarks, PLACEMARKS_KEY, TOURNBEST_KEY, RESUME_KEY, ENTRY_KEY, PLACEMENT_START_RP, writeLobbySession, clearLobbySession, readLobbySession, type ResumeSnap,
 } from "./game/storage";
 import {
   catchUpMessages,
@@ -929,9 +929,11 @@ export function DiscGolfGame() {
   const persistResume = useCallback((g: GameState) => {
     if (!keepsRound(g)) return;
     const scores = g.scores.slice(0, g.holeIndex + 1).map((n) => n ?? 0);
-    try {
-      localStorage.setItem(RESUME_KEY, JSON.stringify({ v: 1, mode: g.mode, seed: g.seed, scores }));
-    } catch { /* ignore */ }
+    writeResume({
+      v: 1, mode: g.mode, seed: g.seed, scores,
+      paths: padHoles([...g.roundPaths, g.shotPaths], scores.length),
+      discs: padHoles([...g.roundDiscs, g.shotDiscs], scores.length),
+    });
   }, [keepsRound]);
   const clearResume = useCallback(() => {
     setResumeRound(null);
@@ -1468,7 +1470,7 @@ export function DiscGolfGame() {
     discIndexRef.current = discIndex;
     setDiscIndex(discIndex);
     stateRef.current = {
-      holeIndex, scores: snap.scores.slice(), discIndex, roundPaths: [], roundDiscs: [],
+      holeIndex, scores: snap.scores.slice(), discIndex, roundPaths: snap.paths?.slice() ?? [], roundDiscs: snap.discs?.slice() ?? [],
       mode: snap.mode, skill: IDENTITY_MODS, seed: snap.seed, roundHoles, ...freshHole(roundHoles[holeIndex]),
     };
     ghostRef.current = readGhost(snap.mode, snap.seed);
@@ -4323,7 +4325,7 @@ export function DiscGolfGame() {
                   ↻ Continue round · {resumeBanner.mode === "course" ? "Glendoveer" : resumeBanner.mode === "winthrop" ? "Winthrop Lake" : resumeBanner.mode === "olympus" ? "Olympus" : resumeBanner.mode === "tour" ? tourVenue(resumeBanner.seed) : resumeBanner.mode === "ranked" ? "Ranked" : "round"} · hole {resumeBanner.scores.length + 1}
                 </button>
                 <button type="button" aria-label="Clear the saved round" className="absolute right-0 top-4 bottom-0 w-11 text-xl text-gray-400 hover:text-white"
-                  onClick={() => { const r = resumeBanner; clearResume(); setUndo({ text: "Saved round cleared", on: "title", run: () => { try { localStorage.setItem(RESUME_KEY, JSON.stringify(r)); } catch { /* ignore */ } setResumeRound(r); } }); }}>×</button>
+                  onClick={() => { const r = resumeBanner; clearResume(); setUndo({ text: "Saved round cleared", on: "title", run: () => { writeResume(r); setResumeRound(r); } }); }}>×</button>
                 </div>
               )}
 
