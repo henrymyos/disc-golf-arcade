@@ -499,10 +499,10 @@ groups.menu = async size => {
 groups.modes = async size => {
   const shots = [];
   let dailyFailed = false;
-  for (const [name, route] of [["Daily", ["^▶ Play today's Daily"]], ["Pro Tour", ["^2026 Pro Tour", "STOP", "^Play 18$"]], ["Weekly Tour Stop", ["^Weekly Tour Stop[A-Z]"]]]) {
+  for (const [name, route] of [["Daily", ["^▶ Play today's Daily"]], ["Pro Tour", ["^2026 Pro Tour", "STOP", "^Play 18$"]], ["Weekly Tour Stop", ["^Weekly Tour Stop[A-Z]"]], ["Surprise me", ["^🎲 Surprise me$"]]]) {
     const p = await open("/", size), before = laneFails();
     await waitText(p, "^Single Player$").catch(() => {});
-    let ok = true; // both start from the home screen
+    let ok = true; // all start from the home screen
     for (const s of route) {
       if (!ok) break;
       if (s === "STOP") {
