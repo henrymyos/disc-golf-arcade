@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { centralDay, centralWeek, centralWeekFromDay, centralDayRange, centralWeekRange, centralMonth, centralMonthLabel, dailyCounts } from "../lib/discgolf/time";
+import { centralDay, centralWeek, centralWeekFromDay, centralDayRange, centralWeekRange, centralMonth, centralMonthEnd, centralMonthLabel, dailyCounts } from "../lib/discgolf/time";
 
 const H = 3_600_000;
 
@@ -65,6 +65,13 @@ describe("central-time month buckets (ranked seasons)", () => {
     const decEnd = Date.UTC(2026, 11, 31, 18, 0);  // late December Central
     const janStart = Date.UTC(2027, 0, 2, 18, 0);  // early January Central
     expect(centralMonth(janStart)).toBe(centralMonth(decEnd) + 1);
+  });
+
+  it("ends a month at midnight Central on the 1st, over New Year and in summer time", () => {
+    for (const [mid, end] of [[Date.UTC(2026, 11, 15), Date.UTC(2027, 0, 1, 6)], [Date.UTC(2027, 5, 15), Date.UTC(2027, 6, 1, 5)]]) {
+      expect(centralMonthEnd(centralMonth(mid))).toBe(end);
+      expect(centralMonth(end) - centralMonth(end - 1)).toBe(1);
+    }
   });
 
   it("labels a month index in a stable, year-qualified form", () => {

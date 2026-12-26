@@ -4,8 +4,10 @@ import { useState } from "react";
 import {
   tierFromRP, PLACEMENT_ROUNDS, TIERS, seasonRewardCoins, earnedDivisions, type RankedState, type PlacementResult,
 } from "@/lib/discgolf/ranked";
-import { centralMonthLabel } from "@/lib/discgolf/time";
+import { centralMonthEnd, centralMonthLabel } from "@/lib/discgolf/time";
+import { timeLeftLabel } from "@/lib/discgolf/weekly";
 import { btn } from "./ui";
+import { useMinuteClock } from "../menu/WeeklyStopCard";
 import { readPlaceMarks } from "../game/storage";
 import { focusAndRestore } from "@/lib/discgolf/gamepad";
 
@@ -85,6 +87,7 @@ export function RankedPanel({ ranked, onPlay, onClose }: {
   const placeDone = ranked?.placeEstimates?.length ?? 0; // placement rounds banked so far
   const placeMarks = readPlaceMarks(); // dot colors for the current placement run
   const season = ranked?.season ?? 0;
+  const now = useMinuteClock();
   const lastSeasonRp = ranked?.lastSeasonRp ?? null;
   const lastTier = lastSeasonRp != null ? tierFromRP(lastSeasonRp).tier : null; // last season's finish
   const history = ranked?.history ?? []; // finished seasons, newest first
@@ -100,7 +103,7 @@ export function RankedPanel({ ranked, onPlay, onClose }: {
             {season > 0 && (
               <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-bold text-gray-200">
-                  📅 {centralMonthLabel(season)} season
+                  📅 {centralMonthLabel(season)} season{now != null && ` · ${timeLeftLabel(centralMonthEnd(season), now)}`}
                 </span>
                 {lastTier && (
                   <span className="text-gray-500 text-[11px]">last <span style={{ color: lastTier.color }}>{lastTier.emoji} {lastTier.name}</span></span>

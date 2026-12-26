@@ -129,6 +129,11 @@ describe("mergeProgress", () => {
     // History is unioned across devices (newest first) so no earned badge is lost.
     expect(m.ranked).toEqual({ rp: 500, bestToPar: -7, rounds: 6, streak: 3, bestStreak: 5, wins: 2, podiums: 6, placed: false, placeEstimates: [700, 1500], season: 7, lastSeasonRp: 100, history: [{ season: 6, rp: 1500, tierKey: "gold", coins: 350 }, { season: 5, rp: 700, tierKey: "silver", coins: 200 }] });
   });
+  it("keeps the higher finish when both devices closed the same season", () => {
+    const at = (rp: number, tierKey: string): Progress => ({ ...base, ranked: { rp: 0, bestToPar: null, rounds: 0, streak: 0, bestStreak: 0, wins: 0, podiums: 0, placed: false, placeEstimates: [], season: 7, lastSeasonRp: rp, history: [{ season: 6, rp, tierKey, coins: 0 }] } });
+    const laptop = at(700, "silver"), phone = at(1600, "gold");
+    for (const m of [mergeProgress(laptop, phone), mergeProgress(phone, laptop)]) expect(m.ranked!.history.map((h) => h.tierKey)).toEqual(["gold"]);
+  });
   it("takes whichever ranked state exists when only one is present", () => {
     const only = { rp: 120, bestToPar: 1, rounds: 1, streak: 1, bestStreak: 1, wins: 0, podiums: 1, placed: true, placeEstimates: [], season: 678, lastSeasonRp: null, history: [] };
     expect(mergeProgress({ ...base, ranked: only }, base).ranked).toBe(only);

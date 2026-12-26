@@ -358,9 +358,10 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
   if (!ra) ranked = rb ?? a.ranked ?? b.ranked ?? null;
   else if (!rb) ranked = ra;
   else {
-    // Union finished-season records, deduped by month, newest first.
+    // Union finished-season records, newest first. One season finished on two devices
+    // keeps the higher finish, or each device would keep writing back its own.
     const histMap = new Map<number, SeasonRecord>();
-    for (const h of [...(rb.history ?? []), ...(ra.history ?? [])]) if (h && typeof h.season === "number") histMap.set(h.season, h);
+    for (const h of [...(rb.history ?? []), ...(ra.history ?? [])]) if (h && typeof h.season === "number" && (histMap.get(h.season)?.rp ?? -1) < (h.rp ?? 0)) histMap.set(h.season, h);
     const history = [...histMap.values()].sort((x, y) => y.season - x.season).slice(0, SEASON_HISTORY_MAX);
     const sa = ra.season ?? 0, sb = rb.season ?? 0;
     ranked = sa !== sb

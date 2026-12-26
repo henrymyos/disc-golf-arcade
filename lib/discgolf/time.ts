@@ -98,6 +98,11 @@ export function centralMonth(now: number): number {
   return y * 12 + m;
 }
 
+// The UTC instant Central month `month` ends: midnight on the 1st of the next one.
+export function centralMonthEnd(month: number): number {
+  return centralMidnightUTC(Math.floor((month + 1) / 12), (month + 1) % 12, 1);
+}
+
 // A human label for a Central month index, e.g. "June 2026".
 export function centralMonthLabel(month: number): string {
   const y = Math.floor(month / 12), m = ((month % 12) + 12) % 12;
