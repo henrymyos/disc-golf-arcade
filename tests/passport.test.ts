@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { passportCells, passportTotals, newPassportRewards, nextPassportReward, stampLine, PASSPORT_REWARDS } from "../lib/discgolf/passport";
 import { SEASON_2026 } from "../lib/discgolf/protour/season2026";
-import { builtCourses } from "../lib/discgolf/protour/stopSummary";
+import { builtCourses, surpriseCourse } from "../lib/discgolf/protour/stopSummary";
 import { mergeProgress, type Progress } from "../lib/progress";
 import { cosmeticUnlocked, DISC_SKINS } from "../lib/discgolf/cosmetics";
 import { trailUnlocked, TRAILS } from "../lib/discgolf/trails";
@@ -76,5 +76,18 @@ describe("Tour Passport", () => {
     const keys = PASSPORT_REWARDS.map((r) => r.key);
     expect(cosmeticUnlocked("discskin", skin, keys)).toBe(true);
     expect(trailUnlocked(trail, keys)).toBe(true);
+  });
+});
+
+describe("Surprise me", () => {
+  const all = stops.flat();
+  it("only picks courses that aren't finished, then the ones with the fewest stars", () => {
+    const left = [all[3], all[all.length - 1]];
+    const bests = Object.fromEntries(all.filter((c) => !left.includes(c)).map((c) => [c.seed, c.par + 60]));
+    expect(surpriseCourse(bests, () => 0)).toBe(left[0]);
+    expect(surpriseCourse(bests, () => 0.999)).toBe(left[1]);
+    const done = Object.fromEntries(all.map((c) => [c.seed, c === all[5] ? c.par + 60 : c.par - 40]));
+    expect(surpriseCourse(done, () => 0.999)).toBe(all[5]);
+    expect(all).toContain(surpriseCourse({}));
   });
 });

@@ -41,6 +41,7 @@ import { saveReplay, loadReplay } from "@/actions/replays";
 import { replayCard, mapHoleIndex, replayHoleSvg, svgDataUri, resultColor, shareText, dailyDateLabel } from "@/lib/discgolf/replayCard";
 import { renderShareCard } from "./game/shareCard";
 import { dailyStreak, finishedDailyDays } from "@/lib/discgolf/goals";
+import { surpriseCourse } from "@/lib/discgolf/protour/stopSummary";
 import { passportCells, passportTotals, newPassportRewards, nextPassportReward, stampLine, type PassportTotals } from "@/lib/discgolf/passport";
 import { PassportPanel } from "./panels/PassportPanel";
 import {
@@ -4368,9 +4369,14 @@ export function DiscGolfGame() {
                         <span className="text-gray-400 text-[11px] lg:text-sm lg:font-medium">{passportT.stamps ? `${passportT.stamps} of ${passportT.stops} stamps` : "Real courses"}</span>
                       </button>
                     </div>
-                    <button type="button" onClick={() => setHub("solo")} className={hubCard}>
-                      <span className="font-black text-lg lg:text-xl">Single Player</span>
-                    </button>
+                    <div className="flex gap-2.5">
+                      <button type="button" onClick={() => setHub("solo")} className={hubCard}>
+                        <span className="font-black text-lg lg:text-xl">Single Player</span>
+                      </button>
+                      <button type="button" onClick={() => { loadProTour().then(() => startGame("tour", surpriseCourse(tourBests).seed), () => setReplayLoadErr(PRO_TOUR_LOAD_ERR)); }} aria-label="Surprise me: play a Pro Tour course you haven't finished" className={hubCard}>
+                        <span className="font-black text-lg lg:text-xl whitespace-nowrap"><span aria-hidden>🎲</span> Surprise me</span>
+                      </button>
+                    </div>
                     <div className="flex gap-2.5">
                       <button type="button" onClick={() => setHub("online")} className={hubCard}>
                         <span className="font-black text-lg lg:text-xl">Online</span>
