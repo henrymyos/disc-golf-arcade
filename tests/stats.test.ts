@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { countLongMakes, roundStats, totalStats, pctLabel, toPars, toParSummary, toParLabel } from "../lib/discgolf/stats";
+import { countLongMakes, parAverages, roundStats, totalStats, pctLabel, toPars, toParSummary, toParLabel } from "../lib/discgolf/stats";
 import type { Vec } from "../lib/discgolf/engine";
 
 // FEET_PER_PX is 1.8: a point `ft` feet straight below the basket.
@@ -79,5 +79,14 @@ describe("toParSummary", () => {
     expect(s).toEqual({ rounds: 2, best: -2, avg: -1 });
     expect(toParSummary([])).toEqual({ rounds: 0, best: null, avg: null });
     expect([toParLabel(0), toParLabel(2), toParLabel(-3)]).toEqual(["E", "+2", "-3"]);
+  });
+
+  it("averages each par on its own, in order, skipping holes without a par", () => {
+    expect(parAverages([
+      { scores: [4, 3, 2, 5], pars: [4, 3, 3] },
+      { scores: [3, 3], pars: [4, 3] },
+      { scores: [5] },
+    ])).toEqual([{ par: 3, holes: 3, avg: -1 / 3 }, { par: 4, holes: 2, avg: -0.5 }]);
+    expect(parAverages([])).toEqual([]);
   });
 });

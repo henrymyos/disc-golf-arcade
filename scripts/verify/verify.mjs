@@ -239,6 +239,7 @@ groups.stats = async size => {
   await waitText(p, "^Last 20 rounds");
   const s = await p.evaluate(() => ({ text: document.body.innerText, sw: document.documentElement.scrollWidth, iw: innerWidth, bars: document.querySelector('[aria-label^="Oldest first"]')?.children.length }));
   check(/Last 5: -2.2 a round · before that: \+1.5/.test(s.text), "stats: the last 5 rounds against the ones before");
+  check(/Average par 3s \S+ · par 4s \S+/.test(s.text), "stats: the average on each par");
   check(s.bars === 20 && s.sw <= s.iw, `stats: 20 bars, no horizontal overflow (${s.bars}, ${s.sw} <= ${s.iw})`);
   check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.slice(0, 3).join(" | ") : ""}`);
   return p;

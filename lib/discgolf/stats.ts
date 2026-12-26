@@ -92,4 +92,19 @@ export function toParSummary(rows: ParRow[]): { rounds: number; best: number | n
   return { rounds: overs.length, best: Math.min(...overs), avg: overs.reduce((s, x) => s + x, 0) / overs.length };
 }
 
+// Average to par on the par 3s, 4s and 5s: where the strokes come from.
+export function parAverages(rows: ParRow[]): { par: number; holes: number; avg: number }[] {
+  const by = new Map<number, { holes: number; over: number }>();
+  for (const { scores, pars } of rows) {
+    if (!Array.isArray(scores) || !Array.isArray(pars)) continue;
+    scores.forEach((s, i) => {
+      const par = pars[i];
+      if (typeof s !== "number" || typeof par !== "number") return;
+      const t = by.get(par) ?? { holes: 0, over: 0 };
+      by.set(par, { holes: t.holes + 1, over: t.over + s - par });
+    });
+  }
+  return [...by].sort((a, b) => a[0] - b[0]).map(([par, t]) => ({ par, holes: t.holes, avg: t.over / t.holes }));
+}
+
 export const toParLabel = (n: number) => (n === 0 ? "E" : n > 0 ? `+${n}` : `${n}`);

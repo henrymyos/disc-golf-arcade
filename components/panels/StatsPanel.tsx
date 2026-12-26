@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { HIST_KEY, readLifetime } from "@/lib/progress";
-import { totalStats, pctLabel, toPars, toParSummary, toParLabel, type RoundStats } from "@/lib/discgolf/stats";
+import { totalStats, parAverages, pctLabel, toPars, toParSummary, toParLabel, type RoundStats } from "@/lib/discgolf/stats";
 
 // C1X / C2 putting, parked throws and penalty strokes — the round summary and
 // the Stats screen's "Your game" section share this grid.
@@ -99,6 +99,7 @@ export function StatsPanel({ onClose }: { onClose: () => void }) {
     { label: "Bogeys", n: dist.bogey, color: "#e0923b" },
     { label: "Double+", n: dist.worse, color: "#e23b3b" },
   ];
+  const pars = parAverages(hist);
   const maxN = Math.max(1, ...distRows.map((d) => d.n));
   const game = totalStats(hist); // rounds before stats existed have none and are skipped
   return (
@@ -143,6 +144,13 @@ export function StatsPanel({ onClose }: { onClose: () => void }) {
                     </div>
                   ))}
                 </div>
+                {pars.length > 1 && (
+                  <p className="text-gray-400 text-xs mt-2">
+                    Average {pars.map((p, i) => (
+                      <span key={p.par}>{i > 0 && " · "}par {p.par}s <b className="text-white font-mono">{toParLabel(Math.round(p.avg * 100) / 100)}</b></span>
+                    ))}
+                  </p>
+                )}
               </div>
             )}
           </>
