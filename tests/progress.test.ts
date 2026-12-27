@@ -1,7 +1,22 @@
 import { describe, it, expect } from "vitest";
-import { mergeProgress, courseHoleBestKey, nextLifetime, type Progress } from "../lib/progress";
+import { mergeProgress, dropOldClaims, courseHoleBestKey, nextLifetime, type Progress } from "../lib/progress";
+import { centralWeek } from "../lib/discgolf/time";
 
 const base: Progress = { best: null, winthropBest: null, holeBest: [], achievements: [], history: [], settings: null, career: null, coins: 0, daily: null, owned: [], profile: null, ranked: null, bag: [], bagSeen: [], levelRewarded: null };
+
+describe("dropOldClaims", () => {
+  const today = 20814, now = today * 86_400_000 + 18 * 3_600_000; // Sun Dec 27 2026, noon Central
+  it("keeps every claim missedClaims can still ask about, and everything that isn't a claim", () => {
+    const week = centralWeek(now);
+    const keep = ["buzzz", "avatar:fox", "daily:cap", `daily:${today}:all`, `daily:${today - 7}:clean1`, `event:${week - 1}:wstop1`];
+    expect(dropOldClaims([...keep, `daily:${today - 15}:all`, `event:${week - 3}:all`], now)).toEqual(keep);
+    expect(dropOldClaims({ not: "a list" }, now)).toEqual([]);
+  });
+  it("a year of claims no longer rides along in every save", () => {
+    const year = Array.from({ length: 365 }, (_, d) => ["a", "b", "c", "all"].map((id) => `daily:${today - d}:${id}`)).flat();
+    expect(dropOldClaims(year, now)).toHaveLength(15 * 4);
+  });
+});
 
 describe("mergeProgress", () => {
   it("keeps the lower (better) best score for each course", () => {

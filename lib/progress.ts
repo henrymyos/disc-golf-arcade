@@ -7,6 +7,7 @@ import type { DailyReward } from "./discgolf/wallet";
 import type { RoundStats } from "./discgolf/stats";
 import { mergeMastery, cleanMastery, type DiscMastery } from "./discgolf/mastery";
 import { SEASON_HISTORY_MAX, type RankedState, type SeasonRecord } from "./discgolf/ranked";
+import { centralDay, centralWeek } from "./discgolf/time";
 
 export const BEST_KEY = "discgolf.best.glendoveer18";
 export const WBEST_KEY = "discgolf.best.winthrop18";
@@ -126,6 +127,17 @@ function mergeCareers(a: (Career | null)[], b: (Career | null)[], gone: Record<s
   return out.map((c) => c ?? take([...left.values()][0]));
 }
 
+// `owned` also holds the keys of claimed goal rewards ("daily:<day>:<id>", "event:<week>:<id>"),
+// up to 4 a day and 4 a week. missedClaims looks back one week, so older ones only make
+// every cloud save and phone-transfer link longer.
+export function dropOldClaims(owned: unknown, now = Date.now()): string[] {
+  const oldest: Record<string, number> = { daily: centralDay(now) - 14, event: centralWeek(now) - 2 };
+  return (Array.isArray(owned) ? owned : []).filter((k) => {
+    const [kind, n] = String(k).split(":");
+    return !(Number(n) < oldest[kind]);
+  });
+}
+
 function parse<T>(raw: string | null, fallback: T): T {
   if (!raw) return fallback;
   try { return JSON.parse(raw) as T; } catch { return fallback; }
@@ -234,7 +246,7 @@ export function readLocalProgress(): Progress {
   const coinsRaw = localStorage.getItem(COINS_KEY);
   const coins = coinsRaw != null && Number.isFinite(Number(coinsRaw)) ? Number(coinsRaw) : 0;
   const daily = parse<DailyReward | null>(localStorage.getItem(DAILY_KEY), null);
-  const owned = parse<string[]>(localStorage.getItem(OWNED_KEY), []);
+  const owned = dropOldClaims(parse<unknown>(localStorage.getItem(OWNED_KEY), []));
   const profile = parse<Record<string, unknown> | null>(localStorage.getItem(PROFILE_KEY), null);
   const ranked = parse<RankedState | null>(localStorage.getItem(RANKED_KEY), null);
   const bag = parse<string[]>(localStorage.getItem(BAG_KEY), []);
