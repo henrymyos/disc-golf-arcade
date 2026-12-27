@@ -900,13 +900,14 @@ function tournLiveStandings(t: Tournament, def: TournDef, myRoundSoFar: number, 
   rows.sort((a, b) => a.total - b.total);
   return rows.map((r, idx) => ({ rank: idx + 1, name: r.name, total: r.total, toPar: r.total - parThru, you: r.you }));
 }
-type TournRow = { name: string; you: boolean; rounds: (number | null)[]; total: number; cut: boolean };
+// `place`: "1", or "T3" when tied; a cut player has none. `toPar`: over the rounds they played.
+type TournRow = { name: string; you: boolean; rounds: (number | null)[]; total: number; cut: boolean; place: string; toPar: number };
 // Final standings, with the post-R2 cut applied for 3-round events.
 function tournStandings(t: Tournament, def: TournDef): TournRow[] {
   const fieldRounds = t.fieldTotals.length;
   const hasCut = tournHasCut(def);
   const cutLine = hasCut ? tournCutLine(t) : Infinity;
-  const rows: TournRow[] = [];
+  const rows: Omit<TournRow, "place" | "toPar">[] = [];
   const myCut = hasCut && t.myTotals.length >= 2 && t.myTotals[0] + t.myTotals[1] > cutLine;
   rows.push({ name: "You", you: true, rounds: t.myTotals.slice(), total: t.myTotals.reduce((a, b) => a + b, 0), cut: myCut });
   TOURN_NAMES.forEach((name, i) => {
@@ -917,7 +918,15 @@ function tournStandings(t: Tournament, def: TournDef): TournRow[] {
     rows.push({ name, you: false, rounds, total: rounds.reduce<number>((a, b) => a + (b ?? 0), 0), cut });
   });
   rows.sort((a, b) => (a.cut === b.cut ? a.total - b.total : a.cut ? 1 : -1));
-  return rows;
+  const pars = def.rounds.map(tournRoundPar);
+  return rows.map((r) => {
+    const tied = rows.filter((o) => !o.cut && o.total === r.total);
+    return {
+      ...r,
+      place: r.cut ? "" : `${tied.length > 1 ? "T" : ""}${rows.indexOf(tied[0]) + 1}`,
+      toPar: r.rounds.reduce<number>((sum, s, i) => (s == null ? sum : sum + s - pars[i]), 0),
+    };
+  });
 }
 // Your 1-based finishing place (out of TOURN_FIELD).
 function tournPlace(t: Tournament, def: TournDef): number {

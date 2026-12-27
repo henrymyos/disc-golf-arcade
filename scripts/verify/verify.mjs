@@ -933,6 +933,20 @@ groups.comfort = async size => {
   const left = await undoText() === "Left the round" && await read("discgolf.tournament.v1") === null;
   await clickText(p, "^Undo$"); await nextState(p);
   check(left && !!(await read("discgolf.tournament.v1")), "Undo brings a tournament round back");
+  // Its board: tied players share a place, and everyone has a score to par.
+  for (let more = true; more;) {
+    await p.evaluate(() => window.__dga.finish(0)); await waitText(p, "Standings$|Play round [23]");
+    more = await clickText(p, "Play round [23]");
+    if (more) await nextState(p);
+  }
+  await tap("Standings$"); await p.waitForSelector("tbody tr");
+  const rows = await p.$$eval("tbody tr", rs => rs.map(r => [...r.cells].map(c => c.textContent)));
+  const wide = await p.$eval("table", t => t.scrollWidth - t.parentElement.clientWidth);
+  await p.screenshot({ path: path.join(OUT, `${size.width}-tournament-board.png`) });
+  const inIt = rows.filter(r => r[0] !== "—"); // the rest missed the cut
+  const places = inIt.map(r => { const same = inIt.filter(o => o.at(-2) === r.at(-2)); return (same.length > 1 ? "T" : "") + (inIt.indexOf(same[0]) + 1) === r[0]; });
+  check(rows.length === 36 && places.every(Boolean) && rows.every(r => /^(E|[+-]\d+)$/.test(r.at(-1))) && rows.some(r => r[1].startsWith("You") && r.at(-1) === "E") && wide <= 0,
+    `tournament board shares places between ties, with scores to par (${rows[0].join(" ")})`);
   await p.goto(`${BASE}/`);
   // Careers: a deleted one comes back.
   await tap("^Single Player$"); await tap("^Career$"); await tap("Empty slot");
