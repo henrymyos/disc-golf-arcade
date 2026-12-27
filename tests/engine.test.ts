@@ -830,6 +830,23 @@ describe("tournament", () => {
       expect(active[i].total).toBeGreaterThanOrEqual(active[i - 1].total);
     }
   });
+  it("shares a place between tied players and scores everyone to par", () => {
+    const pars = def.rounds.map((r) => tournRoundHoles(r).reduce((n, h) => n + h.par, 0));
+    const rows = tournStandings(make(58, 57), def);
+    const active = rows.filter((r) => !r.cut);
+    for (const r of active) {
+      const same = active.filter((o) => o.total === r.total).length;
+      expect(r.place).toBe(`${same > 1 ? "T" : ""}${active.filter((o) => o.total < r.total).length + 1}`);
+      expect(r.toPar).toBe(r.total - pars[0] - pars[1]);
+    }
+    expect(active.some((r) => r.place.startsWith("T"))).toBe(true);
+    expect(rows.filter((r) => r.cut).every((r) => r.place === "")).toBe(true);
+    // A cut player's missing third round adds neither strokes nor par.
+    const done = make(58, 57);
+    const third = tournStandings({ ...done, round: 3, myTotals: [58, 57, 60], fieldTotals: [...done.fieldTotals, TOURN_NAMES.map(() => 62)] }, def);
+    const out = third.find((r) => r.cut)!;
+    expect(out.toPar).toBe(out.total - pars[0] - pars[1]);
+  });
   it("cuts roughly the top half after round 2", () => {
     const rows = tournStandings(make(80, 80), def); // a poor player
     const made = rows.filter((r) => !r.cut).length;

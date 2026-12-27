@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import {
   TOURN_FIELD, tournDef, tournStandings, tournDifficulty, tournStarDifficulty, type Tournament, type TournDef,
 } from "@/lib/discgolf/engine";
+import { toParLabel } from "@/lib/discgolf/stats";
 import { DiffStars, ordinal, btn } from "./ui";
 
 export function TournamentPanel({ tournaments, active, bests, onStart, onAbandon, onPlayRound, onClose }: {
@@ -55,19 +56,21 @@ export function TournamentPanel({ tournaments, active, bests, onStart, onAbandon
               <table className="w-full text-[11px] tabular-nums">
                 <thead className="sticky top-0 bg-[#1a1d23]">
                   <tr className="text-gray-500 border-b border-white/5">
-                    <th className="text-left pl-3 py-1.5 w-8">#</th>
+                    <th className="text-left pl-3 py-1.5 w-10">#</th>
                     <th className="text-left">Player</th>
                     {cols.map((r) => <th key={r} className="text-right pr-1">R{r + 1}</th>)}
-                    <th className="text-right pr-3">Tot</th>
+                    <th className="text-right pr-1">Tot</th>
+                    <th className="text-right pr-3">Par</th>
                   </tr>
                 </thead>
                 <tbody>
                   {standings.map((row, i) => (
                     <tr key={row.name} className={`${row.you ? "bg-[#36D7B7]/10 text-[#36D7B7] font-bold" : "text-gray-300"} ${i ? "border-t border-white/5" : ""} ${row.cut ? "opacity-50" : ""}`}>
-                      <td className="pl-3 py-1">{row.cut ? "—" : i + 1}</td>
+                      <td className="pl-3 py-1">{row.place || "—"}</td>
                       <td className="pr-2">{row.name}{row.cut ? " (cut)" : ""}</td>
                       {cols.map((r) => <td key={r} className="text-right pr-1 font-mono">{row.rounds[r] ?? ""}</td>)}
-                      <td className="text-right pr-3 font-mono font-bold">{row.total || ""}</td>
+                      <td className="text-right pr-1 font-mono">{row.total || ""}</td>
+                      <td className="text-right pr-3 font-mono font-bold">{toParLabel(row.toPar)}</td>
                     </tr>
                   ))}
                 </tbody>

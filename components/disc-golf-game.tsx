@@ -4603,9 +4603,14 @@ export function DiscGolfGame() {
                 const top = tournLiveView.rows.slice(0, 10);
                 const me = tournLiveView.rows.find((r) => r.you)!;
                 const par = (n: number) => (n === 0 ? "E" : n > 0 ? `+${n}` : `${n}`);
+                // Tied players share a place, as on the tournament's own board.
+                const place = (r: TournLiveRow) => {
+                  const tied = tournLiveView.rows.filter((o) => o.total === r.total);
+                  return `${tied.length > 1 ? "T" : ""}${tied[0].rank}`;
+                };
                 const row = (r: TournLiveRow, key: string) => (
                   <div key={key} className={`flex items-center gap-2 px-2.5 py-1 text-xs ${r.you ? "bg-[#36D7B7]/15 text-[#36D7B7] font-bold rounded" : "text-gray-300"}`}>
-                    <span className="font-mono w-5 text-right">{r.rank}</span>
+                    <span className="font-mono w-6 text-right">{place(r)}</span>
                     <span className="flex-1 truncate text-left">{r.name}</span>
                     <span className="font-mono">{par(r.toPar)}</span>
                     <span className="font-mono font-bold w-7 text-right text-white">{r.total}</span>
