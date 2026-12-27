@@ -230,7 +230,7 @@ groups.mastery = async size => {
 groups.stats = async size => {
   const pars = [3, 3, 3, 3, 4, 3, 3, 4, 3];
   const row = (over, i) => ({ mode: "course", total: 29 + over, date: Date.now() - (30 - i) * 864e5, pars, scores: pars.map((x, h) => x + (h < Math.abs(over) ? Math.sign(over) : 0)) });
-  const storage = { "discgolf.history.v1": JSON.stringify([5, 3, 6, 2, 4, 1, 3, 0, 2, -1, 1, 3, -2, 0, 1, -1, -3, 0, -2, -4, -2].map(row)) };
+  const storage = { "discgolf.history.v1": JSON.stringify([5, 3, 6, 2, 4, 1, 3, 0, 2, -1, 1, 3, -2, 0, 1, -1, -3, 0, -2, -4, -2].map(row)), "discgolf.best.glendoveer18": "23", "discgolf.best.winthrop18": "51" };
   const p = await open("/", { ...size, storage });
   await waitText(p, "^Single Player$");
   await clickText(p, "^🥏"); // Profile
@@ -240,6 +240,7 @@ groups.stats = async size => {
   const s = await p.evaluate(() => ({ text: document.body.innerText, sw: document.documentElement.scrollWidth, iw: innerWidth, bars: document.querySelector('[aria-label^="Oldest first"]')?.children.length }));
   check(/Last 5: -2.2 a round · before that: \+1.5/.test(s.text), "stats: the last 5 rounds against the ones before");
   check(/Average par 3s \S+ · par 4s \S+/.test(s.text), "stats: the average on each par");
+  check(/21 rds · best 23 ·/.test(s.text) && /0 rds · best 51 ·/.test(s.text), "stats: a course best older than the history still counts");
   check(s.bars === 20 && s.sw <= s.iw, `stats: 20 bars, no horizontal overflow (${s.bars}, ${s.sw} <= ${s.iw})`);
   check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.slice(0, 3).join(" | ") : ""}`);
   return p;

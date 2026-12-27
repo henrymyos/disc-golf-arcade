@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { HIST_KEY, readLifetime } from "@/lib/progress";
+import { BEST_KEY, HIST_KEY, OBEST_KEY, WBEST_KEY, readLifetime } from "@/lib/progress";
 import { totalStats, parAverages, pctLabel, toPars, toParSummary, toParLabel, type RoundStats } from "@/lib/discgolf/stats";
 
 // C1X / C2 putting, parked throws and penalty strokes — the round summary and
@@ -60,7 +60,8 @@ export function StatsPanel({ onClose }: { onClose: () => void }) {
   const rounds = Math.max(hist.length, life?.rounds ?? 0);
   const byMode = (m: string) => hist.filter((r) => r.mode === m);
   const avg = (rows: { total: number }[]) => (rows.length ? (rows.reduce((s, r) => s + r.total, 0) / rows.length).toFixed(1) : "–");
-  const best = (rows: { total: number }[]) => (rows.length ? Math.min(...rows.map((r) => r.total)) : null);
+  // The saved course record: the history forgets a best once 100 newer rounds are in.
+  const [records] = useState(() => [BEST_KEY, WBEST_KEY, OBEST_KEY].map((k) => { try { return Number(localStorage.getItem(k)) || Infinity; } catch { return Infinity; } }));
   // Score-type distribution over every recorded hole.
   const dist = { ace: 0, eagle: 0, birdie: 0, par: 0, bogey: 0, worse: 0 };
   let holesCounted = 0;
@@ -78,16 +79,19 @@ export function StatsPanel({ onClose }: { onClose: () => void }) {
       else dist.worse++;
     });
   }
-  const strokesRow = (label: string, rows: { total: number }[]) => ({ label, text: `${rows.length} rds${best(rows) != null ? ` · best ${best(rows)}` : ""} · avg ${avg(rows)}` });
+  const strokesRow = (label: string, rows: { total: number }[], record: number) => {
+    const best = Math.min(record, ...rows.map((r) => r.total));
+    return { label, text: `${rows.length} rds${best < Infinity ? ` · best ${best}` : ""} · avg ${avg(rows)}` };
+  };
   // Daily, tour and ranked courses change par from round to round, so they read to par.
   const toParRow = (label: string, mode: string) => {
     const t = toParSummary(byMode(mode));
     return { label, rounds: t.rounds, text: `${t.rounds} rds${t.best != null ? ` · best ${toParLabel(t.best)}` : ""} · avg ${t.avg != null ? toParLabel(Math.round(t.avg * 10) / 10) : "–"}` };
   };
   const rowsFor: { label: string; text: string }[] = [
-    strokesRow("Glendoveer East", byMode("course")),
-    strokesRow("Winthrop Lake", byMode("winthrop")),
-    strokesRow("Olympus", byMode("olympus")),
+    strokesRow("Glendoveer East", byMode("course"), records[0]),
+    strokesRow("Winthrop Lake", byMode("winthrop"), records[1]),
+    strokesRow("Olympus", byMode("olympus"), records[2]),
     toParRow("Daily Challenge", "daily"),
     ...[toParRow("Tour courses", "tour"), toParRow("Ranked", "ranked")].filter((r) => r.rounds > 0),
   ];
