@@ -7,7 +7,7 @@ import { ACHIEVEMENTS, earnedAchievements } from "../lib/discgolf/engine";
 const nothing = () => {};
 const render = (over: Partial<ComponentProps<typeof ProfilePanel>>) => renderToStaticMarkup(h(ProfilePanel, {
   profile: { name: "", avatar: "" }, coins: 0, owned: [], unlocked: [], roundsPlayed: 0, bestScore: null, winthropBest: null, olympusBest: null,
-  bagCount: 0, passport: { stamps: 0, stops: 1, bagTag: false, onOpen: nothing }, onSave: nothing, onBuyAvatar: nothing, onBag: nothing, onShop: nothing,
+  bagCount: 0, passport: { stamps: 0, stops: 1, bagTag: false, onOpen: nothing }, streak: 0, longestStreak: 0, onSave: nothing, onBuyAvatar: nothing, onBag: nothing, onShop: nothing,
   onStats: nothing, hasAuth: false, user: null, onAccount: nothing, onSignOut: nothing, onClose: nothing, ...over,
 }));
 

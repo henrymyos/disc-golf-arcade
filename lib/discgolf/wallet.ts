@@ -1,5 +1,5 @@
 // ── Coins economy + daily rewards. Coins are a global currency (separate from
-// the Career's cash) earned by playing, claiming the daily reward, and the
+// the Career's cash) earned by playing, the daily reward, and the
 // practice mini-games, and spent in the disc shop. Pure + deterministic. ──
 import type { Mode } from "./engine";
 import { centralDay } from "./time";
@@ -11,20 +11,10 @@ export function dayNumber(now: number): number {
 
 export type DailyReward = { day: number; streak: number };
 
-// Coins for a daily claim at a given streak length: base + a growing streak
-// bonus (capped), with a chunky bonus every 7th day.
+// Coins for the daily reward (paid on finishing the Daily, lib/discgolf/streak) at a
+// given streak length: base + a growing streak bonus (capped), with a chunky bonus every 7th day.
 export function dailyCoins(streak: number): number {
   return 50 + Math.min(Math.max(0, streak - 1), 6) * 15 + (streak > 0 && streak % 7 === 0 ? 150 : 0);
-}
-
-// Resolve a daily-reward claim. Returns null if today's reward is already taken.
-export function claimDailyReward(daily: DailyReward | null, today: number): { reward: DailyReward; coins: number } | null {
-  if (daily && daily.day >= today) return null; // already claimed (or clock skew)
-  const streak = daily && daily.day === today - 1 ? daily.streak + 1 : 1; // consecutive day keeps the streak
-  return { reward: { day: today, streak }, coins: dailyCoins(streak) };
-}
-export function dailyAvailable(daily: DailyReward | null, today: number): boolean {
-  return !daily || daily.day < today;
 }
 
 // Harder, competitive modes pay a coin premium so each mode has its own

@@ -5,13 +5,13 @@ import { levelFromXp, playerXp } from "@/lib/discgolf/profile";
 import { levelUpChoices } from "@/lib/discgolf/engine";
 import type { EventRound } from "@/lib/discgolf/events";
 import { dailyResetLabel } from "@/lib/discgolf/time";
-import { nextGoal, goalComplete, dailyStreak, finishedDailyDays, type Goal, type GoalProgress } from "@/lib/discgolf/goals";
+import { nextGoal, goalComplete, type Goal, type GoalProgress } from "@/lib/discgolf/goals";
 
-// The menu's Next goal, the Daily streak, and a toast when a finished round
+// The menu's Next goal, and a toast when a finished round
 // completes the goal. `roundSerial` goes up by one each time a full round is
 // recorded; only then can a goal change count as "completed" (so loading a save
 // or syncing from the cloud never fires a toast).
-export function useNextGoal({ roundsPlayed, unlocked, owned, discsOwned, history, todayStars, today, dayBests, dayStars, passport, roundSerial, onComplete }: {
+export function useNextGoal({ roundsPlayed, unlocked, owned, discsOwned, history, todayStars, today, passport, roundSerial, onComplete }: {
   roundsPlayed: number;
   unlocked: string[];
   owned: string[];
@@ -19,12 +19,10 @@ export function useNextGoal({ roundsPlayed, unlocked, owned, discsOwned, history
   history: EventRound[];
   todayStars: number;
   today: number;
-  dayBests: Record<string, number>;
-  dayStars: Record<string, number>;
   passport: GoalProgress["passport"];
   roundSerial: number;
   onComplete: () => void;
-}): { goal: Goal | null; streak: number; toast: Goal | null } {
+}): { goal: Goal | null; toast: Goal | null } {
   const progress = useMemo((): GoalProgress => {
     const level = levelFromXp(playerXp(roundsPlayed, unlocked.length, discsOwned));
     return {
@@ -39,7 +37,6 @@ export function useNextGoal({ roundsPlayed, unlocked, owned, discsOwned, history
     };
   }, [roundsPlayed, unlocked, discsOwned, owned, history, todayStars, today, passport]);
   const goal = useMemo(() => (today ? nextGoal(progress) : null), [progress, today]);
-  const streak = useMemo(() => (today ? dailyStreak(finishedDailyDays(dayBests, dayStars), today) : 0), [dayBests, dayStars, today]);
 
   const [toast, setToast] = useState<Goal | null>(null);
   const prevGoal = useRef<Goal | null>(null);
@@ -61,5 +58,5 @@ export function useNextGoal({ roundsPlayed, unlocked, owned, discsOwned, history
     const t = window.setTimeout(() => setToast(null), 3200);
     return () => window.clearTimeout(t);
   }, [toast]);
-  return { goal, streak, toast };
+  return { goal, toast };
 }
