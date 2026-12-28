@@ -707,6 +707,23 @@ groups.resume = async size => {
   const kept = await q.waitForFunction(() => { const h = JSON.parse(localStorage.getItem("discgolf.history.v1") || "[]"), g = JSON.parse(localStorage.getItem("discgolf.ghost.course") || "null"); return g && h.length && { ghost: g.map((x) => x.length), penalties: h.at(-1).stats.penalties, long: h.at(-1).longMakes }; }, { timeout: 5000 }).then(h => h.jsonValue(), () => null);
   check(kept?.ghost.slice(0, 17).every((n) => n === 2) && kept.penalties > 0 && kept.long === 17, `throws from before the break still count (${JSON.stringify(kept)})`);
   await q.ctx.close();
+  // A Ranked round in between: its field must not turn up in the round that is picked up again.
+  const k = await open("/", { ...size, storage: snap("course", 5, 13) });
+  const tap = async t => { await waitText(k, t); await clickText(k, t); };
+  await tap("^Online$"); await tap("Ranked"); await tap("^Play placement round"); await nextState(k);
+  await k.evaluate(() => window.__dga.finish());
+  await k.waitForFunction(() => window.__dga.screen() === "gameComplete", { timeout: T });
+  await k.evaluate(() => [...document.querySelectorAll("button")].find(b => /Back to Ranked/.test(b.textContent)).click());
+  await k.waitForFunction(() => window.__dga.screen() === "title", { timeout: T });
+  for (let i = 0; i < 4; i++) await k.evaluate(() => [...document.querySelectorAll('[aria-label="Close"]')].at(-1)?.click());
+  await clickText(k, "‹ Back$");
+  await tap("Continue round .* hole 14$");
+  let at = await nextState(k).catch(() => "timeout");
+  for (let i = 0; i < 25 && at === "aim"; i++) { await planAndThrow(k); at = await nextState(k).catch(() => "timeout"); }
+  const field = await k.evaluate(() => /Leaderboard/i.test(document.querySelector("canvas").parentElement.innerText));
+  check(at === "card" && !field, `after a Ranked round, a resumed round shows no rivals' board between holes (${at})`);
+  await k.screenshot({ path: path.join(OUT, `${size.width}-resume-after-ranked.png`) });
+  await k.ctx.close();
   return p;
 };
 // A round that ends with no connection is kept for later, and isn't posted over and over
