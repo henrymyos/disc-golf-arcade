@@ -74,7 +74,7 @@ export function parseChallenge(raw: string | null | undefined): ParsedChallenge 
 
 // Build the `ch` query value for a finished round.
 export function challengeParam(mode: Mode, seed: number, score: number, name: string): string {
-  const clean = (name || "A friend").trim().slice(0, 16) || "A friend";
+  const clean = cleanName(name, "A friend"); // also drops half an emoji, which encodeURIComponent throws on
   // encodeURIComponent leaves "." unescaped, which would collide with our field
   // delimiter and truncate dotted names — escape it so they survive round-trip.
   return `${mode}.${seed}.${score}.${encodeURIComponent(clean).replace(/\./g, "%2E")}`;

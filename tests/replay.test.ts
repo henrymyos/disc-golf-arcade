@@ -39,6 +39,19 @@ describe("replay packing", () => {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Loose = any;
 
+describe("a round worth sharing anyway", () => {
+  it("shares a round with a hole that took more than 20 throws", () => {
+    const r = buildReplay({ mode: "daily", seed: 7, name: "x", scores: [26], pars: [3], paths: [Array(26).fill(line(0, 0, 0, 100))] });
+    expect(validateReplay(JSON.parse(JSON.stringify(r)))?.paths[0]).toHaveLength(26);
+  });
+  it("cleans the name like the boards do, here and on the server", () => {
+    const named = (name: string) => buildReplay({ mode: "daily", seed: 7, name, scores: [3], pars: [3], paths: [[line(0, 0, 0, 100)]] });
+    expect(named("fifteen letters\u{1F94F}").name).toBe("fifteen letters"); // the cut splits the emoji
+    expect(named("\u200B").name).toBe("A friend");
+    expect(validateReplay({ ...named("x"), name: "a\u202Eb" })?.name).toBe("ab");
+  });
+});
+
 describe("validateReplay rejects bad input", () => {
   const good = (): Loose => JSON.parse(JSON.stringify(sample()));
   it.each([
@@ -49,7 +62,7 @@ describe("validateReplay rejects bad input", () => {
     ["absurd score", (r: Loose) => { r.scores[0] = 500; }],
     ["NaN coordinate", (r: Loose) => { r.paths[0][0][2].x = null; }],
     ["huge coordinate", (r: Loose) => { r.paths[0][0][2].y = 1e9; }],
-    ["too many shots", (r: Loose) => { r.paths[0] = Array(21).fill(r.paths[0][0]); }],
+    ["too many shots", (r: Loose) => { r.paths[0] = Array(100).fill(r.paths[0][0]); }],
     ["empty path", (r: Loose) => { r.paths[0][0] = []; }],
     ["silly scale", (r: Loose) => { r.scale = 50; }],
   ])("%s", (_label, mutate) => {
