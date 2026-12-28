@@ -834,6 +834,11 @@ export function careerLiveStandings(field: FieldPlayer[], myName: string, myScor
   rows.sort((a, b) => a.total - b.total);
   return rows.map((r, i) => ({ rank: i + 1, name: r.name, total: r.total, toPar: r.total - parThru, you: r.you }));
 }
+// "1", or "T3" when tied: tied players share a place, as on the tournament's own board.
+export function livePlace(rows: TournLiveRow[], r: TournLiveRow): string {
+  const tied = rows.filter((o) => o.total === r.total);
+  return `${tied.length > 1 ? "T" : ""}${tied[0].rank}`;
+}
 
 // Account coins paid for PLAYING a career event, by where you FINISH (and how big
 // the event is): win big, mid-pack earns a little, last place still gets a token
