@@ -1257,6 +1257,7 @@ export function DiscGolfGame() {
     tournamentPlayRef.current = false; // ditto for the tournament launcher
     careerPlayRef.current = false;
     rankedPlayRef.current = false; // ranked uses its own launcher (startRankedRound)
+    ghostsRef.current = null; // cached per hole number: the last event's rivals would play this hole 1
     const seed = seedOverride ?? (m === "daily" ? dailySeed() : (Math.random() * 1e9) | 0);
     const roundHoles = buildRound(seed, m);
     const discIndex = validDiscIndex(discIndexRef.current, bagRef.current);
@@ -1390,6 +1391,7 @@ export function DiscGolfGame() {
     tournamentPlayRef.current = false;
     careerPlayRef.current = true;
     rankedPlayRef.current = false;
+    ghostsRef.current = null;
     careerEventRef.current = ev;
     // Deterministic seed per (career, event) so a replay plays the same course.
     // Tour events carry their own course seed (it also drives the venue + par).
@@ -2128,11 +2130,12 @@ export function DiscGolfGame() {
     setCoinReward(0);
     setMasteryResult(null);
     setRankedResult(null);
+    // Off before the results: a resumed, practice, party or online round started next would show this round's field.
+    rankedPlayRef.current = false;
     // A played Career event: record the result against the career and pop back
     // to the hub instead of the normal results / leaderboard flow.
     if (g?.career && careerPlayRef.current) {
       careerPlayRef.current = false;
-      rankedPlayRef.current = false;
       setActiveBag(bagRef.current); // career round over — the rack goes back to your account bag
       applyAccountLook(); // and the cosmetics go back to your account look
       const total = scores.reduce((s, n) => s + n, 0);
