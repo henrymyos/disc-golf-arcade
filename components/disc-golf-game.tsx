@@ -45,7 +45,7 @@ import { surpriseCourse } from "@/lib/discgolf/protour/stopSummary";
 import { passportCells, passportTotals, newPassportRewards, nextPassportReward, stampLine, type PassportTotals } from "@/lib/discgolf/passport";
 import { PassportPanel } from "./panels/PassportPanel";
 import {
-  newCareer, normalizeCareer, skillMods, momentumAfter, simEvent, recordResult, advanceSeason, retire, IDENTITY_MODS, signSponsor, unsignSponsor, buyTrainingPoint, spendSkillPoint, careerCoins as coinsForFinish, buyCareerDisc, toggleCareerBag, buyCareerCosmetic, equipCareerLook, DEFAULT_CAREER_LOOK, type CareerLook, careerFieldForRound, careerCardRacers, careerLiveStandings, careerHoleLenScale, rankedFieldForRound, rankedPlacementField, rankedCardRacers, type Career, type CareerEvent, type EventResult, type CareerSkills, type FieldPlayer,
+  newCareer, normalizeCareer, skillMods, momentumAfter, simEvent, recordResult, advanceSeason, retire, IDENTITY_MODS, signSponsor, unsignSponsor, buyTrainingPoint, spendSkillPoint, careerCoins as coinsForFinish, buyCareerDisc, toggleCareerBag, buyCareerCosmetic, equipCareerLook, DEFAULT_CAREER_LOOK, type CareerLook, careerFieldForRound, careerCardRacers, careerLiveStandings, livePlace, careerHoleLenScale, rankedFieldForRound, rankedPlacementField, rankedCardRacers, type Career, type CareerEvent, type EventResult, type CareerSkills, type FieldPlayer,
 } from "@/lib/discgolf/career";
 import {
   freshHole, puttHole, targetHole, puttFeet, targetRadiusPx, type GameState, type Screen, type HudInfo, type RoundMenu,
@@ -4602,14 +4602,9 @@ export function DiscGolfGame() {
                 const top = tournLiveView.rows.slice(0, 10);
                 const me = tournLiveView.rows.find((r) => r.you)!;
                 const par = (n: number) => (n === 0 ? "E" : n > 0 ? `+${n}` : `${n}`);
-                // Tied players share a place, as on the tournament's own board.
-                const place = (r: TournLiveRow) => {
-                  const tied = tournLiveView.rows.filter((o) => o.total === r.total);
-                  return `${tied.length > 1 ? "T" : ""}${tied[0].rank}`;
-                };
                 const row = (r: TournLiveRow, key: string) => (
                   <div key={key} className={`flex items-center gap-2 px-2.5 py-1 text-xs ${r.you ? "bg-[#36D7B7]/15 text-[#36D7B7] font-bold rounded" : "text-gray-300"}`}>
-                    <span className="font-mono w-6 text-right">{place(r)}</span>
+                    <span className="font-mono w-6 text-right">{livePlace(tournLiveView.rows, r)}</span>
                     <span className="flex-1 truncate text-left">{r.name}</span>
                     <span className="font-mono">{par(r.toPar)}</span>
                     <span className="font-mono font-bold w-7 text-right text-white">{r.total}</span>
@@ -5360,13 +5355,13 @@ export function DiscGolfGame() {
               <div className="bg-[#1a1d23] border border-white/5 rounded-2xl overflow-hidden">
                 <p className="text-white font-bold text-sm px-4 py-2.5 border-b border-white/5">🏁 Final standings · you vs the field</p>
                 <ol>
-                  {careerLiveStandings(finalRankedField ?? [], "You", scorecard, finalPars.length, finalParTotal).slice(0, 10).map((row, i) => (
+                  {careerLiveStandings(finalRankedField ?? [], "You", scorecard, finalPars.length, finalParTotal).map((row, i, rows) => (
                     <li
                       key={`${row.name}-${row.rank}`}
                       className={`flex items-center gap-3 px-4 py-2 text-sm ${i !== 0 ? "border-t border-white/5" : ""} ${row.you ? "bg-[#36D7B7]/10" : ""}`}
                     >
-                      <span className={`font-mono w-6 text-right ${row.rank === 1 ? "text-[#f5d24a]" : "text-gray-400"}`}>{row.rank}</span>
-                      <span className={`flex-1 truncate ${row.you ? "text-[#36D7B7] font-bold" : "text-white"}`}>{row.rank === 1 ? "👑 " : ""}{row.name}</span>
+                      <span className={`font-mono w-6 text-right ${row.total === rows[0].total ? "text-[#f5d24a]" : "text-gray-400"}`}>{livePlace(rows, row)}</span>
+                      <span className={`flex-1 truncate ${row.you ? "text-[#36D7B7] font-bold" : "text-white"}`}>{row.total === rows[0].total ? "👑 " : ""}{row.name}</span>
                       <span className="text-gray-400 font-mono">{overStr(row.toPar)}</span>
                       <span className="text-white font-mono font-bold w-8 text-right">{row.total}</span>
                     </li>

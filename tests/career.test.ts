@@ -33,6 +33,7 @@ import {
   careerCard,
   careerCardRacers,
   careerLiveStandings,
+  livePlace,
   topRivals,
   rivalRating,
   SPONSOR_CAP,
@@ -379,6 +380,11 @@ describe("career field + live standings", () => {
       expect(p.holes.reduce((a, b) => a + b, 0)).toBe(p.total);
       expect(p.name).toBeTruthy();
     }
+  });
+  it("tied players share a place", () => {
+    const rival = (name: string, total: number) => ({ ...field[0], name, holes: [total], total });
+    const rows = careerLiveStandings([rival("A", 3), rival("B", 4), rival("C", 5)], "You", [3], 1, 3);
+    expect(rows.map((r) => livePlace(rows, r))).toEqual(["T1", "T1", "3", "4"]);
   });
   it("live standings rank you within the field and grow as holes complete", () => {
     const parThru = 3 * 4; // 3 holes, ~par 4 each (illustrative)
