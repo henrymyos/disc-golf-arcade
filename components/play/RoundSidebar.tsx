@@ -52,7 +52,7 @@ export function RoundSidebar({ hud, width, paused, onPause, onSim, onRestart, on
                     <div key={i} className={`flex flex-col items-center rounded py-0.5 ${i === hud.hole - 1 ? "bg-white/10" : ""}`}>
                       <span className="text-[9px] text-gray-500 leading-none">{hud.practiceHole ?? i + 1}</span>
                       <span className="text-[11px] font-mono font-bold leading-tight" style={{ color }}>{s ?? "·"}</span>
-                      <span className="text-[8px] text-gray-600 leading-none">{p}</span>
+                      <span className="text-[9px] text-gray-600 leading-none">{p}</span>
                     </div>
                   );
                 })}

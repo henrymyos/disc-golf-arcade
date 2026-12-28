@@ -236,7 +236,7 @@ export function CareerPanel({ career, lastResult, lastCoins, notes, onClose, onS
         <div className="shrink-0 flex items-center gap-2">
           <span className="text-right leading-tight">
             <span className="block text-[#36D7B7] font-black text-2xl font-mono leading-none">{overall}</span>
-            <span className="block text-gray-500 text-[8px] uppercase tracking-wide">Overall</span>
+            <span className="block text-gray-500 text-[10px] uppercase tracking-wide">Overall</span>
           </span>
           <button type="button" onClick={onClose} aria-label="Close" className="w-11 h-11 -my-2 -mr-3 text-gray-400 hover:text-white text-2xl leading-none">×</button>
         </div>
