@@ -101,7 +101,7 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
           ].map((s) => (
             <div key={s.l} className="rounded-lg bg-white/5 border border-white/10 px-1 py-1.5">
               <p className="text-white font-bold text-sm leading-none">{s.v}</p>
-              <p className="text-gray-500 text-[8px] mt-1 uppercase tracking-wide">{s.l}</p>
+              <p className="text-gray-500 text-[10px] mt-1">{s.l}</p>
             </div>
           ))}
         </div>
@@ -160,9 +160,9 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
                     selected ? "bg-[#36D7B7]/25 ring-2 ring-[#36D7B7]" : armed === a.key ? "bg-[#f5d24a]/20 ring-2 ring-[#f5d24a]" : "bg-white/5 hover:bg-white/10"
                   } ${!have && !afford ? "opacity-40" : ""}`}
                 >
-                  <span className={have ? "" : "grayscale opacity-70"}>{a.emoji}</span>
+                  <span className={have ? "" : "grayscale opacity-70 -translate-y-1"}>{a.emoji}</span>
                   {!have && (
-                    <span className="absolute -bottom-0.5 inset-x-0 flex items-center justify-center gap-0.5 text-[7px] font-mono text-[#f5d24a] leading-none">{a.price}<Coin className="!w-1.5 !h-1.5" /></span>
+                    <span className="absolute -bottom-0.5 inset-x-0 flex items-center justify-center gap-0.5 text-[10px] font-mono text-[#f5d24a] leading-none">{a.price}<Coin className="!w-2 !h-2" /></span>
                   )}
                 </button>
               );
@@ -189,7 +189,7 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
                   }`}
                 >
                   <div className={`text-lg leading-none ${earned ? "" : "grayscale opacity-40"}`}>{a.emoji}</div>
-                  <div className={`text-[8px] mt-1 leading-tight ${earned ? "text-gray-300" : "text-gray-600"}`}>{a.name}</div>
+                  <div className={`text-[10px] mt-1 leading-tight ${earned ? "text-gray-300" : "text-gray-600"}`}>{a.name}</div>
                   {p && <div className="text-[10px] leading-tight font-mono text-gray-400">{p.have}/{p.goal}</div>}
                 </button>
               );
