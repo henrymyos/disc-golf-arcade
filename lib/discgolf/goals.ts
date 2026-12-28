@@ -21,11 +21,14 @@ export function finishedDailyDays(dailyBests: Record<string, number> | undefined
 // Days in a row with a finished Daily, counting back from today. Until today's
 // Daily is played, a streak that ran through yesterday is still alive (and is
 // what the button shows); one missed day resets it to 0.
-export function dailyStreak(history: Iterable<number>, today: number): number {
+// `frozen` days (streak freezes, lib/discgolf/streak) bridge a gap without
+// adding to the count.
+export function dailyStreak(history: Iterable<number>, today: number, frozen: Iterable<number> = []): number {
   const days = new Set(history);
+  const ice = new Set(frozen);
   let d = days.has(today) ? today : today - 1;
   let n = 0;
-  while (days.has(d)) { n++; d--; }
+  while (days.has(d) || ice.has(d)) { if (days.has(d)) n++; d--; }
   return n;
 }
 

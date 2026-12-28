@@ -88,10 +88,9 @@ groups.boot = async size => {
   check(home.weekly, "Weekly Tour Stop card on home");
   check(home.board === size.width >= 1024, `top-5 weekly board ${size.width >= 1024 ? "on the desktop home" : "absent on phones"}`);
   check(home.oldNames.length === 0, `no "Challenges"/"Challenge the Arcade" buttons${home.oldNames.length ? ": " + home.oldNames.join(", ") : ""}`);
-  if (await clickText(p, "^🎁 Daily reward$")) // the reward claim moved into the Daily card
-    check(await waitText(p, "^Daily reward · ", 5000).then(() => true, () => false), "Daily reward claim opens the reward popup");
-  else check(false, "Daily reward button on the Daily card");
-  await p.reload(); await waitText(p, "^Single Player$").catch(() => {}); // screenshot the home, not the popup
+  // Kind streak (2026-12-28): no 🎁 claim button; a fresh save holds one ❄ freeze.
+  const card = await p.evaluate(() => document.body.innerText);
+  check(!card.includes("🎁") && card.includes("❄×1"), "Daily card: no 🎁 claim, fresh save shows ❄×1");
   check(home.utilsBottom != null && home.utilsBottom <= home.vh, `Bag/Shop/Goals/Leaderboards above the fold (bottom ${home.utilsBottom == null ? "missing" : Math.round(home.utilsBottom)} <= ${home.vh})`);
   check(home.utilsRow, "Bag, Shop, Goals, Leaderboards: one row, in order, each >= 44 px");
   // Phones: the Daily board sits under the utilities and may scroll; desktop still fits.
@@ -101,9 +100,8 @@ groups.boot = async size => {
   return p;
 };
 
-groups.round = async size => {
-  const p = await open(CHALLENGE, size);
-  let state = await startChallenge(p);
+// Play the current round to the results screen with the planner.
+async function playOut(p, state) {
   const holes = new Set();
   let throws = 0, stuck = null;
   for (let i = 0; i < 300 && state !== "done"; i++) {
@@ -117,6 +115,12 @@ groups.round = async size => {
     state = await nextState(p).catch(() => "timeout");
     if (state === "timeout") { stuck = `no aim/hole card/results within ${T / 1000} s after throw ${throws}`; break; }
   }
+  return { holes, throws, stuck, state };
+}
+
+groups.round = async size => {
+  const p = await open(CHALLENGE, size);
+  const { holes, throws, stuck, state } = await playOut(p, await startChallenge(p));
   if (!check(!stuck && state === "done", `round reaches the results screen${stuck ? ` (stuck: ${stuck})` : ""}`)) return p;
   const res = await p.evaluate(() => {
     const t = document.body.innerText;
@@ -347,6 +351,47 @@ groups.passport = async size => {
   return q;
 };
 
+// Kind streak: finishing today's Daily pays the reward on the results screen
+// (once) with the 7-day strip; no claim button anywhere.
+groups.streak = async size => {
+  const p = await open("/", size);
+  await waitText(p, "^▶ Play today's Daily").then(() => clickText(p, "^▶ Play today's Daily"));
+  const { stuck, state } = await playOut(p, await nextState(p).catch(() => "timeout"));
+  if (!check(!stuck && state === "done", `Daily reaches results${stuck ? ` (stuck: ${stuck})` : ""}`)) return p;
+  const t = await p.evaluate(() => document.body.innerText);
+  check(/Daily reward \+\d+/.test(t) && t.includes("🔥 1"), "results: \"Daily reward +N · 🔥 1\"");
+  check(/[●○❄](\s*[●○❄]){6}/.test(t), "results: 7-dot week strip");
+  check(!/lose|hurry/i.test(t), "no pressure copy");
+  // Clear the level-up draft(s) so the screenshot shows the reward line.
+  for (let i = 0; i < 5; i++) {
+    const picked = await p.evaluate(() => {
+      const h = [...document.querySelectorAll("p,h2,h3")].find(e => /Pick a new disc/.test(e.textContent));
+      let box = h; while (box && !box.querySelector("button")) box = box.parentElement;
+      box?.querySelector("button").click();
+      return !!box;
+    });
+    if (!picked) break;
+    await p.waitForFunction(() => true, { timeout: 500, polling: 300 }).catch(() => {});
+  }
+  await p.evaluate(() => [...document.querySelectorAll("button")].find(b => b.textContent.trim() === "Skip")?.click()); // posts nothing
+  await p.waitForFunction(() => ![...document.querySelectorAll("button")].some(b => b.textContent.trim() === "Skip"), { timeout: 5000 }).catch(() => {});
+  await p.evaluate(() => [...document.querySelectorAll("p")].find(e => /^Daily reward/.test(e.textContent))?.scrollIntoView({ block: "center" }));
+  // Missed yesterday, one freeze held: the card says so, and it is spent on finishing the Daily, not on load.
+  const d = dayOf(Date.now()), saved = q => q.evaluate(() => JSON.parse(localStorage.getItem("discgolf.streak.v1") || "null"));
+  const q = await open("/", { ...size, storage: { "discgolf.dailybest.v1": JSON.stringify({ [d - 3]: 0, [d - 2]: 1 }) } });
+  await waitText(q, "^▶ Play today's Daily");
+  check(await waitText(q, "^❄ Freeze used for \\w{3}\\. Streak safe at 2\\.$").then(() => q.evaluate(() => document.body.innerText.includes("❄×0")), () => false), "a missed day: the card shows the freeze and the kept streak");
+  check(await saved(q) === null, "loading the game doesn't spend the freeze");
+  await q.screenshot({ path: path.join(OUT, `${size.width}-streak-freeze.png`) });
+  await clickText(q, "^▶ Play today's Daily"); await nextState(q); await q.evaluate(() => window.__dga.finish());
+  check(await waitText(q, "^Daily reward \\+80 .*🔥 3$", 10_000).then(() => true, () => false), "finishing it pays for day 3");
+  check((await saved(q))?.frozenDays?.join() === `${d - 1}`, "and spends the freeze on yesterday");
+  check(q.errors.length === 0, `0 console errors${q.errors.length ? ": " + q.errors.slice(0, 3).join(" | ") : ""}`);
+  await q.ctx.close();
+  check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.slice(0, 3).join(" | ") : ""}`);
+  return p;
+};
+
 groups.keyboard = async size => {
   const p = await open(CHALLENGE, size);
   await startChallenge(p);
@@ -546,19 +591,17 @@ groups.modes = async size => {
 
 // Left open overnight: the home card must move to the new day without a reload.
 groups.newday = async size => {
-  const p = await open("/", size);
+  const p = await open("/", { ...size, storage: { "discgolf.dailybest.v1": JSON.stringify({ [dayOf(Date.now())]: -3 }) } });
   await p.evaluateOnNewDocument(() => {
     const now = Date.now.bind(Date), every = window.setInterval.bind(window);
     window.__skew = 0; Date.now = () => now() + window.__skew;
     window.setInterval = (f, ms, ...a) => every(f, ms === 30_000 ? 100 : ms, ...a); // the menu's minute clock
   });
   await p.reload({ waitUntil: "load" });
-  await waitText(p, "Daily reward$");
-  await clickText(p, "Daily reward$");
-  const claimed = () => p.evaluate(() => document.body.innerText.includes("Claimed ·"));
-  check(await p.waitForFunction(() => document.body.innerText.includes("Claimed ·"), { timeout: 5000, polling: 50 }).then(() => true, () => false), "claiming the daily reward marks it claimed");
+  const cardSays = t => p.waitForFunction(t => document.body.innerText.includes(t), { timeout: 10_000, polling: 50 }, t).then(() => true, () => false);
+  check(await cardSays("Best today -3"), "the Daily card shows today's best");
   await p.evaluate(() => { window.__skew = 86_400_000; });
-  check(await waitText(p, "Daily reward$", 5000).then(() => true, () => false) && !(await claimed()), "the next day's reward shows without a reload");
+  check(await cardSays("not played yet today") && await cardSays("🔥 1"), "the next day's Daily shows without a reload, streak kept");
   // A Daily begun before the rollover and finished ten minutes after it still earns its day.
   await clickText(p, "^▶ Play today's Daily");
   await nextState(p);

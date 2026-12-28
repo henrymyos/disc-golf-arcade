@@ -8,7 +8,7 @@ A retro pixel-art disc golf game for phone and desktop. Pull back to aim, pick a
 
 ## What's in it
 
-- **Daily Challenge:** a fresh 9-hole course every day (same for everyone), three star goals tuned to how hard it plays, its own leaderboard, and a Daily streak.
+- **Daily Challenge:** a fresh 9-hole course every day (same for everyone), three star goals tuned to how hard it plays, its own leaderboard, and one Daily streak with earned freezes that cover missed days; finishing the Daily pays the coin reward.
 - **Courses:** fixed championship courses (Glendoveer East, Winthrop Lake, Olympus) plus seeded tour venues, each with a leaderboard.
 - **2026 Pro Tour:** the real season in 21 stops, with 28 real courses rebuilt hole by hole from their caddie books: Olympus, Parc des Familles, Hornets Nest, Disc Side of Heaven, Bad Rock Creek, Harvey Penick, Sprinkle Valley, Swenson Park A and B, Milo McIver, Glendoveer East, Ymergården, Ale Disc Golf Center, Kippis, Brighton "Majestic", Eureka Lake, Sunset Hills, Northwood Black, Pickard Park, The Preserve, Black Locust South, Kensington Toboggan, Idlewild, Brewster Ridge, Fox Run Meadows, Maple Hill, Winthrop Gold and Ivy Hill. Full rounds only. Personal bests per course, and one course a week gets its own leaderboard.
 - **Career:** a sandbox pro career from age 20: four skills (power, control, putting, mental) trained between seasons, amateur to pro schedules, sponsors, rivals, world rank, a separate disc bag and cosmetics.

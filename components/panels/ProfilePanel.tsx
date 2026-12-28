@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { STREAK_MILESTONES } from "@/lib/discgolf/streak";
 import { fmtCoins } from "@/lib/discgolf/wallet";
 import {
   AVATARS, DEFAULT_AVATAR, avatarUnlocked, playerXp, levelFromXp, type PlayerProfile,
@@ -16,7 +17,7 @@ import { focusAndRestore } from "@/lib/discgolf/gamepad";
 
 
 // Player profile — pick an avatar, set a name, see your level and badges.
-export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, bestScore, winthropBest, olympusBest, bagCount, mastery = {}, passport, onSave, onBuyAvatar, onBag, onShop, onStats, hasAuth, user, onAccount, onSignOut, onClose }: {
+export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, bestScore, winthropBest, olympusBest, bagCount, mastery = {}, passport, streak, longestStreak, onSave, onBuyAvatar, onBag, onShop, onStats, hasAuth, user, onAccount, onSignOut, onClose }: {
   profile: PlayerProfile;
   coins: number;
   owned: string[];
@@ -28,6 +29,8 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
   bagCount: number;
   mastery?: DiscMastery;
   passport: { stamps: number; stops: number; bagTag: boolean; onOpen: () => void };
+  streak: number;
+  longestStreak: number;
   onSave: (p: PlayerProfile) => void;
   onBuyAvatar: (key: string, price: number) => void;
   onBag: () => void;
@@ -107,6 +110,24 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
           <span>📘 Tour Passport · {passport.stamps} of {passport.stops} stamps</span>
           {passport.bagTag && <span className="rounded-full bg-[#f5d24a] text-[#0f1117] px-2 py-0.5">🏷 Tour Bag Tag</span>}
         </button>
+        {/* Daily streak: current, longest (kept forever) and milestone badges */}
+        <div className="rounded-lg bg-white/5 border border-white/10 px-3 py-2">
+          <p className="text-xs font-bold text-white">
+            <span className="text-[#36D7B7]">🔥 Streak {streak}</span>
+            <span className="text-gray-400"> · Longest {Math.max(longestStreak, streak)}</span>
+          </p>
+          <div role="group" className="mt-1.5 flex flex-wrap gap-1" aria-label="Streak milestones">
+            {STREAK_MILESTONES.map((n) => {
+              const got = Math.max(longestStreak, streak) >= n;
+              return (
+                <span key={n} role="img" className={`rounded-full px-2 py-0.5 text-xs font-bold ${got ? "bg-[#36D7B7] text-[#0f1117]" : "border border-dashed border-white/20 text-gray-500"}`}
+                  aria-label={`${n}-day streak ${got ? "earned" : "not yet"}`}>
+                  {n}d
+                </span>
+              );
+            })}
+          </div>
+        </div>
 
         {/* Discs: edit the bag or buy more; detailed stats */}
         <div className="flex gap-2">

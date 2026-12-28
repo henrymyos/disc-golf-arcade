@@ -7,10 +7,10 @@ import {
   submitArcadeScore, getArcadeLeaderboard, submitMiniScore, getMiniLeaderboard, submitWeeklyScore, getWeeklyLeaderboard,
 } from "@/actions/arcade";
 import {
-  BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, courseHoleBestKey, readCourseHoleBest, SETTINGS_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, CAREER_SLOTS, countCareerGone, dropOldClaims, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, LIFETIME_KEY, MASTERY_KEY, touchPrefs, touchAutoBag, writeSettings, readMastery, readLifetime, nextLifetime, readLocalProgress, applyProgress, mergeProgress, clearLocalProgress, trimDailyStars, trimDailyBests, TOURBEST_KEY, GOLDSTAMPS_KEY, readTourBests, readGoldStamps, type HistoryRow,
+  BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, courseHoleBestKey, readCourseHoleBest, SETTINGS_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, CAREER_SLOTS, countCareerGone, dropOldClaims, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, LIFETIME_KEY, MASTERY_KEY, touchPrefs, touchAutoBag, writeSettings, readMastery, readLifetime, nextLifetime, readLocalProgress, applyProgress, mergeProgress, clearLocalProgress, trimDailyStars, trimDailyBests, TOURBEST_KEY, GOLDSTAMPS_KEY, STREAK_KEY, readTourBests, readGoldStamps, type HistoryRow,
 } from "@/lib/progress";
 import {
-  dayNumber, claimDailyReward, dailyAvailable, coinsForRound, modeCoinMult, fmtCoins, dailyStarCoins, type DailyReward,
+  dayNumber, coinsForRound, modeCoinMult, fmtCoins, dailyStarCoins, type DailyReward,
 } from "@/lib/discgolf/wallet";
 import {
   DEFAULT_AVATAR, avatarOwnKey, playerXp, levelFromXp, type PlayerProfile,
@@ -40,10 +40,11 @@ import { buildReplay, padHoles, replayFrame, type Replay } from "@/lib/discgolf/
 import { saveReplay, loadReplay } from "@/actions/replays";
 import { replayCard, mapHoleIndex, replayHoleSvg, svgDataUri, resultColor, shareText, dailyDateLabel } from "@/lib/discgolf/replayCard";
 import { renderShareCard } from "./game/shareCard";
-import { dailyStreak, finishedDailyDays } from "@/lib/discgolf/goals";
+import { dailyStreak } from "@/lib/discgolf/goals";
 import { surpriseCourse } from "@/lib/discgolf/protour/stopSummary";
 import { passportCells, passportTotals, newPassportRewards, nextPassportReward, stampLine, type PassportTotals } from "@/lib/discgolf/passport";
 import { PassportPanel } from "./panels/PassportPanel";
+import { EMPTY_STREAK, finishDaily, heldFreezes, longestRun, milestoneLine, normalizeStreak, reconcileStreak, streakDays, streakNote, streakNow, weekStrip, type DayMark, type StreakState } from "@/lib/discgolf/streak";
 import {
   newCareer, normalizeCareer, skillMods, momentumAfter, simEvent, recordResult, advanceSeason, retire, IDENTITY_MODS, signSponsor, unsignSponsor, buyTrainingPoint, spendSkillPoint, careerCoins as coinsForFinish, buyCareerDisc, toggleCareerBag, buyCareerCosmetic, equipCareerLook, DEFAULT_CAREER_LOOK, type CareerLook, careerFieldForRound, careerCardRacers, careerLiveStandings, livePlace, careerHoleLenScale, rankedFieldForRound, rankedPlacementField, rankedCardRacers, type Career, type CareerEvent, type EventResult, type CareerSkills, type FieldPlayer,
 } from "@/lib/discgolf/career";
@@ -512,7 +513,18 @@ export function DiscGolfGame() {
   // overnight used to keep yesterday's stars, goals and a "Claimed" daily reward.
   const clock = useMinuteClock();
   const today = useMemo(() => (clock == null ? 0 : dayNumber(clock)), [clock]);
-  const [dailyClaim, setDailyClaim] = useState<{ coins: number; streak: number } | null>(null);
+  const dailyRef = useRef<DailyReward | null>(null);
+  const [streakState, setStreakState] = useState<StreakState>(EMPTY_STREAK);
+  const streakRef = useRef<StreakState>(EMPTY_STREAK);
+  const keptDays = useMemo(() => streakDays(dayBests, dayStars, daily, streakState.frozenDays), [dayBests, dayStars, daily, streakState]);
+  // What the menu shows: freezes already cover missed days here, but are spent on finishing the next Daily.
+  const { state: liveStreak, event: streakEvent } = useMemo(() => reconcileStreak(keptDays, streakState, today), [keptDays, streakState, today]);
+  const streak = streakNow(keptDays, liveStreak, today);
+  const [finalDailyReward, setFinalDailyReward] = useState<{ coins: number; streak: number; note: string | null; strip: DayMark[]; extra: string[] } | null>(null);
+  const saveStreak = useCallback((st: StreakState) => {
+    streakRef.current = st; setStreakState(st);
+    try { localStorage.setItem(STREAK_KEY, JSON.stringify(st)); } catch { /* ignore */ }
+  }, []);
   const [coinReward, setCoinReward] = useState(0); // coins earned by the round just finished
   // Disc Mastery: points per disc (ref for the canvas's gold finish) + the last round's gains.
   const [mastery, setMastery] = useState<DiscMastery>({});
@@ -534,14 +546,6 @@ export function DiscGolfGame() {
       localStorage.setItem(COINSSPENT_KEY, String(Math.round(coinsSpentRef.current)));
     } catch { /* ignore */ }
   }, []);
-  const claimDaily = useCallback(() => {
-    const res = claimDailyReward(daily, dayNumber(Date.now()));
-    if (!res) return;
-    addCoins(res.coins);
-    setDaily(res.reward);
-    try { localStorage.setItem(DAILY_KEY, JSON.stringify(res.reward)); } catch { /* ignore */ }
-    setDailyClaim({ coins: res.coins, streak: res.reward.streak });
-  }, [daily, addCoins]);
 
   // Owned discs + cosmetics (purchased with coins) — discs are keyed by their
   // disc key, avatars by "avatar:<key>". Usable on top of achievement unlocks.
@@ -685,6 +689,14 @@ export function DiscGolfGame() {
     ownedRef.current = next; setOwned(next);
     try { localStorage.setItem(OWNED_KEY, JSON.stringify(next)); } catch { /* ignore */ }
   }, [addCoins]);
+  // Free permanent unlocks (streak milestones): own them, no coins involved.
+  const grantOwned = useCallback((keys: string[]) => {
+    const add = keys.filter((k) => !ownedRef.current.includes(k));
+    if (!add.length) return;
+    const next = [...ownedRef.current, ...add];
+    ownedRef.current = next; setOwned(next);
+    try { localStorage.setItem(OWNED_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+  }, []);
 
   // Player level — drives the level-up draft. XP counts DISCS owned, not cosmetics
   // (avatar:/trail:/event: … keys), so every level readout matches the profile.
@@ -784,12 +796,10 @@ export function DiscGolfGame() {
   const grantPassport = useCallback((t: PassportTotals) => {
     const fresh = newPassportRewards(t, ownedRef.current);
     if (!fresh.length) return fresh;
-    const next = [...ownedRef.current, ...fresh.map((r) => r.key)];
-    ownedRef.current = next; setOwned(next);
-    try { localStorage.setItem(OWNED_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+    grantOwned(fresh.map((r) => r.key));
     fresh.forEach((r) => track("passport_reward", { tier: r.tier }));
     return fresh;
-  }, []);
+  }, [grantOwned]);
   // Bests from before the Passport (or from another device) pay on load.
   useEffect(() => { if (bagLoaded) grantPassport(passportT); }, [bagLoaded, passportT, grantPassport]);
   const [tournBests, setTournBests] = useState<Record<string, number>>({}); // best finishing place per tournament id
@@ -870,12 +880,13 @@ export function DiscGolfGame() {
       coinsEarnedRef.current = ceRaw != null && Number.isFinite(Number(ceRaw)) ? Number(ceRaw) : co;
       const csRaw = localStorage.getItem(COINSSPENT_KEY);
       coinsSpentRef.current = csRaw != null && Number.isFinite(Number(csRaw)) ? Number(csRaw) : 0;
-      setDaily(JSON.parse(localStorage.getItem(DAILY_KEY) || "null"));
+      dailyRef.current = JSON.parse(localStorage.getItem(DAILY_KEY) || "null"); setDaily(dailyRef.current);
       masteryRef.current = readMastery(); setMastery(masteryRef.current);
       const ds = JSON.parse(localStorage.getItem(DAILYSTARS_KEY) || "{}");
       setDayStars(ds && typeof ds === "object" ? ds : {});
       const dbs = JSON.parse(localStorage.getItem(DAILYBEST_KEY) || "{}");
       setDayBests(dbs && typeof dbs === "object" ? dbs : {});
+      streakRef.current = normalizeStreak(JSON.parse(localStorage.getItem(STREAK_KEY) || "null")); setStreakState(streakRef.current);
       setBoardChoice(readBoardChoice(localStorage));
       ownedRef.current = dropOldClaims(JSON.parse(localStorage.getItem(OWNED_KEY) || "[]")); setOwned(ownedRef.current);
       const prof = JSON.parse(localStorage.getItem(PROFILE_KEY) || "null");
@@ -2260,6 +2271,8 @@ export function DiscGolfGame() {
     // its best result. Written before saveProgress below so the cloud sync
     // (readLocalProgress) picks it up.
     if (!practice && mode === "daily" && g && dailyCounts(g.seed, Date.now())) {
+      let finishedBefore = new Set<number>();
+      try { finishedBefore = streakDays(JSON.parse(localStorage.getItem(DAILYBEST_KEY) || "{}"), JSON.parse(localStorage.getItem(DAILYSTARS_KEY) || "{}"), dailyRef.current, streakRef.current.frozenDays); } catch { /* ignore */ }
       const toPar = total - pars.reduce((s, n) => s + n, 0);
       const thresholds = dailyStarThresholds(g.seed);
       const earned = dailyStarsEarned(g.seed, toPar);
@@ -2283,10 +2296,28 @@ export function DiscGolfGame() {
         try { localStorage.setItem(DAILYBEST_KEY, JSON.stringify(bests)); } catch { /* ignore */ }
       }
       setDayBests(bests);
-      track("daily_finish", { streak: dailyStreak(finishedDailyDays(bests, map), g.seed) });
+      // Kind streak: cover any gap with freezes, pay the daily reward once per day.
+      const fin = finishDaily(finishedBefore, streakRef.current, g.seed, dailyRef.current);
+      saveStreak(fin.state);
+      if (fin.reward) {
+        addCoins(fin.coins);
+        dailyRef.current = fin.reward; setDaily(fin.reward);
+        try { localStorage.setItem(DAILY_KEY, JSON.stringify(fin.reward)); } catch { /* ignore */ }
+      }
+      const ownedBefore = ownedRef.current;
+      grantOwned(fin.grants);
+      const extra: string[] = [];
+      if (fin.earnedFreeze) extra.push(`❄ Freeze earned · holding ${heldFreezes(fin.state)}`);
+      if (fin.milestone) extra.push(milestoneLine(fin.milestone, ownedBefore));
+      setFinalDailyReward({ coins: fin.coins, streak: fin.streak, note: streakNote(fin.event), strip: weekStrip(new Set(finishedBefore).add(g.seed), fin.state.frozenDays, g.seed), extra });
+      track("daily_finish", { streak: fin.streak });
+      if (fin.event?.kind === "frozen") track("streak_freeze_used", { days: fin.event.days.length });
+      if (fin.event?.kind === "ended") track("streak_ended", { len: fin.event.len });
+      if (fin.milestone) track("streak_milestone", { n: fin.milestone });
       setFinalDailyStars({ earned, best: Math.max(earned, prev), thresholds, coins: starBonus });
     } else {
       setFinalDailyStars(null);
+      setFinalDailyReward(null);
     }
 
     // Tournament round: record it, simulate the AI field, run the cut (3-round
@@ -2404,7 +2435,7 @@ export function DiscGolfGame() {
       setCoinReward(reward);
       addCoins(reward);
     }
-  }, [saveProgress, saveTournament, keepsRound, clearResume, saveCareer, addCoins, applyAccountLook, grantPassport]);
+  }, [saveProgress, saveTournament, keepsRound, clearResume, saveCareer, addCoins, applyAccountLook, grantPassport, saveStreak, grantOwned]);
   // Dev-only (verify): end the round now, every hole scored par + delta.
   useEffect(() => {
     const dga = (window as unknown as { __dga?: Record<string, unknown> }).__dga;
@@ -2665,7 +2696,7 @@ export function DiscGolfGame() {
       link,
       daily: dailyDate ? { date: dailyDate, stars: finalDailyStars?.earned ?? 0 } : undefined,
       vs: finalChallenge && finalPracticeHole == null ? { name: finalChallenge.name, score: finalChallenge.score } : undefined,
-      streak: isDaily ? dailyStreak(finishedDailyDays(dayBests, dayStars), finalSeed) : undefined,
+      streak: isDaily ? dailyStreak(keptDays, finalSeed, streakState.frozenDays) : undefined,
       weekly: finalWeekly ? { rank: saved && postedAs && Array.isArray(leaderboard) ? (leaderboard.findIndex((row) => row.name === postedAs) + 1 || null) : null } : undefined,
     });
 
@@ -2705,7 +2736,7 @@ export function DiscGolfGame() {
       }
     } catch { /* ignore */ }
     flash("Sharing isn't available here");
-  }, [finalTotal, finalPars, finalMode, finalSeed, finalPracticeHole, finalParty, finalDailyStars, finalChallenge, dayBests, dayStars, scorecard, profile.name, lastReplay, finalWeekly, saved, postedAs, leaderboard]);
+  }, [finalTotal, finalPars, finalMode, finalSeed, finalPracticeHole, finalParty, finalDailyStars, finalChallenge, keptDays, streakState.frozenDays, scorecard, profile.name, lastReplay, finalWeekly, saved, postedAs, leaderboard]);
 
   // When a hole finishes, record/show the best-ever strokes for that hole.
   // Only for premade courses (Glendoveer, Winthrop, Olympus, tour venues) — the
@@ -4117,8 +4148,8 @@ export function DiscGolfGame() {
   // shortcut: the gold name (5 gold stamps) shows on this player's own rows only; other players see it plain until names carry flair server-side.
   const goldName = owned.includes("passport:goldname");
   const passportGoal = useMemo(() => ({ stamps: passportT.stamps, next: nextPassportReward(passportT) }), [passportT]);
-  const { goal, streak, toast: goalToast } = useNextGoal({
-    roundsPlayed, unlocked, owned, discsOwned, history, todayStars, today, dayBests, dayStars, passport: passportGoal, roundSerial,
+  const { goal, toast: goalToast } = useNextGoal({
+    roundsPlayed, unlocked, owned, discsOwned, history, todayStars, today, passport: passportGoal, roundSerial,
     onComplete: playGoalSound,
   });
 
@@ -4138,7 +4169,8 @@ export function DiscGolfGame() {
       best={today ? (dayBests[today] ?? null) : null}
       streak={streak}
       onPlay={() => startGame("daily")}
-      reward={{ available: dailyAvailable(daily, today), streak: daily?.streak ?? 0, onClaim: claimDaily }}
+      freezes={heldFreezes(liveStreak)}
+      note={streakEvent?.kind === "frozen" ? streakNote(streakEvent) : null}
       goal={goal}
     />
   );
@@ -4694,16 +4726,6 @@ export function DiscGolfGame() {
           />
         )}
 
-        {dailyClaim && (
-          <div role="dialog" aria-modal="true" aria-label="Daily reward" className="absolute inset-0 z-40 flex items-center justify-center bg-[#0f1117]/85 backdrop-blur-sm rounded-lg px-6" onClick={() => setDailyClaim(null)}>
-            <div className="text-center">
-              <p className="text-6xl mb-2">🎁</p>
-              <p className="text-[#f5d24a] font-black text-4xl">+{dailyClaim.coins} <Coin className="!w-7 !h-7 align-[-2px]" /></p>
-              <p className="text-gray-300 text-sm mt-2">Daily reward · 🔥 {dailyClaim.streak}-day streak</p>
-              <button type="button" autoFocus onClick={() => setDailyClaim(null)} className={`${btn} mt-4`}>Nice!</button>
-            </div>
-          </div>
-        )}
 
         {seasonReward && (() => {
           const tier = TIERS.find((t) => t.key === seasonReward.tierKey) ?? TIERS[0];
@@ -4812,6 +4834,8 @@ export function DiscGolfGame() {
             bagCount={bag.length}
             mastery={mastery}
             passport={{ stamps: passportT.stamps, stops: passportT.stops, bagTag: owned.includes("passport:bagtag"), onOpen: () => { setProfileOpen(false); setPassportOpen(true); } }}
+            streak={streak}
+            longestStreak={Math.max(streakState.longest, longestRun(keptDays, liveStreak.frozenDays))}
             onSave={saveProfile}
             onBuyAvatar={buyAvatar}
             onBag={() => { setProfileOpen(false); setBagOpen(true); }}
@@ -5142,7 +5166,21 @@ export function DiscGolfGame() {
                     {finalDailyStars.coins > 0 && (
                       <p className="text-[#f5d24a] text-sm font-bold mt-1">+{finalDailyStars.coins} <Coin /> star bonus</p>
                     )}
-                    {streak >= 2 && <p className="text-[#e0923b] text-xs font-bold mt-1.5">🔥 {streak}-day Daily streak</p>}
+                    {finalDailyReward ? (
+                      <div className="mt-1.5">
+                        <p className="text-sm font-bold">
+                          {finalDailyReward.coins > 0 && <span className="text-[#f5d24a]">Daily reward +{finalDailyReward.coins} <Coin /> · </span>}
+                          <span className="text-[#36D7B7]">🔥 {finalDailyReward.streak}</span>
+                        </p>
+                        <p role="img" className="mt-1 flex justify-center gap-1.5 text-xs" aria-label={`Last 7 days: ${finalDailyReward.strip.join(", ")}`}>
+                          {finalDailyReward.strip.map((m, i) => (
+                            <span key={i} aria-hidden className={m === "played" ? "text-[#36D7B7]" : m === "frozen" ? "text-[#7FD3FF]" : "text-gray-500"}>{m === "played" ? "●" : m === "frozen" ? "❄" : "○"}</span>
+                          ))}
+                        </p>
+                        {finalDailyReward.note && <p className="text-gray-300 text-xs mt-1">{finalDailyReward.note}</p>}
+                        {finalDailyReward.extra.map((t) => <p key={t} className="text-[#7FD3FF] text-xs font-bold mt-1">{t}</p>)}
+                      </div>
+                    ) : streak >= 2 && <p className="text-[#e0923b] text-xs font-bold mt-1.5">🔥 {streak}-day Daily streak</p>}
                     <p className="text-gray-400 text-[10px] lg:text-xs mt-1.5">
                       {finalDailyStars.earned === 3
                         ? "All 3 stars — today's course, conquered!"
