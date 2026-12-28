@@ -116,7 +116,9 @@ export function finishDaily(finished: Set<number>, s: StreakState, today: number
   const streak = dailyStreak(days, today, state.frozenDays);
   let earnedFreeze = false;
   if (firstToday && streak % 7 === 0 && heldFreezes(state) < FREEZE_CAP) {
-    state = { ...state, freezesEarned: state.freezesEarned + 1 };
+    // Two devices that spent the same freeze merge to more used than earned; that debt
+    // is written off here, or the new freeze would only pay it back.
+    state = { ...state, freezesEarned: Math.max(state.freezesEarned + 1, state.frozenDays.length) };
     earnedFreeze = true;
   }
   state = { ...state, longest: Math.max(state.longest, streak, longestRun(days, state.frozenDays)) };

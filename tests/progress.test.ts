@@ -270,4 +270,16 @@ describe("mergeProgress — kind streak", () => {
     expect(mergeProgress(a, base).streak).toEqual(a.streak);
     expect(mergeProgress(base, base).streak).toBeUndefined();
   });
+
+  it("gives back a freeze spent on a day the other device played", () => {
+    const phone: Progress = { ...base, dailyBests: { "10": 0, "11": 1 } };
+    const laptop: Progress = { ...base, dailyBests: { "10": 0, "12": 2 }, streak: { freezesEarned: 0, frozenDays: [9, 11], longest: 2 } };
+    const back = { freezesEarned: 0, frozenDays: [9], longest: 2 };
+    for (const m of [mergeProgress(phone, laptop), mergeProgress(laptop, phone)]) {
+      expect(m.streak).toEqual(back);
+      expect(mergeProgress(laptop, m).streak).toEqual(back); // a stale copy can't spend it again
+    }
+    const stars: Progress = { ...base, dailyStars: { "11": 1 } }; // a day known only by its stars
+    expect(mergeProgress(stars, laptop).streak).toEqual(back);
+  });
 });
