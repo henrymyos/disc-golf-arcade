@@ -3,6 +3,9 @@ import { parseChallenge, challengeParam, isChallengeTourSeed } from "@/lib/discg
 import { PROTOUR_COURSES, TOUR_COURSES, buildRound } from "@/lib/discgolf/engine";
 
 describe("challenge links", () => {
+  it("builds a link for a name cut through an emoji", () => {
+    expect(parseChallenge(challengeParam("course", 0, 60, "fifteen letters\u{1F94F}"))?.name).toBe("fifteen letters");
+  });
   it("round-trips a fixed course and a dotted name", () => {
     const c = parseChallenge(challengeParam("course", 0, 60, "J.R."));
     expect(c).toMatchObject({ mode: "course", score: 60, name: "J.R.", courseLabel: "Glendoveer East" });

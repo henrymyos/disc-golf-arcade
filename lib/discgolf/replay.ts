@@ -6,6 +6,7 @@
 // stays faithful even if the flight model changes later.
 
 import type { Mode } from "./engine";
+import { cleanName } from "../leaderboard/server-core";
 
 type Vec = { x: number; y: number };
 
@@ -27,7 +28,8 @@ export const REPLAY_PACE = 0.22;   // px/ms flight speed (matches the friend/riv
 export const REPLAY_HOLE_TAIL = 1400; // ms to admire the result before the next hole
 
 const MODES: readonly Mode[] = ["daily", "academy", "course", "winthrop", "olympus", "tour", "ranked"];
-const MAX_HOLES = 27, MAX_SHOTS = 20, MAX_POINTS = 400;
+// The game has no stroke limit, so a hole may take as many throws as a card can hold.
+const MAX_HOLES = 27, MAX_SCORE = 99, MAX_POINTS = 400;
 
 // Keep every 3rd point (and the last) rounded to whole pixels — the same
 // thinning the course ghost uses; flights are smooth so the shape survives.
@@ -49,7 +51,7 @@ export function buildReplay(o: {
 }): Replay {
   const r: Replay = {
     v: 1, mode: o.mode, seed: Math.trunc(o.seed),
-    name: (o.name || "A friend").trim().slice(0, 16) || "A friend",
+    name: cleanName(o.name, "A friend"),
     scores: o.scores.slice(), pars: o.pars.slice(), date: o.date ?? Date.now(),
     paths: o.paths.map((hole) => hole.map(thinReplayPath)),
   };
@@ -71,10 +73,10 @@ export function validateReplay(x: unknown): Replay | null {
   if (!Array.isArray(o.scores) || !Array.isArray(o.pars) || !Array.isArray(o.paths)) return null;
   const holes = o.paths.length;
   if (holes < 1 || holes > MAX_HOLES || o.scores.length !== holes || o.pars.length !== holes) return null;
-  if (!o.scores.every((s) => isInt(s) && s >= 1 && s <= 99) || !o.pars.every((p) => isInt(p) && p >= 2 && p <= 7)) return null;
+  if (!o.scores.every((s) => isInt(s) && s >= 1 && s <= MAX_SCORE) || !o.pars.every((p) => isInt(p) && p >= 2 && p <= 7)) return null;
   const paths: Vec[][][] = [];
   for (const hole of o.paths) {
-    if (!Array.isArray(hole) || hole.length > MAX_SHOTS) return null;
+    if (!Array.isArray(hole) || hole.length > MAX_SCORE) return null;
     const shots: Vec[][] = [];
     for (const path of hole) {
       if (!Array.isArray(path) || path.length < 1 || path.length > MAX_POINTS) return null;
@@ -87,9 +89,10 @@ export function validateReplay(x: unknown): Replay | null {
     }
     paths.push(shots);
   }
-  const name = typeof o.name === "string" ? o.name.trim().slice(0, 16) : "";
+  // Shown in the banner and on the link's preview card: same cleanup as board names.
+  const name = cleanName(typeof o.name === "string" ? o.name : "", "A friend");
   const r: Replay = {
-    v: 1, mode: o.mode as Mode, seed: o.seed, name: name || "A friend",
+    v: 1, mode: o.mode as Mode, seed: o.seed, name,
     scores: (o.scores as number[]).slice(), pars: (o.pars as number[]).slice(),
     date: isInt(o.date) ? o.date : 0, paths,
   };
