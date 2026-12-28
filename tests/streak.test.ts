@@ -93,6 +93,14 @@ describe("kind streak", () => {
     expect(mergeStreak(undefined, b)).toBe(b);
   });
 
+  it("two devices that each spent the same freeze: the next earned one is really held", () => {
+    const m = mergeStreak({ ...EMPTY_STREAK, frozenDays: [10] }, { ...EMPTY_STREAK, frozenDays: [20] })!;
+    expect(heldFreezes(m)).toBe(0);
+    const f = finishDaily(run(21, 26), m, 27, null);
+    expect(f.earnedFreeze).toBe(true);
+    expect(heldFreezes(f.state)).toBe(1);
+  });
+
   it("longest run bridges frozen days, week strip marks days, copy is calm", () => {
     expect(longestRun(new Set([1, 2, 4, 5, 9]), [3])).toBe(4);
     expect(longestRun(new Set([6, 7]), [5])).toBe(2);

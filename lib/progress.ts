@@ -8,6 +8,7 @@ import type { RoundStats } from "./discgolf/stats";
 import { mergeMastery, cleanMastery, type DiscMastery } from "./discgolf/mastery";
 import { mergeStreak, normalizeStreak, type StreakState } from "./discgolf/streak";
 import { SEASON_HISTORY_MAX, type RankedState, type SeasonRecord } from "./discgolf/ranked";
+import { finishedDailyDays } from "./discgolf/goals";
 import { centralDay, centralWeek } from "./discgolf/time";
 
 export const BEST_KEY = "discgolf.best.glendoveer18";
@@ -97,7 +98,7 @@ export type Progress = {
   tourBests?: Record<string, number>; // course seed → best score (merge keeps the lower)
   goldStamps?: number[]; // course seeds with a gold Passport stamp (union merge)
   careersGone?: Record<string, number>; // career seed → deletes + undos (odd = deleted; merge keeps the larger)
-  streak?: StreakState; // kind Daily streak (merge: max earned/longest, union frozen days)
+  streak?: StreakState; // kind Daily streak (merge: max earned/longest, union frozen days minus played ones)
 };
 
 // Normalize any progress to a fixed-length array of career slots. Older progress
@@ -438,6 +439,11 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
     dailyBests[d] = minDefined(a.dailyBests?.[d] ?? null, b.dailyBests?.[d] ?? null)!;
   }
 
+  // A device that hadn't synced may have spent a freeze on a day played on the other one:
+  // the union shows that day was played, so the freeze comes back.
+  const played = finishedDailyDays(dailyBests, dailyStars);
+  const streak = mergeStreak(a.streak && normalizeStreak(a.streak), b.streak && normalizeStreak(b.streak));
+
   return {
     best: minDefined(a.best, b.best),
     winthropBest: minDefined(a.winthropBest, b.winthropBest),
@@ -475,6 +481,6 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
     discMastery: mergeMastery(a.discMastery, b.discMastery),
     tourBests,
     goldStamps: [...new Set([...cleanSeeds(a.goldStamps), ...cleanSeeds(b.goldStamps)])],
-    streak: mergeStreak(a.streak && normalizeStreak(a.streak), b.streak && normalizeStreak(b.streak)),
+    streak: streak && { ...streak, frozenDays: streak.frozenDays.filter((d) => !played.has(d)) },
   };
 }
