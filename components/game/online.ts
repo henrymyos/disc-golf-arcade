@@ -28,12 +28,22 @@ export function makeClientId(): string {
   return `${(Math.random() * 1e9) | 0}-${(Math.random() * 1e9) | 0}`;
 }
 
+// Host pressed Start. `at` (host clock) tells a rematch from a re-sent start: a Pro Tour
+// course has one fixed seed, so the seed alone can't. Missing from older versions of the game.
+export type StartSignal = { seed: number; mode: Mode; at?: number };
+/** True for a round we've already begun, or an older one from a peer who missed the rematch. */
+export function isRepeatStart(started: StartSignal | null, next: StartSignal): boolean {
+  if (!started) return false;
+  if (typeof next.at !== "number" || typeof started.at !== "number") return started.seed === next.seed;
+  return next.at <= started.at;
+}
+
 // What an in-round player sends a peer who just joined: the start signal, then
 // their own card. Cards otherwise go out only when a hole ends, so a joiner never
 // saw anyone who had already finished. Start goes first: it clears the joiner's scores.
-export function catchUpMessages(started: { seed: number; mode: Mode } | null, myId: string, mine: OnlineScore | undefined) {
+export function catchUpMessages(started: StartSignal | null, myId: string, mine: OnlineScore | undefined) {
   if (!started) return [];
-  const start = { type: "broadcast" as const, event: "start", payload: { seed: started.seed, mode: started.mode } };
+  const start = { type: "broadcast" as const, event: "start", payload: started };
   return mine?.thru ? [start, { type: "broadcast" as const, event: "score", payload: { id: myId, ...mine } }] : [start];
 }
 
