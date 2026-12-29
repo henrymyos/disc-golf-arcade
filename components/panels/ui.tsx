@@ -92,13 +92,24 @@ export function StyledDropdown({ icon, options, value, onChange, ariaLabel }: {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
+  const list = useRef<HTMLDivElement | null>(null);
   // The list unmounts on close, so without this keyboard/controller focus falls to <body>.
   const close = () => { setOpen(false); trigger.current?.focus(); };
   useEffect(() => {
     if (!open) return;
+    // Open at the current choice: some lists are 40 courses long.
+    list.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
     const onDown = (e: PointerEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
     // stopPropagation: the game's window Escape handler would otherwise close the whole panel too.
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { e.stopPropagation(); close(); }
+      const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+      if (!step) return;
+      e.preventDefault(); // or the panel scrolls under the list
+      const items = [...(list.current?.querySelectorAll<HTMLElement>("[role=option]") ?? [])];
+      const at = items.indexOf(document.activeElement as HTMLElement);
+      items[at < 0 ? 0 : Math.min(Math.max(at + step, 0), items.length - 1)]?.focus();
+    };
     document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey);
     return () => { document.removeEventListener("pointerdown", onDown); document.removeEventListener("keydown", onKey); };
@@ -112,7 +123,7 @@ export function StyledDropdown({ icon, options, value, onChange, ariaLabel }: {
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={ariaLabel}
+        aria-label={ariaLabel && `${ariaLabel}: ${current?.label ?? ""}`}
         className="w-full flex items-center gap-2 bg-gradient-to-b from-[#22262e] to-[#16191f] border border-white/10 hover:border-[#36D7B7]/50 rounded-xl px-3 py-2.5 min-h-11 text-left transition-colors"
       >
         {icon && <span className="text-[#f5d24a] text-sm leading-none">{icon}</span>}
@@ -120,7 +131,7 @@ export function StyledDropdown({ icon, options, value, onChange, ariaLabel }: {
         <span className={`text-[#36D7B7] text-xs leading-none transition-transform ${open ? "rotate-180" : ""}`}>▾</span>
       </button>
       {open && (
-        <div role="listbox" className="absolute left-0 right-0 z-30 mt-1.5 max-h-64 overflow-y-auto rounded-xl border border-white/10 bg-[#13161c] py-1 shadow-xl shadow-black/50">
+        <div ref={list} role="listbox" aria-label={ariaLabel} className="absolute left-0 right-0 z-30 mt-1.5 max-h-64 overflow-y-auto rounded-xl border border-white/10 bg-[#13161c] py-1 shadow-xl shadow-black/50">
           {options.map((o, i) => {
             const active = o.key === value;
             const showGroup = o.group && o.group !== options[i - 1]?.group;
@@ -132,7 +143,7 @@ export function StyledDropdown({ icon, options, value, onChange, ariaLabel }: {
                   role="option"
                   aria-selected={active}
                   onClick={() => { onChange(o.key); close(); }}
-                  className={`flex w-full items-center gap-2 px-3 py-2 min-h-11 text-left text-sm transition-colors ${active ? "bg-[#36D7B7]/10 font-bold text-[#36D7B7]" : "text-gray-300 hover:bg-white/5 hover:text-white"}`}
+                  className={`flex w-full items-center gap-2 px-3 py-2 min-h-11 text-left text-sm transition-colors !-outline-offset-2 ${active ? "bg-[#36D7B7]/10 font-bold text-[#36D7B7]" : "text-gray-300 hover:bg-white/5 hover:text-white"}`}
                 >
                   <span className="min-w-0 flex-1">{o.label}</span>
                   {active && <span className="text-[#36D7B7] text-xs leading-none">✓</span>}

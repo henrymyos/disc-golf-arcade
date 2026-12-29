@@ -3,7 +3,7 @@
 import { flightShapes } from "@/lib/discgolf/flight-card";
 import type { Disc } from "@/lib/discgolf/engine";
 
-const LINE = { hyzer: { color: "#e0923b", label: "Hyzer" }, flat: { color: "#36D7B7", label: "Flat" }, anny: { color: "#e23b7b", label: "Anhyzer" } } as const;
+const LINE = { hyzer: { color: "#e0923b", label: "Hyzer" }, flat: { color: "#36D7B7", label: "Flat" }, anny: { color: "#ec6699", label: "Anhyzer" } } as const;
 
 // A disc's flight at hyzer, flat and anhyzer (full power, righty backhand, calm
 // air), drawn to true scale from the game's own physics — see lib/discgolf/flight-card.

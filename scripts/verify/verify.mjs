@@ -1077,7 +1077,13 @@ groups.comfort = async size => {
   await tap("^Hole 5 ›$"); await nextState(p);
   check(await p.evaluate(() => window.__dga.screen()) === "playing", "after a practice hole, one tap plays the next");
   await p.goto(`${BASE}/`); await tap("^Practice$"); await tap("^Hole Practice$");
-  check(await p.evaluate(() => /Olympus/.test(document.querySelector('[aria-label="Practice course"]').textContent) && document.querySelector('[aria-label="15 mph"]').getAttribute("aria-pressed") === "true"), "Hole Practice remembers the course and wind");
+  check(await p.evaluate(() => /Olympus/.test(document.querySelector('[aria-label^="Practice course"]').textContent) && document.querySelector('[aria-label="15 mph"]').getAttribute("aria-pressed") === "true"), "Hole Practice remembers the course and wind");
+  // The course list opens at the current course, walks with the arrow keys, and Esc closes only the list.
+  const option = () => p.evaluate(() => { const o = document.activeElement, l = o.closest("[role=listbox]")?.getBoundingClientRect(), r = o.getBoundingClientRect(); return l ? { name: o.textContent, seen: r.top >= l.top && r.bottom <= l.bottom } : o.getAttribute("aria-label"); });
+  await press("Practice course"); const opened = await option();
+  await p.keyboard.press("ArrowDown"); const below = await option(); await p.keyboard.press("ArrowUp"); const upAgain = await option();
+  await p.keyboard.press("Escape"); const after = await option();
+  check(/Olympus/.test(opened.name) && opened.seen && below.seen && below.name !== opened.name && upAgain.name === opened.name && /^Practice course: Olympus/.test(after), `the course list opens at ${opened.name}, arrows walk it, Esc gives focus back`);
   await tap("^‹ Back$"); await tap("^‹ Back$");
   await tap("^2026 Pro Tour"); await p.waitForSelector("[data-stop='6']"); await audit("Pro Tour"); await p.$eval("[data-stop='6']", b => b.click()); await waitText(p, "^Play 18$"); await audit("Pro Tour course");
   // An invite link: no real server here, so the lobby opens and offers its own link.
@@ -1136,7 +1142,7 @@ groups.online = async size => {
   const playing = () => p.waitForFunction(() => window.__dga.screen() === "playing", { timeout: 5000 }).then(() => true, () => false);
 
   await p.goto(`${BASE}/`); await tap("^Online"); await tap("^Challenge Friends$"); await tap("^Create Game$");
-  await waitText(p, "^Start round$"); await p.click('[aria-label="Choose course"]');
+  await waitText(p, "^Start round$"); await p.click('[aria-label^="Choose course"]');
   const venue = await p.evaluate(() => { const o = [...document.querySelectorAll("[role=option]")].at(-1); o.click(); return o.textContent.trim(); });
   await tap("^Start round$");
   await nextState(p); await roster(["Hosty", "Sam"]);
