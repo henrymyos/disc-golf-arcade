@@ -17,7 +17,7 @@ export type GameState = {
   practiceHole?: number; // 1-based hole number being practiced
   online?: boolean; // online Friendly Challenge round (scores synced over Realtime)
   career?: { eventId: string; eventName: string; venue?: string; character?: string; emoji?: string }; // round is a played Career event
-  mini?: { kind: "putt" | "target"; station: number; makes: number; best: number; points: number; attempts: number; total: number; lastPts?: number }; // practice mini-game
+  mini?: { kind: "putt" | "target" | "shot"; station: number; makes: number; best: number; points: number; attempts: number; total: number; lastPts?: number }; // practice mini-game
   skill: SkillMods; // Career skill effects on flight (identity for normal play)
   momentum?: number; // legacy per-hole momentum multiplier — always 1 now (momentum retired with the Mental skill)
   seed: number; // round seed (drives wind + pins)

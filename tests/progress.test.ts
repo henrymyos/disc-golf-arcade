@@ -168,6 +168,10 @@ describe("mergeProgress — Daily Challenge stars", () => {
     const m = mergeProgress(a, b);
     expect(m.dailyStars).toEqual({ "20600": 3, "20601": 1, "20602": 2 });
   });
+  it("keeps the best One Shot stars from either device and drops junk", () => {
+    const m = mergeProgress({ ...base, shotStars: { open: 1, gap: 3 } }, { ...base, shotStars: { open: 2, pond: 1, nope: 3 } });
+    expect(m.shotStars).toEqual({ open: 2, gap: 3, pond: 1 });
+  });
 
   it("trims the record to the most recent 60 days", () => {
     const many: Record<string, number> = {};
