@@ -7,7 +7,7 @@ import {
   submitArcadeScore, getArcadeLeaderboard, submitMiniScore, getMiniLeaderboard, submitWeeklyScore, getWeeklyLeaderboard,
 } from "@/actions/arcade";
 import {
-  BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, courseHoleBestKey, readCourseHoleBest, SETTINGS_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, CAREER_SLOTS, countCareerGone, dropOldClaims, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, LIFETIME_KEY, MASTERY_KEY, touchPrefs, touchAutoBag, writeSettings, readMastery, readLifetime, nextLifetime, readLocalProgress, applyProgress, mergeProgress, clearLocalProgress, trimDailyStars, trimDailyBests, TOURBEST_KEY, GOLDSTAMPS_KEY, STREAK_KEY, readTourBests, readGoldStamps, type HistoryRow,
+  BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, courseHoleBestKey, readCourseHoleBest, SETTINGS_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, CAREER_SLOTS, countCareerGone, dropOldClaims, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, LIFETIME_KEY, MASTERY_KEY, touchPrefs, touchAutoBag, writeSettings, readMastery, readLifetime, nextLifetime, readLocalProgress, applyProgress, mergeProgress, clearLocalProgress, trimDailyStars, trimDailyBests, TOURBEST_KEY, GOLDSTAMPS_KEY, STREAK_KEY, SHOTSTARS_KEY, readShotStars, readTourBests, readGoldStamps, type HistoryRow,
 } from "@/lib/progress";
 import {
   dayNumber, coinsForRound, modeCoinMult, fmtCoins, dailyStarCoins, type DailyReward,
@@ -64,6 +64,8 @@ import {
 import { themeInk, treeStyleFor, drawBasket, drawTree, drawTrail, drawWeather, drawPowerRing, drawRough, drawHoleFeatures } from "./game/draw";
 import { Coin, hubCard, titleCardSm, GoalStar, Overlay, btn, ordinal, boardNote, type BoardRows } from "./panels/ui";
 import { HolePracticePicker } from "./panels/HolePracticePicker";
+import { OneShotPicker, ShotResultCard, type ShotResult } from "./panels/OneShotPanels";
+import { SHOTS, STAR_RINGS, COINS_PER_STAR, shotStars } from "@/lib/discgolf/shots";
 import { TutorialPanel } from "./panels/TutorialPanel";
 import { TutorialCoach } from "./play/TutorialCoach";
 import { TUTORIAL_SEEN_KEY, TUTORIAL_STEPS, hasAuthSession, shouldAutoStartTutorial, tutorialHole, type TutorialTarget } from "@/lib/discgolf/tutorial";
@@ -527,6 +529,7 @@ export function DiscGolfGame() {
   const masteryRef = useRef<DiscMastery>({});
   const [masteryResult, setMasteryResult] = useState<{ gains: MasteryGain[]; coins: number } | null>(null);
   const [miniResult, setMiniResult] = useState<{ kind: "putt" | "target"; makes: number; best: number; points: number; coins: number } | null>(null);
+  const [shotPlay, setShotPlay] = useState<{ index: number; result?: ShotResult } | null>(null); // One Shot: the shot being played, then its result
   const [miniBoard, setMiniBoard] = useState<BoardRows>(null); // global board for the finished mini (putt / accuracy)
   // Add coins (or spend, with a negative amount): updates state, storage, cloud.
   const addCoins = useCallback((delta: number) => {
@@ -746,7 +749,7 @@ export function DiscGolfGame() {
   }, [bagLoaded, levelRewarded, unlocked, owned, playerLevel, bagSeen]);
 
   // Title-screen navigation: a small hub so the menu isn't a wall of buttons.
-  const [hub, setHub] = useState<"home" | "solo" | "online" | "challenge" | "practice" | "holePractice">("home");
+  const [hub, setHub] = useState<"home" | "solo" | "online" | "challenge" | "practice" | "holePractice" | "oneShot">("home");
   // How many challenge rewards (daily + weekly) are ready to claim (badged).
   const claimableEvents = useMemo(() => {
     const hist = history as EventRound[];
@@ -1547,7 +1550,7 @@ export function DiscGolfGame() {
   }, [startTutorial]);
 
   // Putting / Target practice mini-game.
-  const startMini = useCallback((kind: "putt" | "target") => {
+  const startMini = useCallback((kind: "putt" | "target" | "shot", station = 0) => {
     if (!audioRef.current) {
       audioRef.current = new AudioEngine();
       audioRef.current.setMusicVolume(musicVolume);
@@ -1556,22 +1559,33 @@ export function DiscGolfGame() {
     audioRef.current.setMuted(muted);
     audioRef.current.startMusic();
     challengePlayRef.current = false; tournamentPlayRef.current = false; careerPlayRef.current = false; rankedPlayRef.current = false;
-    const hole = kind === "putt" ? puttHole(0) : targetHole(0);
+    const hole = kind === "putt" ? puttHole(0) : kind === "shot" ? SHOTS[station].hole : targetHole(0);
     stateRef.current = {
       holeIndex: 0, scores: [], discIndex: 0, roundPaths: [], roundDiscs: [],
       mode: "course", skill: IDENTITY_MODS, seed: 0, roundHoles: [hole], practice: true,
-      mini: { kind, station: 0, makes: 0, best: 0, points: 0, attempts: 0, total: 10 },
+      mini: { kind, station, makes: 0, best: 0, points: 0, attempts: 0, total: 10 },
       ...freshHole(hole),
     };
     if (stateRef.current) stateRef.current.phase = "aim"; // skip the fly-over intro
     if (stateRef.current) equipForMini(stateRef.current, hole); // right disc for the opening distance
     ghostRef.current = null;
     careerFieldRef.current = null;
-    setMiniResult(null);
+    setMiniResult(null); setShotPlay(kind === "shot" ? { index: station } : null);
     setOnlineView(null); setSettingsOpen(false);
     setScreen("playing");
     syncHud();
   }, [muted, musicVolume, syncHud, equipForMini]);
+
+  // One Shot: keep the best stars; each new star pays once.
+  const finishShot = useCallback((index: number, stars: number, ft: number, wet: boolean) => {
+    const saved = readShotStars(), { id } = SHOTS[index], gained = Math.max(0, stars - (saved[id] ?? 0));
+    if (gained) {
+      try { localStorage.setItem(SHOTSTARS_KEY, JSON.stringify({ ...saved, [id]: stars })); } catch { /* ignore */ }
+      addCoins(gained * COINS_PER_STAR);
+      saveProgress();
+    }
+    setShotPlay({ index, result: { stars, ft, wet, coins: gained * COINS_PER_STAR } });
+  }, [addCoins, saveProgress]);
 
   // When a practice mini ends, post the result to its global board (putts made /
   // accuracy points), then load that board for the results card. Guests are
@@ -2461,6 +2475,7 @@ export function DiscGolfGame() {
 
   const exitToHome = useCallback(() => {
     audioRef.current?.stopMusic();
+    setShotPlay(null);
     if (stateRef.current?.replay) { setReplayView(null); stateRef.current = null; setPauseMenu(null); setScreen("title"); return; }
     const g = stateRef.current;
     if (g?.online) leaveLobby();
@@ -2966,12 +2981,23 @@ export function DiscGolfGame() {
           shake(2);
         }
 
-        if (g.mini && res.status !== "fly") {
-          const m = g.mini;
+        if (g.mini?.kind === "shot" && res.status !== "fly") {
+          const { stars, ft } = shotStars(res.status, d, hole);
+          const wet = hole.water.some((w) => d.x > w.x && d.x < w.x + w.w && d.y > w.y && d.y < w.y + w.h) && res.status === "ob";
+          if (res.status === "hole") { d.x = hole.basket.x; d.y = hole.basket.y; rattleRef.current = performance.now(); }
+          d.vx = 0; d.vy = 0;
+          g.shotPaths.push(g.trailBuf); g.trailBuf = [];
+          g.phase = "holed"; // holedAt stays null: the board waits under the result card
+          audioRef.current?.sfx(res.status === "hole" ? "basket" : wet ? "water" : stars ? "chains" : "tree");
+          if (wet) spawnBurst(d.x, d.y, ["#5b8fc4", "#9cc4e8", "#3a6ea5"], 16, 1.8);
+          else if (stars) { spawnBurst(d.x, d.y, ["#36D7B7", "#f5d24a", "#fff"], stars * 14, 2, 0.05, 36); vibrate([15, 30, 15]); }
+          finishShot(g.mini.station, stars, ft, wet);
+        } else if (g.mini && g.mini.kind !== "shot" && res.status !== "fly") {
+          const m = g.mini, kind = g.mini.kind;
           const endMini = (coins: number) => {
             addCoins(coins);
             audioRef.current?.sfx("win");
-            setMiniResult({ kind: m.kind, makes: m.makes, best: m.best, points: m.points, coins });
+            setMiniResult({ kind, makes: m.makes, best: m.best, points: m.points, coins });
             stateRef.current = null;
             setScreen("title");
           };
@@ -3237,9 +3263,10 @@ export function DiscGolfGame() {
       const rattleAge = performance.now() - rattleRef.current;
       const rattle = rattleAge < 420 ? Math.sin(rattleAge * 0.09) * (1 - rattleAge / 420) * 1.6 : 0;
       // Target-practice rings (drawn on the ground around the bullseye basket).
-      if (g.mini?.kind === "target") {
+      if (g.mini?.kind === "target" || g.mini?.kind === "shot") {
         const tx = hole.basket.x, ty = hole.basket.y - cam, tr = targetRadiusPx(g.mini.station);
-        const rings: [number, string][] = [[tr, "rgba(226,59,59,0.18)"], [tr * 0.66, "rgba(245,210,74,0.20)"], [tr * 0.33, "rgba(54,215,183,0.28)"]];
+        const [r3, r2, r1] = g.mini.kind === "shot" ? STAR_RINGS : [tr * 0.33, tr * 0.66, tr];
+        const rings: [number, string][] = [[r1, "rgba(226,59,59,0.18)"], [r2, "rgba(245,210,74,0.20)"], [r3, "rgba(54,215,183,0.28)"]];
         for (const [r, fill] of rings) {
           ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(tx, ty, r, 0, Math.PI * 2); ctx.fill();
           ctx.strokeStyle = "rgba(255,255,255,0.35)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(tx, ty, r, 0, Math.PI * 2); ctx.stroke();
@@ -3803,6 +3830,9 @@ export function DiscGolfGame() {
         if (g.mini.kind === "putt") {
           hudItem("PUTT", `${puttFeet(g.mini.station)} ft`, "#36D7B7");
           hudItem("MADE", `${g.mini.makes}`, "#ffffff");
+        } else if (g.mini.kind === "shot") {
+          hudItem("SHOT", `${g.mini.station + 1}/${SHOTS.length}`, "#ffffff");
+          hudItem("PIN", `${pxToFeet(distBetween(hole.tee, hole.basket))}ft`, "#9cc4e8");
         } else {
           hudItem("THROW", `${g.mini.attempts + 1}/${g.mini.total}`, "#ffffff");
           hudItem("POINTS", `${g.mini.points}`, "#f5d24a");
@@ -3963,7 +3993,7 @@ export function DiscGolfGame() {
     }
     rafRef.current = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(rafRef.current);
-  }, [syncHud, persistResume, addCoins, equipForLie, equipForMini, offerTip]);
+  }, [syncHud, persistResume, addCoins, finishShot, equipForLie, equipForMini, offerTip]);
 
   useEffect(() => {
     return () => {
@@ -4131,6 +4161,17 @@ export function DiscGolfGame() {
           className={`max-h-full max-w-full bg-[#4a8a3a] ${sideLayout ? "rounded-lg border border-white/10" : ""}`}
           style={{ imageRendering: "pixelated", touchAction: "none" }}
         />
+
+        {screen === "playing" && shotPlay && !pauseMenu && (shotPlay.result ? (
+          <ShotResultCard index={shotPlay.index} result={shotPlay.result}
+            onRetry={() => startMini("shot", shotPlay.index)}
+            onNext={() => startMini("shot", shotPlay.index + 1)}
+            onList={exitToHome} />
+        ) : (
+          <p className="pointer-events-none absolute inset-x-0 top-12 z-10 px-3 text-center text-xs text-gray-100 [text-shadow:0_1px_2px_#000]" role="status">
+            <span className="block text-sm font-black text-white">{SHOTS[shotPlay.index].name}</span>{SHOTS[shotPlay.index].hint}
+          </p>
+        ))}
 
         {/* Disc golf 101 tip: never blocks a throw (no pointer events), fades on its own. */}
         {screen === "playing" && tip && !undo && (
@@ -4422,9 +4463,18 @@ export function DiscGolfGame() {
                   <button type="button" onClick={() => startMini("target")} className={hubCard}>
                     <span className="font-black text-lg">Accuracy</span>
                   </button>
+                  <button type="button" onClick={() => setHub("oneShot")} className={hubCard}>
+                    <span className="font-black text-lg">One Shot</span>
+                  </button>
                   <button type="button" onClick={() => setHub("holePractice")} className={hubCard}>
                     <span className="font-black text-lg">Hole Practice</span>
                   </button>
+                </div>
+              )}
+
+              {hub === "oneShot" && (
+                <div className={`w-full ${menuTopMargin}`}>
+                  <OneShotPicker onBack={() => setHub("practice")} onPick={(i) => startMini("shot", i)} />
                 </div>
               )}
 

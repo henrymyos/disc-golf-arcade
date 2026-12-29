@@ -7,6 +7,7 @@ import type { DailyReward } from "./discgolf/wallet";
 import type { RoundStats } from "./discgolf/stats";
 import { mergeMastery, cleanMastery, type DiscMastery } from "./discgolf/mastery";
 import { mergeStreak, normalizeStreak, type StreakState } from "./discgolf/streak";
+import { cleanShotStars } from "./discgolf/shots";
 import { SEASON_HISTORY_MAX, type RankedState, type SeasonRecord } from "./discgolf/ranked";
 import { finishedDailyDays } from "./discgolf/goals";
 import { centralDay, centralWeek } from "./discgolf/time";
@@ -34,6 +35,7 @@ export const BAG_KEY = "discgolf.bag.v1"; // the ≤5 disc keys carried into rou
 export const BAGSEEN_KEY = "discgolf.bagseen.v1"; // disc keys already auto-processed for the bag
 export const LEVELREWARD_KEY = "discgolf.levelreward.v1"; // highest level whose disc draft was resolved
 export const DAILYSTARS_KEY = "discgolf.dailystars.v1"; // Daily Challenge stars earned, keyed by day index
+export const SHOTSTARS_KEY = "discgolf.shotstars.v1"; // One Shot: best stars per shot id (lib/discgolf/shots)
 export const DAILYBEST_KEY = "discgolf.dailybest.v1"; // best to-par on each day's own Daily Challenge, keyed by day index
 export const COINSEARNED_KEY = "discgolf.coinsEarned.v1"; // lifetime coins earned (monotonic, for loss-free merge)
 export const COINSSPENT_KEY = "discgolf.coinsSpent.v1"; // lifetime coins spent (monotonic, for loss-free merge)
@@ -88,6 +90,7 @@ export type Progress = {
   bag: string[];
   bagSeen: string[];
   levelRewarded: number | null;
+  shotStars?: Record<string, number>; // One Shot: shot id → best stars (1–3)
   dailyStars?: Record<string, number>; // day index → stars earned that day (1–3)
   dailyBests?: Record<string, number>; // day index → best to-par on that day's Daily (finished rounds only)
   coinsEarned?: number; // monotonic lifetime earned (balance = earned − spent)
@@ -269,7 +272,11 @@ export function readLocalProgress(): Progress {
   const discMastery = readMastery();
   const uaRaw = localStorage.getItem(UPDATEDAT_KEY);
   const updatedAt = uaRaw != null && Number.isFinite(Number(uaRaw)) ? Number(uaRaw) : undefined;
-  return { best, winthropBest, olympusBest, holeBest, courseHoleBest, achievements, history, settings, career, careers, coins, daily, owned, profile, ranked, bag, bagSeen, levelRewarded, dailyStars, dailyBests, coinsEarned, coinsSpent, updatedAt, lifetime, discMastery, tourBests: readTourBests(), goldStamps: readGoldStamps(), careersGone: readCareersGone(), streak };
+  return { best, winthropBest, olympusBest, holeBest, courseHoleBest, achievements, history, settings, career, careers, coins, daily, owned, profile, ranked, bag, bagSeen, levelRewarded, dailyStars, dailyBests, coinsEarned, coinsSpent, updatedAt, lifetime, discMastery, tourBests: readTourBests(), goldStamps: readGoldStamps(), careersGone: readCareersGone(), streak, shotStars: readShotStars() };
+}
+
+export function readShotStars(): Record<string, number> {
+  return cleanShotStars(parse<unknown>(localStorage.getItem(SHOTSTARS_KEY), null));
 }
 
 // Wipe this device's saved progress (device SETTINGS are kept). Used on sign-out
@@ -279,7 +286,7 @@ export function readLocalProgress(): Progress {
 export function clearLocalProgress() {
   if (typeof localStorage === "undefined") return;
   const ghosts = Object.keys(localStorage).filter((k) => k.startsWith(GHOST_PREFIX));
-  for (const k of [...ghosts, BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, UPDATEDAT_KEY, LIFETIME_KEY, MASTERY_KEY, TOURBEST_KEY, GOLDSTAMPS_KEY, CAREERSGONE_KEY, STREAK_KEY]) {
+  for (const k of [...ghosts, BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, UPDATEDAT_KEY, LIFETIME_KEY, MASTERY_KEY, TOURBEST_KEY, GOLDSTAMPS_KEY, CAREERSGONE_KEY, STREAK_KEY, SHOTSTARS_KEY]) {
     try { localStorage.removeItem(k); } catch { /* ignore */ }
   }
 }
@@ -308,6 +315,8 @@ export function applyProgress(p: Progress) {
     if (p.bagSeen?.length) localStorage.setItem(BAGSEEN_KEY, JSON.stringify(p.bagSeen));
     if (p.levelRewarded != null) localStorage.setItem(LEVELREWARD_KEY, String(p.levelRewarded));
     if (p.dailyStars && Object.keys(p.dailyStars).length) localStorage.setItem(DAILYSTARS_KEY, JSON.stringify(trimDailyStars(p.dailyStars)));
+    const shotStars = cleanShotStars(p.shotStars);
+    if (Object.keys(shotStars).length) localStorage.setItem(SHOTSTARS_KEY, JSON.stringify(shotStars));
     if (p.dailyBests && Object.keys(p.dailyBests).length) localStorage.setItem(DAILYBEST_KEY, JSON.stringify(trimDailyBests(p.dailyBests)));
     if (p.coinsEarned != null) localStorage.setItem(COINSEARNED_KEY, String(Math.max(0, Math.round(p.coinsEarned))));
     if (p.coinsSpent != null) localStorage.setItem(COINSSPENT_KEY, String(Math.max(0, Math.round(p.coinsSpent))));
@@ -432,6 +441,9 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
     dailyStars[d] = Math.max(a.dailyStars?.[d] ?? 0, b.dailyStars?.[d] ?? 0);
   }
 
+  const shotStars = cleanShotStars(a.shotStars);
+  for (const [id, n] of Object.entries(cleanShotStars(b.shotStars))) shotStars[id] = Math.max(n, shotStars[id] ?? 0);
+
   // Daily bests: per-day lowest to-par, so a finished Daily on either device
   // counts toward the streak and the better score wins.
   const dailyBests: Record<string, number> = {};
@@ -472,6 +484,7 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
     // Highest resolved level-up draft — keep the further-along device's.
     levelRewarded: a.levelRewarded == null ? b.levelRewarded : b.levelRewarded == null ? a.levelRewarded : Math.max(a.levelRewarded, b.levelRewarded),
     dailyStars: trimDailyStars(dailyStars),
+    shotStars,
     dailyBests: trimDailyBests(dailyBests),
     // Lifetime counters: larger wins per field (a round played on both devices
     // before a sync is counted once, never twice).

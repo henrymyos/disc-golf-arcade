@@ -1,0 +1,46 @@
+import { describe, it, expect } from "vitest";
+import { ADV_DISCS, CATCH_R, STRAIGHT_SPEED_MUL, releaseSpeedMul, stepFlight, type Flight, type Hole, type Release } from "../lib/discgolf/engine";
+import { SHOTS, shotStars, cleanShotStars } from "../lib/discgolf/shots";
+
+const CORE = ADV_DISCS.filter((d) => d.key === "aviar" || d.key === "buzzz"); // what a new player has
+function land(hole: Hole, disc: (typeof CORE)[number], angle: number, power: number, release: Release, side: number) {
+  const speed = disc.power * (1.2 + power * 3.35) * STRAIGHT_SPEED_MUL * releaseSpeedMul(release);
+  const f: Flight = { ...hole.tee, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, h: 0, vh: power * disc.arc, fadeTurn: 0 };
+  let kicked = false;
+  for (let i = 0; i < 1200; i++) {
+    const r = stepFlight(f, disc, side, "straight", hole, release, { catchR: CATCH_R });
+    kicked ||= r.treeHit;
+    if (r.status !== "fly") return { ...shotStars(r.status, f, hole), kicked };
+  }
+  throw new Error("never landed");
+}
+
+describe("One Shot", () => {
+  it("has 20 shots with their own ids", () => {
+    expect(SHOTS).toHaveLength(20);
+    expect(new Set(SHOTS.map((s) => s.id)).size).toBe(20);
+  });
+  // Clean throws only (no lucky kicks). A handful of settings must work, so it isn't a pixel hunt.
+  it.each(SHOTS)("$name can be three-starred with a starter disc", ({ hole }) => {
+    let three = 0;
+    const pin = Math.atan2(hole.basket.y - hole.tee.y, hole.basket.x - hole.tee.x);
+    for (const disc of CORE) for (const release of ["flat", "hyzer", "anny"] as const) for (const side of [-1, 1])
+      for (let da = -0.8; da <= 0.801; da += 0.025) for (let p = 0.3; p <= 1.001; p += 0.05) {
+        const r = land(hole, disc, pin + da, p, release, side);
+        if (r.kicked) continue;
+        if (r.stars === 3) three++;
+      }
+    expect(three).toBeGreaterThanOrEqual(10);
+  });
+  it("gives stars by distance, and none for water", () => {
+    const { hole } = SHOTS[0];
+    const at = (d: number) => ({ x: hole.basket.x + d, y: hole.basket.y });
+    expect([0, 14, 15, 26, 44, 45].map((d) => shotStars("stop", at(d), hole).stars)).toEqual([3, 3, 2, 2, 1, 0]);
+    expect(shotStars("ob", at(5), hole).stars).toBe(0);
+    expect(shotStars("hole", at(9), hole)).toEqual({ stars: 3, ft: 0 });
+  });
+  it("keeps only real shots and real stars from saved data", () => {
+    expect(cleanShotStars({ open: 2, gap: 9, nope: 3, pond: "3" })).toEqual({ open: 2 });
+    expect(cleanShotStars(null)).toEqual({});
+  });
+});

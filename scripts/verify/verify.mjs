@@ -792,6 +792,37 @@ groups.offmini = async size => {
   return p;
 };
 
+// One Shot: a throw shows the card, keeps the best stars, and pays each star once.
+groups.oneshot = async size => {
+  const p = await open("/", size);
+  const saved = () => p.evaluate(() => ({ stars: JSON.parse(localStorage.getItem("discgolf.shotstars.v1") || "{}").open ?? 0, coins: Number(localStorage.getItem("discgolf.coins.v1") || 0) }));
+  for (const t of ["^Practice", "^One Shot$", "^1\\. Open air"]) { await waitText(p, t); await clickText(p, t); }
+  if (!check(await nextState(p).catch(() => "timeout") === "aim", "one shot: the shot starts")) return p;
+  const before = await saved();
+  await p.evaluate(() => window.__dga.throw(Math.PI / 2, 0.4)); // the wrong way
+  check(await waitText(p, "ft from the pin").then(() => true, () => false), "one shot: a miss shows the distance");
+  check((await saved()).stars === 0, "one shot: a miss earns nothing");
+  check(await p.evaluate(() => document.activeElement?.textContent) === "↻ Retry", "one shot: Retry is ready after a miss");
+  await clickText(p, "Retry$");
+  if (!check(await nextState(p).catch(() => "timeout") === "aim", "one shot: Retry throws again")) return p;
+  await planAndThrow(p);
+  check(await waitText(p, "In the basket|ft from the pin").then(() => true, () => false), "one shot: a good throw shows its card");
+  await p.screenshot({ path: path.join(OUT, `${size.width}-oneshot-result.png`) });
+  const after = await saved();
+  check(after.stars === 3 && after.coins === before.coins + 30, `one shot: 3 stars saved and paid (${JSON.stringify(after)})`);
+  await clickText(p, "Retry$"); await nextState(p); await planAndThrow(p);
+  await waitText(p, "In the basket|ft from the pin");
+  check((await saved()).coins === after.coins, "one shot: the same stars don't pay twice");
+  await clickText(p, "^Next$"); await nextState(p);
+  await p.screenshot({ path: path.join(OUT, `${size.width}-oneshot-aim.png`) });
+  check(await waitText(p, "^The gap").then(() => true, () => false), "one shot: Next opens the second shot");
+  await p.evaluate(() => window.__dga.throw(Math.PI / 2, 0.4));
+  await waitText(p, "ft from the pin"); await clickText(p, "^All shots$");
+  check(await waitText(p, "^3/60 ★").then(() => true, () => false), "one shot: the list shows the stars");
+  await p.screenshot({ path: path.join(OUT, `${size.width}-oneshot-list.png`) });
+  return p;
+};
+
 // Weekly Tour Stop: the home card plays this week's course; its results show the
 // weekly board (top 10 + time left); Leaderboards opens on it. Supabase is dead
 // here, so the board is empty and nothing posts (Skip at the name prompt).

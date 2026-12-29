@@ -1,0 +1,66 @@
+"use client";
+
+import { useState } from "react";
+import { readShotStars } from "@/lib/progress";
+import { SHOTS, STAR_RINGS } from "@/lib/discgolf/shots";
+import { pxToFeet } from "@/lib/discgolf/engine";
+import { btn, Coin, titleCardSm } from "./ui";
+
+export type ShotResult = { stars: number; ft: number; wet: boolean; coins: number };
+
+function Stars({ n, className = "" }: { n: number; className?: string }) {
+  return (
+    <span role="img" aria-label={`${n} of 3 stars`} className={className}>
+      <span className="text-[#f5d24a]">{"★".repeat(n)}</span><span className="text-white/20">{"★".repeat(3 - n)}</span>
+    </span>
+  );
+}
+
+// The 20 shots with their best stars. Every shot is open from the start.
+export function OneShotPicker({ onBack, onPick }: { onBack: () => void; onPick: (index: number) => void }) {
+  const [stars] = useState(readShotStars);
+  const total = SHOTS.reduce((s, { id }) => s + (stars[id] ?? 0), 0);
+  return (
+    <div className="w-full flex flex-col gap-2 text-left">
+      <div className="flex items-center justify-between">
+        <button type="button" onClick={onBack} className={`${titleCardSm} !flex-none self-start px-3`}>‹ Back</button>
+        <p className="text-[#f5d24a] font-mono font-bold text-sm">{total}/{SHOTS.length * 3} ★</p>
+      </div>
+      <p className="text-gray-400 text-[11px]">One throw per try. Land within {pxToFeet(STAR_RINGS[0])} ft of the pin for 3 stars.</p>
+      <div className="grid grid-cols-2 gap-1.5">
+        {SHOTS.map((s, i) => (
+          <button key={s.id} type="button" onClick={() => onPick(i)}
+            className="min-h-11 rounded-lg bg-[#1a1d23] border border-white/10 hover:border-[#36D7B7]/60 px-2.5 py-2 text-left transition">
+            <span className="block text-white font-bold text-[13px] leading-tight truncate">{i + 1}. {s.name}</span>
+            <Stars n={stars[s.id] ?? 0} className="block text-xs mt-1" />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// Sits at the bottom of the board, so the flight and the rings stay in view.
+export function ShotResultCard({ index, result, onRetry, onNext, onList }: { index: number; result: ShotResult; onRetry: () => void; onNext: () => void; onList: () => void }) {
+  const { stars, ft, wet, coins } = result;
+  const more = index + 1 < SHOTS.length;
+  const next = stars > 0 && more; // a shot you got points to the next one; a miss points to another try
+  const plain = "min-h-11 rounded-lg bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white text-sm font-bold transition";
+  return (
+    <div className="absolute inset-x-2 bottom-2 z-20 flex justify-center">
+      <div role="dialog" aria-label={`${SHOTS[index].name}: result`} className="w-full max-w-xs rounded-xl border border-white/10 bg-[#0f1117]/95 p-3 text-center shadow-lg">
+        <Stars n={stars} className="block text-3xl leading-none" />
+        <p className="text-white font-bold text-sm mt-1.5">
+          {ft === 0 ? "In the basket!" : wet ? "In the water" : `${ft} ft from the pin`}
+          {coins > 0 && <span className="text-[#f5d24a]"> · +{coins} <Coin /></span>}
+        </p>
+        {stars === 0 && <p className="text-gray-400 text-xs mt-0.5">{SHOTS[index].hint}</p>}
+        <div className="grid grid-cols-3 gap-2 mt-2.5">
+          <button type="button" onClick={onList} className={plain}>All shots</button>
+          <button type="button" autoFocus={!next} onClick={onRetry} className={next ? plain : `${btn} !m-0 !p-0`}>↻ Retry</button>
+          <button type="button" autoFocus={next} onClick={onNext} disabled={!more} className={next ? `${btn} !m-0 !p-0` : `${plain} disabled:opacity-40`}>Next</button>
+        </div>
+      </div>
+    </div>
+  );
+}
