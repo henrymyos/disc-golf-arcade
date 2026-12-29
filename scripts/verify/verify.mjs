@@ -837,6 +837,21 @@ groups.oneshot = async size => {
   await clickText(p, "‹ Back$");
   check(await waitText(p, "^One Shot 30/60 ★").then(() => true, () => false), "one shot: the Practice card shows the stars");
   await p.screenshot({ path: path.join(OUT, `${size.width}-oneshot-practice.png`) });
+  // A friend's dare: the link names the shot, a miss leaves it standing, a better throw wins it.
+  await p.goto(`${BASE}/?shot=open.35.Sam`); await waitText(p, "Sam dares you: 35 ft from the pin on Open air");
+  await p.screenshot({ path: path.join(OUT, `${size.width}-oneshot-dared.png`) });
+  await clickText(p, "Sam dares you"); await nextState(p);
+  await p.evaluate(() => window.__dga.throw(Math.PI / 2, 0.4));
+  check(await waitText(p, "Sam still leads").then(() => true, () => false), "one shot: a miss leaves the dare standing");
+  await p.keyboard.press("Enter"); await nextState(p); await planAndThrow(p);
+  check(await waitText(p, "You beat Sam").then(() => true, () => false), "one shot: a closer throw beats the dare");
+  await p.evaluate(() => { navigator.share = async d => { window.__shared = d.text; }; });
+  await clickText(p, "Dare a friend$");
+  const sent = await p.waitForFunction(() => window.__shared, { timeout: 5000 }).then(h => h.jsonValue(), () => "");
+  check(/on "Open air"[^]*\/\?shot=open\.\d+\./.test(sent), `one shot: Dare a friend shares a link (${sent.split("\n")[1]})`);
+  await p.screenshot({ path: path.join(OUT, `${size.width}-oneshot-dare-won.png`) });
+  await p.keyboard.press("Escape"); await waitText(p, "^30/60 ★"); await clickText(p, "‹ Back$");
+  check(await p.evaluate(() => !document.body.innerText.includes("dares you") && !location.search), "one shot: a dare you won is gone");
   await p.screenshot({ path: path.join(OUT, `${size.width}-oneshot-list.png`) });
   return p;
 };
