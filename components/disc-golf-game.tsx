@@ -56,7 +56,7 @@ import {
 } from "./game/storage";
 import {
   catchUpMessages,
-  makeClientId, ghostColorFor, inviteCode, makeLobbyCode, sendThrows, onlineGhostPos, replayCaption, type LobbyPlayer, type OnlineScore, type OnlineGhost,
+  makeClientId, ghostColorFor, inviteCode, makeLobbyCode, sendThrows, onlineGhostPos, replayCaption, type LobbyPlayer, type OnlineScore, type OnlineGhost, type StartSignal, isRepeatStart,
 } from "./game/online";
 import {
   CHALLENGE_COURSES, challengeKey, FIXED_COURSES, TOUR_COURSE_INFOS, type CourseInfo,
@@ -336,8 +336,8 @@ export function DiscGolfGame() {
   // ── Online Friendly Challenge lobby (Supabase Realtime) ──
   const [lobby, setLobby] = useState<{ code: string; isHost: boolean; mode: Mode; seed?: number; courseKey: string; courseLabel: string } | null>(null);
   const [lobbyPlayers, setLobbyPlayers] = useState<LobbyPlayer[]>([]);
-  const [hostLeft, setHostLeft] = useState(false); // joiner's host dropped before the round started
-  const sawHostRef = useRef(false); // we've seen the host present (so a drop is real, not a join flash)
+  const [hadHost, setHadHost] = useState(false); // this lobby has had a host (so none now is a real drop, not a join flash)
+  const sawHostRef = useRef(false); // same, for the join timer
   const [lobbyError, setLobbyError] = useState<string | null>(null); // joiner: bad/dead code → no game found
   const lobbyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [onlineScores, setOnlineScores] = useState<Record<string, OnlineScore>>({});
@@ -353,7 +353,7 @@ export function DiscGolfGame() {
   // "hello" by re-sending the start signal. Also the idempotency key: a peer
   // ignores a "start" for a seed it has already begun (so a resend aimed at the
   // late joiner doesn't yank everyone else back to hole 1).
-  const onlineStartedRef = useRef<{ seed: number; mode: Mode } | null>(null);
+  const onlineStartedRef = useRef<StartSignal | null>(null);
   const saveTournament = useCallback((t: Tournament | null) => {
     setTournament(t);
     try {
@@ -1658,14 +1658,15 @@ export function DiscGolfGame() {
   // ── Online Friendly Challenge controller ──
   // Begin an online round (host on Start, everyone else on the "start"
   // broadcast). Same seed ⇒ identical holes; scores sync hole-by-hole.
-  const beginOnlineRound = useCallback((seed: number, m: Mode) => {
+  const beginOnlineRound = useCallback((start: StartSignal) => {
     const o = onlineRef.current;
     if (!o) return;
-    // Ignore a duplicate start for a round we've already begun — the host
-    // re-broadcasts "start" to catch up late joiners, and that resend reaches
-    // everyone, including peers already playing/finished this seed.
-    if (onlineStartedRef.current?.seed === seed) return;
-    onlineStartedRef.current = { seed, mode: m };
+    // Ignore a start for a round we've already begun: peers re-broadcast "start"
+    // to catch up late joiners, and that resend reaches everyone.
+    if (isRepeatStart(onlineStartedRef.current, start)) return;
+    onlineStartedRef.current = start;
+    const { seed, mode: m } = start;
+    setHadHost(true);
     if (lobbyTimerRef.current) { clearTimeout(lobbyTimerRef.current); lobbyTimerRef.current = null; }
     setLobbyError(null);
     modeRef.current = m;
@@ -1741,21 +1742,15 @@ export function DiscGolfGame() {
         for (const [id, g] of Object.entries(onlineGhostsRef.current)) {
           if (stale(id, g.name)) delete onlineGhostsRef.current[id];
         }
-        // If we're a joiner and the host disappears before the round starts, flag
-        // it so the lobby can offer to leave instead of waiting forever. Only after
-        // we've actually seen the host, so a join-time sync flash doesn't trip it.
-        if (!isHost && !onlineStartedRef.current) {
-          const hasHost = players.some((p) => p.host);
-          if (hasHost) {
-            sawHostRef.current = true;
-            if (lobbyTimerRef.current) { clearTimeout(lobbyTimerRef.current); lobbyTimerRef.current = null; }
-            setLobbyError(null);
-          }
-          setHostLeft(sawHostRef.current && !hasHost);
+        if (!isHost && players.some((p) => p.host)) {
+          sawHostRef.current = true;
+          setHadHost(true);
+          if (lobbyTimerRef.current) { clearTimeout(lobbyTimerRef.current); lobbyTimerRef.current = null; }
+          setLobbyError(null);
         }
       })
       .on("broadcast", { event: "start" }, ({ payload }) => {
-        beginOnlineRound(payload.seed as number, payload.mode as Mode);
+        beginOnlineRound(payload as StartSignal);
       })
       .on("broadcast", { event: "hello" }, () => {
         // A peer just joined. If a round is already underway, ANY in-round peer
@@ -1763,7 +1758,7 @@ export function DiscGolfGame() {
         // because a player who left mid-round (including the host themselves) and
         // rejoins by code re-enters as a plain joiner in a lobby that may have no
         // host anymore. They start fresh on hole 1 while everyone else plays on.
-        // Duplicate re-sends are harmless: beginOnlineRound ignores a seed it has
+        // Duplicate re-sends are harmless: beginOnlineRound ignores a round it has
         // already begun.
         for (const m of catchUpMessages(onlineStartedRef.current, myId, onlineScoresRef.current[myId])) void channel.send(m);
       })
@@ -1858,8 +1853,9 @@ export function DiscGolfGame() {
     // Tour venues carry a fixed seed (that's what makes them that course); the two
     // fixed venues get a fresh random seed each game for varied pin placements.
     const seed = o.seed ?? ((Math.random() * 1e9) | 0);
-    void o.channel.send({ type: "broadcast", event: "start", payload: { seed, mode: o.mode } });
-    beginOnlineRound(seed, o.mode);
+    const start: StartSignal = { seed, mode: o.mode, at: Date.now() };
+    void o.channel.send({ type: "broadcast", event: "start", payload: start });
+    beginOnlineRound(start);
   }, [beginOnlineRound]);
 
   const leaveLobby = useCallback(() => {
@@ -1874,7 +1870,7 @@ export function DiscGolfGame() {
     sawHostRef.current = false;
     if (lobbyTimerRef.current) { clearTimeout(lobbyTimerRef.current); lobbyTimerRef.current = null; }
     setLobbyError(null);
-    setHostLeft(false);
+    setHadHost(false);
     setLobby(null);
     setLobbyPlayers([]);
     setOnlineScores({});
@@ -4702,7 +4698,7 @@ export function DiscGolfGame() {
           <LobbyPanel
             lobby={lobby}
             players={lobbyPlayers}
-            hostLeft={hostLeft}
+            hostLeft={hadHost && !lobbyPlayers.some((p) => p.host)}
             error={lobbyError}
             courses={CHALLENGE_COURSES}
             onPickCourse={pickCourse}

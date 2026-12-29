@@ -1060,6 +1060,53 @@ groups.comfort = async size => {
   return p;
 };
 
+// ── Challenge Friends: a second round in the same lobby ─────────────────
+groups.online = async size => {
+  const p = await open("/", size);
+  // A stand-in for Supabase Realtime: accepts the join, says what the test tells it to.
+  await p.evaluateOnNewDocument(() => {
+    const Real = window.WebSocket; // next dev needs its own socket
+    window.WebSocket = class {
+      static CONNECTING = 0; static OPEN = 1; static CLOSING = 2; static CLOSED = 3;
+      readyState = 0; bufferedAmount = 0;
+      constructor(url, protocols) { if (!String(url).includes("/realtime/")) return new Real(url, protocols); setTimeout(() => { this.readyState = 1; this.onopen?.({}); }, 0); }
+      close() { this.readyState = 3; this.onclose?.({ code: 1000 }); }
+      send(raw) {
+        if (typeof raw !== "string") return;
+        const m = JSON.parse(raw), [join, ref, topic, event] = Array.isArray(m) ? m : [m.join_ref, m.ref, m.topic, m.event];
+        const say = (event, payload, ref = null) => this.onmessage?.({ data: JSON.stringify(Array.isArray(m) ? [join, ref, topic, event, payload] : { topic, event, payload, ref, join_ref: join }) });
+        if (event === "phx_join") window.__peer = say;
+        setTimeout(() => say("phx_reply", { status: "ok", response: { postgres_changes: [] } }, ref), 0);
+      }
+    };
+  });
+  const start = (seed, at) => p.evaluate((seed, at) => window.__peer("broadcast", { type: "broadcast", event: "start", payload: { seed, mode: "tour", at } }), seed, at);
+  const roster = who => p.evaluate(who => window.__peer("presence_state", Object.fromEntries(who.map(n => [n, { metas: [{ phx_ref: n, id: n, name: n, host: n === "Hosty" }] }]))), who);
+  const tap = async t => { await waitText(p, t); await clickText(p, t); };
+  const backToLobby = async () => { await nextState(p); await p.evaluate(() => window.__dga.finish()); await tap("Back to lobby$"); };
+  const playing = () => p.waitForFunction(() => window.__dga.screen() === "playing", { timeout: 5000 }).then(() => true, () => false);
+
+  await p.goto(`${BASE}/`); await tap("^Online"); await tap("^Challenge Friends$"); await tap("^Create Game$");
+  await waitText(p, "^Start round$"); await p.click('[aria-label="Choose course"]');
+  const venue = await p.evaluate(() => { const o = [...document.querySelectorAll("[role=option]")].at(-1); o.click(); return o.textContent.trim(); });
+  await tap("^Start round$"); await backToLobby(); await tap("^Start round$");
+  check(await playing(), `the host can start a second round on the same course (${venue})`);
+
+  await p.evaluate(() => { localStorage.clear(); localStorage.setItem("dga.tutorialSeen", "1"); });
+  await p.goto(`${BASE}/?join=K7QX`); await tap("join game K7QX"); await p.waitForFunction(() => window.__peer);
+  const seed = 777;
+  await roster(["Hosty", "Sam"]); await start(seed, 1000); await backToLobby();
+  await waitText(p, "^Waiting for the host to start");
+  await start(seed, 1000);
+  check(await p.evaluate(() => window.__dga.screen()) === "title", "a start sent again for a round you finished doesn't replay it");
+  await start(seed, 2000);
+  check(await playing(), "a friend is pulled into the second round on the same course");
+  await roster(["Sam"]); await backToLobby();
+  check(await waitText(p, "^The host left the lobby", 5000).then(() => true, () => false), "after a round, the lobby says when the host has left");
+  check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.slice(0, 3).join(" | ") : ""}`);
+  return p;
+};
+
 // Signed in, a cloud merge lands while a career slot is open and puts another device's career
 // there (or removes the open one): the next save must not land on the career that took the slot.
 groups.careermerge = async size => {
