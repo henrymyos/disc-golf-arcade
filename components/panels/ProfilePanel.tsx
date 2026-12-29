@@ -9,8 +9,6 @@ import {
 import {
   TOTAL_PAR, WINTHROP_PAR, OLYMPUS_PAR, ACHIEVEMENTS, BAG_MAX, ADV_DISCS, discByKey, type Achievement,
 } from "@/lib/discgolf/engine";
-import { readShotStars } from "@/lib/progress";
-import { totalShotStars } from "@/lib/discgolf/shots";
 import { Coin } from "./ui";
 import { useArm } from "./useArm";
 import { countAtTier, GOLD_TIER, DIAMOND_TIER, MASTERY_TIERS, type DiscMastery } from "@/lib/discgolf/mastery";
@@ -19,7 +17,7 @@ import { focusAndRestore } from "@/lib/discgolf/gamepad";
 
 
 // Player profile — pick an avatar, set a name, see your level and badges.
-export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, bestScore, winthropBest, olympusBest, bagCount, mastery = {}, passport, streak, longestStreak, onSave, onBuyAvatar, onBag, onShop, onStats, hasAuth, user, onAccount, onSignOut, onClose }: {
+export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, bestScore, winthropBest, olympusBest, bagCount, shotStars = 0, mastery = {}, passport, streak, longestStreak, onSave, onBuyAvatar, onBag, onShop, onStats, hasAuth, user, onAccount, onSignOut, onClose }: {
   profile: PlayerProfile;
   coins: number;
   owned: string[];
@@ -30,6 +28,7 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
   olympusBest: number | null;
   bagCount: number;
   mastery?: DiscMastery;
+  shotStars?: number; // One Shot stars in all
   passport: { stamps: number; stops: number; bagTag: boolean; onOpen: () => void };
   streak: number;
   longestStreak: number;
@@ -52,9 +51,8 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
   const topDiamond = Object.entries(mastery).filter(([, p]) => p >= MASTERY_TIERS[DIAMOND_TIER].points).sort((a, b) => b[1] - a[1])[0];
   const title = topDiamond ? `${discByKey(topDiamond[0])?.name ?? topDiamond[0]} Master` : null;
   // How far along the badges with a count to reach are; the rest take a single round.
-  const shotTotal = totalShotStars(readShotStars());
   const counts: Record<string, number> = {
-    shots30: shotTotal, shots60: shotTotal,
+    shots30: shotStars, shots60: shotStars,
     regular: roundsPlayed, veteran: roundsPlayed, centurion: roundsPlayed,
     gold5: countAtTier(mastery, GOLD_TIER), diamond5: countAtTier(mastery, DIAMOND_TIER),
   };

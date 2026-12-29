@@ -4785,6 +4785,7 @@ export function DiscGolfGame() {
             owned={owned}
             unlocked={unlocked}
             roundsPlayed={roundsPlayed}
+            shotStars={totalShotStars(readShotStars())}
             bestScore={bestScore}
             winthropBest={winthropBest}
             olympusBest={olympusBest}

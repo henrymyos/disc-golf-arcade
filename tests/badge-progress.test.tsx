@@ -13,11 +13,12 @@ const render = (over: Partial<ComponentProps<typeof ProfilePanel>>) => renderToS
 
 describe("badge progress", () => {
   it("shows how far along a counted badge is, and nothing once it is earned", () => {
-    const html = render({ roundsPlayed: 12, unlocked: ["regular"], mastery: { aviar: 750, buzzz: 2000 } });
+    const html = render({ roundsPlayed: 12, unlocked: ["regular"], shotStars: 31, mastery: { aviar: 750, buzzz: 2000 } });
     expect(html).toContain('aria-label="Regular, earned"');
     expect(html).toContain('aria-label="Veteran, 12 of 25"');
     expect(html).toContain('aria-label="Gold Rush, 2 of 5"');
     expect(html).toContain('aria-label="Diamond Bag, 1 of 5"');
+    expect(html).toContain('aria-label="Every Star, 31 of 60"');
     expect(html).toContain('aria-label="Ace!, not earned"');
   });
   it("the round badges' goals match what earns them", () => {
