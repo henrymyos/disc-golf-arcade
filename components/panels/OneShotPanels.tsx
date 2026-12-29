@@ -56,7 +56,7 @@ export function ShotResultCard({ index, result, onRetry, onNext, onList }: { ind
         </p>
         {stars === 0 && <p className="text-gray-400 text-xs mt-0.5">{SHOTS[index].hint}</p>}
         <div className="grid grid-cols-3 gap-2 mt-2.5">
-          <button type="button" onClick={onList} className={plain}>All shots</button>
+          <button type="button" data-dismiss onClick={onList} className={plain}>All shots</button>
           <button type="button" autoFocus={!next} onClick={onRetry} className={next ? plain : `${btn} !m-0 !p-0`}>↻ Retry</button>
           <button type="button" autoFocus={next} onClick={onNext} disabled={!more} className={next ? `${btn} !m-0 !p-0` : `${plain} disabled:opacity-40`}>Next</button>
         </div>
