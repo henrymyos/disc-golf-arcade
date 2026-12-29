@@ -22,7 +22,7 @@ export function RoundSidebar({ hud, width, paused, onPause, onSim, onRestart, on
       {/* Short windows scroll the cards; the menu below stays on screen. */}
       <div className="flex min-h-0 flex-col gap-3 overflow-y-auto *:shrink-0">
         <div className="rounded-xl border border-white/10 bg-[#0f1117] px-3 py-3">
-          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">{hud.player ? `${hud.player} · ` : ""}{hud.course ? `${hud.course} · ` : ""}{hud.practiceHole ? `Hole ${hud.practiceHole} · Practice` : `Hole ${hud.hole} of ${hud.holes}`}</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">{hud.course ? `${hud.course} · ` : ""}{hud.practiceHole ? `Hole ${hud.practiceHole} · Practice` : `Hole ${hud.hole} of ${hud.holes}`}</p>
           <p className="mt-1 text-white text-2xl font-black leading-none">
             Par {hud.par}
             {hud.holeFt != null && <span className="ml-2 text-base font-bold text-gray-400">{hud.holeFt} ft</span>}

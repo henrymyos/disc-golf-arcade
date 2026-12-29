@@ -1,7 +1,7 @@
 import { isProTourSeed, type Mode, type Vec } from "@/lib/discgolf/engine";
 import { GHOST_PREFIX, courseHoleBestKey } from "@/lib/progress";
 
-// ── Resume an interrupted round. A plain solo round (not practice / party /
+// ── Resume an interrupted round. A plain solo round (not practice /
 // online / tournament / challenge) is deterministic from its seed, so the only
 // state worth keeping is the seed, the completed-hole scores, and the bag. On
 // the title screen this offers "Resume" and reconstructs the round exactly. ──

@@ -128,7 +128,6 @@ const loadAuth = () => import("./panels/AuthPanel");
 // The Pro Tour panel counts water holes and island greens, so it waits for the course data too.
 const loadProTourPanel = () => Promise.all([import("./panels/ProTourPanel"), loadProTour()]).then(([m]) => m);
 const ChallengePanel = dynamic(() => loadOnline().then((m) => m.ChallengePanel), { ssr: false });
-const PartyPanel = dynamic(() => loadOnline().then((m) => m.PartyPanel), { ssr: false });
 const LobbyPanel = dynamic(() => loadOnline().then((m) => m.LobbyPanel), { ssr: false });
 const TournamentPanel = dynamic(() => loadTournament().then((m) => m.TournamentPanel), { ssr: false });
 const CareerSlots = dynamic(() => loadCareer().then((m) => m.CareerSlots), { ssr: false });
@@ -259,9 +258,6 @@ export function DiscGolfGame() {
   const tournamentPlayRef = useRef(false); // current round is a tournament round
   const [finalTournament, setFinalTournament] = useState(false);
   const [tournLiveView, setTournLiveView] = useState<{ rows: TournLiveRow[]; thru: number } | null>(null);
-  const [partyOpen, setPartyOpen] = useState(false);
-  const [partyView, setPartyView] = useState<{ names: string[]; holeScores: (number | null)[]; totals: number[] } | null>(null);
-  const [finalParty, setFinalParty] = useState<{ names: string[]; totals: number[] } | null>(null);
 
   // ── Career mode (persisted locally + synced to the cloud when signed in) ──
   const [careerOpen, setCareerOpen] = useState(false);
@@ -935,7 +931,7 @@ export function DiscGolfGame() {
   // Snapshot / clear the resumable solo round. The Daily is one-and-done: exit it and
   // you start over, so it is never snapshotted. Rounds that aren't kept leave the kept one alone.
   const keepsRound = useCallback((g: GameState) =>
-    !(g.replay || g.mode === "daily" || g.mode === "ranked" || g.practice || g.party || g.online || g.career || tournamentPlayRef.current || challengePlayRef.current || careerPlayRef.current), []);
+    !(g.replay || g.mode === "daily" || g.mode === "ranked" || g.practice || g.online || g.career || tournamentPlayRef.current || challengePlayRef.current || careerPlayRef.current), []);
   const persistResume = useCallback((g: GameState) => {
     if (!keepsRound(g)) return;
     const scores = g.scores.slice(0, g.holeIndex + 1).map((n) => n ?? 0);
@@ -1195,7 +1191,6 @@ export function DiscGolfGame() {
     setHud({
       hole: g.holeIndex + 1, par: hole.par, throws: g.throws, holes: g.roundHoles.length,
       practiceHole: g.practice ? g.practiceHole : undefined,
-      player: g.party ? g.party.names[g.party.current] : undefined,
       scores: g.roundHoles.map((_, i) => (typeof g.scores[i] === "number" ? g.scores[i] : null)),
       pars: g.roundHoles.map((h) => h.par),
       // For the desktop side column (same numbers the canvas HUD draws).
@@ -1274,7 +1269,6 @@ export function DiscGolfGame() {
     setIsNewBest(false);
     setNewAchievements([]);
     setHoleBestNote(null);
-    setPartyView(null);
     setOnlineView(null);
     setSettingsOpen(false);
     setScreen("playing");
@@ -1366,7 +1360,6 @@ export function DiscGolfGame() {
     setIsNewBest(false);
     setNewAchievements([]);
     setHoleBestNote(null);
-    setPartyView(null);
     setOnlineView(null);
     setTournLiveView(null); // clear any prior round's live board until the first hole completes
     setSettingsOpen(false);
@@ -1426,7 +1419,6 @@ export function DiscGolfGame() {
     setIsNewBest(false);
     setNewAchievements([]);
     setHoleBestNote(null);
-    setPartyView(null);
     setOnlineView(null);
     setCareerOpen(false);
     setScreen("playing");
@@ -1491,7 +1483,6 @@ export function DiscGolfGame() {
     setIsNewBest(false);
     setNewAchievements([]);
     setHoleBestNote(null);
-    setPartyView(null);
     setOnlineView(null);
     setSettingsOpen(false);
     setScreen("playing");
@@ -1529,7 +1520,6 @@ export function DiscGolfGame() {
     setIsNewBest(false);
     setNewAchievements([]);
     setHoleBestNote(null);
-    setPartyView(null);
     setOnlineView(null);
     setSettingsOpen(false);
     setScreen("playing");
@@ -1578,7 +1568,7 @@ export function DiscGolfGame() {
     ghostRef.current = null;
     careerFieldRef.current = null;
     setMiniResult(null);
-    setPartyView(null); setOnlineView(null); setSettingsOpen(false);
+    setOnlineView(null); setSettingsOpen(false);
     setScreen("playing");
     syncHud();
   }, [muted, musicVolume, syncHud, equipForMini]);
@@ -1617,43 +1607,6 @@ export function DiscGolfGame() {
     return () => { active = false; };
   }, [miniResult, runMiniPost]);
   /* eslint-enable react-hooks/set-state-in-effect */
-
-  // Hot-seat pass-and-play: 2-4 players take turns playing each hole on one
-  // device. Nothing counts toward records — it's bragging rights only.
-  const startParty = useCallback((m: Mode, names: string[]) => {
-    modeRef.current = m;
-    if (!audioRef.current) {
-      audioRef.current = new AudioEngine();
-      audioRef.current.setMusicVolume(musicVolume);
-    }
-    audioRef.current.resume();
-    audioRef.current.setMuted(muted);
-    audioRef.current.startMusic();
-    challengePlayRef.current = false;
-    tournamentPlayRef.current = false;
-    const seed = m === "daily" ? dailySeed() : (Math.random() * 1e9) | 0;
-    const roundHoles = buildRound(seed, m);
-    const discIndex = validDiscIndex(discIndexRef.current, bagRef.current);
-    discIndexRef.current = discIndex;
-    setDiscIndex(discIndex);
-    stateRef.current = {
-      holeIndex: 0, scores: [], discIndex, roundPaths: [], roundDiscs: [],
-      mode: m, skill: IDENTITY_MODS, seed, roundHoles, practice: true,
-      party: { names, current: 0, scores: names.map(() => Array(roundHoles.length).fill(null)) },
-      ...freshHole(roundHoles[0]),
-    };
-    ghostRef.current = null;
-    setSaved(false); setPostStatus(null);
-    setSaveErr(null);
-    setIsNewBest(false);
-    setNewAchievements([]);
-    setHoleBestNote(null);
-    setPartyView(null);
-    setOnlineView(null);
-    setSettingsOpen(false);
-    setScreen("playing");
-    syncHud();
-  }, [muted, musicVolume, syncHud]);
 
   // ── Online Friendly Challenge controller ──
   // Begin an online round (host on Start, everyone else on the "start"
@@ -1698,7 +1651,6 @@ export function DiscGolfGame() {
     setIsNewBest(false);
     setNewAchievements([]);
     setHoleBestNote(null);
-    setPartyView(null);
     setOnlineView(null);
     setHub("home");
     setScreen("playing");
@@ -2111,7 +2063,7 @@ export function DiscGolfGame() {
     const g = stateRef.current;
     const kept = !!g && keepsRound(g); // read now: the flags it checks are cleared below
     // Every solo round can be watched back (and shared) from the results screen.
-    if (g && !g.practice && !g.party && !g.online && !g.mini && !g.replay && scores.length === g.roundHoles.length) {
+    if (g && !g.practice && !g.online && !g.mini && !g.replay && scores.length === g.roundHoles.length) {
       setLastReplay(buildReplay({
         mode: g.mode, seed: g.seed, scale: g.lenScale, name: profileRef.current.name || "A friend",
         label: g.career?.eventName, scores, pars: g.roundHoles.map((h) => h.par),
@@ -2126,7 +2078,7 @@ export function DiscGolfGame() {
     setCoinReward(0);
     setMasteryResult(null);
     setRankedResult(null);
-    // Off before the results: a resumed, practice, party or online round started next would show this round's field.
+    // Off before the results: a resumed, practice or online round started next would show this round's field.
     rankedPlayRef.current = false;
     // A played Career event: record the result against the career and pop back
     // to the hub instead of the normal results / leaderboard flow.
@@ -2173,10 +2125,9 @@ export function DiscGolfGame() {
     setFinalMode(mode);
     setFinalRankedField(rankedFieldRef.current);
     setFinalPracticeHole(g?.practice ? g?.practiceHole ?? null : null);
-    setFinalParty(g?.party ? { names: g.party.names, totals: g.party.scores.map((sc) => sc.reduce<number>((a, b) => a + (b ?? 0), 0)) } : null);
     setFinalOnline(online);
     // Disc golf stats need one player's own throws: not for pass-and-play, online or minis.
-    const stats = g && !g.party && !g.online && !g.mini && !g.replay
+    const stats = g && !g.online && !g.mini && !g.replay
       ? roundStats(padHoles([...g.roundPaths, g.shotPaths], g.roundHoles.length), g.roundHoles, scores)
       : null;
     setFinalStats(stats);
@@ -2241,7 +2192,7 @@ export function DiscGolfGame() {
       track("round_finish", { mode });
       if (rounds === 1) track("first_round_finish", { mode });
 
-      // Disc Mastery: each throw's disc earns points (solo rounds; party play doesn't count).
+      // Disc Mastery: each throw's disc earns points (solo rounds).
       if (g && countsForMastery(g)) {
         const n = g.roundHoles.length;
         const res = applyMastery(readMastery(), roundMastery(padHoles([...g.roundPaths, g.shotPaths], n), padHoles([...g.roundDiscs, g.shotDiscs], n), g.roundHoles, scores));
@@ -2377,7 +2328,7 @@ export function DiscGolfGame() {
     setFinalChallenge(challengePlayRef.current ? challengeRef.current : null);
     setLeaderboard(null);
     // A full solo round on this week's Pro Tour course posts to the Weekly Tour Stop board.
-    const weekly = !practice && !g?.party && mode === "tour" && isProTourSeed(g?.seed) && scores.length === pars.length ? weeklyStopForRound(g?.seed, Date.now()) : null;
+    const weekly = !practice && mode === "tour" && isProTourSeed(g?.seed) && scores.length === pars.length ? weeklyStopForRound(g?.seed, Date.now()) : null;
     setFinalWeekly(weekly);
     // Tour Passport: a stamp (or more stars, or gold for an in-week Weekly Tour
     // Stop) and any milestone it unlocks, in one results line.
@@ -2475,7 +2426,6 @@ export function DiscGolfGame() {
     g.roundPaths.push(g.shotPaths);
     g.roundDiscs.push(g.shotDiscs);
     g.holeIndex += 1;
-    if (g.party) g.party.current = 0;
     Object.assign(g, freshHole(g.roundHoles[g.holeIndex]));
     g.discIndex = discIndexRef.current;
     setScreen("playing");
@@ -2489,7 +2439,7 @@ export function DiscGolfGame() {
     if (!g) return;
     if (g.replay) { startReplay(g.replay.data, replayView?.fromResults ?? false); return; }
     audioRef.current?.resume();
-    if (!g.party && g.holeIndex + g.scores.length > 0) { // a stray tap shouldn't cost the holes played
+    if (g.holeIndex + g.scores.length > 0) { // a stray tap shouldn't cost the holes played
       const from = screenRef.current;
       setUndo({ text: "Round restarted", on: "playing", run: () => { stateRef.current = g; setPauseMenu(null); setScreen(from); syncHud(); } });
     }
@@ -2500,11 +2450,9 @@ export function DiscGolfGame() {
       roundPaths: [], roundDiscs: [],
       momentum: 1, // fresh round → neutral momentum
       discIndex: validDiscIndex(discIndexRef.current, activeBagRef.current),
-      party: g.party ? { names: g.party.names, current: 0, scores: g.party.names.map(() => Array(g.roundHoles.length).fill(null)) } : undefined,
       ...freshHole(g.roundHoles[0]),
     };
     ghostRef.current = g.online || g.practice ? null : ghostRef.current;
-    setPartyView(null);
     setOnlineView(null);
     setPauseMenu(null);
     setScreen("playing");
@@ -2517,7 +2465,7 @@ export function DiscGolfGame() {
     const g = stateRef.current;
     if (g?.online) leaveLobby();
     // Leaving a round takes one tap, and only some rounds are kept for later: offer the way back.
-    if (g && !g.online && !g.practice && !g.party && !g.mini && !careerPlayRef.current && g.holeIndex + g.scores.length + g.throws > 0) {
+    if (g && !g.online && !g.practice && !g.mini && !careerPlayRef.current && g.holeIndex + g.scores.length + g.throws > 0) {
       const from = screenRef.current, ranked = rankedPlayRef.current, event = tournamentPlayRef.current ? tournamentRef.current : null;
       setUndo({ text: "Left the round", on: "title", run: () => {
         topClose()?.click(); // a menu opened in the meantime
@@ -2647,12 +2595,12 @@ export function DiscGolfGame() {
   // (skips practice / pass-&-play / online matches, and a pending or skipped ask).
   useEffect(() => {
     if (screen !== "gameComplete") return;
-    if (finalPracticeHole != null || finalParty || finalOnline) return;
+    if (finalPracticeHole != null || finalOnline) return;
     if (finalMode === "tour" && isProTourSeed(finalSeed) && !finalWeekly) return; // the real 2026 courses only have the weekly board
     if (saved || saving || postStatus || saveErr) return; // after an error only "Retry save" tries again, or this would post in a loop
     // eslint-disable-next-line react-hooks/set-state-in-effect -- genuine effect: posts to the leaderboard once the results screen is committed
     void saveScore();
-  }, [screen, finalPracticeHole, finalParty, finalOnline, finalMode, finalSeed, finalWeekly, saved, saving, postStatus, saveErr, saveScore]);
+  }, [screen, finalPracticeHole, finalOnline, finalMode, finalSeed, finalWeekly, saved, saving, postStatus, saveErr, saveScore]);
 
   // The guest answered the name prompt: remember it and carry on posting.
   const answerNamePrompt = useCallback((c: BoardChoice) => {
@@ -2688,7 +2636,7 @@ export function DiscGolfGame() {
     const dailyDate = isDaily ? dailyDateLabel(finalSeed) : null;
     const kicker = finalPracticeHole != null ? "Practice" : finalWeekly ? `Weekly Tour Stop · ${finalWeekly.name}` : dailyDate ? `Daily Challenge · ${dailyDate}` : card.stop ?? (finalMode === "ranked" ? "Ranked" : "Round");
     // A challenge link when the round is replayable as-is (fixed courses, the Daily, tour courses at full length), else just the app.
-    const canLink = finalPracticeHole == null && !finalParty
+    const canLink = finalPracticeHole == null
       && (finalMode === "course" || finalMode === "winthrop" || finalMode === "olympus" || finalMode === "daily" || (finalMode === "tour" && isChallengeTourSeed(finalSeed)));
     const link = `${location.origin}${location.pathname}${canLink ? `?ch=${challengeParam(finalMode, finalSeed, total, name)}` : ""}`;
     const text = shareText(card, {
@@ -2735,7 +2683,7 @@ export function DiscGolfGame() {
       }
     } catch { /* ignore */ }
     flash("Sharing isn't available here");
-  }, [finalTotal, finalPars, finalMode, finalSeed, finalPracticeHole, finalParty, finalDailyStars, finalChallenge, keptDays, streakState.frozenDays, scorecard, profile.name, lastReplay, finalWeekly, saved, postedAs, leaderboard]);
+  }, [finalTotal, finalPars, finalMode, finalSeed, finalPracticeHole, finalDailyStars, finalChallenge, keptDays, streakState.frozenDays, scorecard, profile.name, lastReplay, finalWeekly, saved, postedAs, leaderboard]);
 
   // When a hole finishes, record/show the best-ever strokes for that hole.
   // Only for premade courses (Glendoveer, Winthrop, Olympus, tour venues) — the
@@ -3190,23 +3138,6 @@ export function DiscGolfGame() {
             setTournLiveView({ rows, thru: g.holeIndex + 1 });
           } else {
             setTournLiveView(null);
-          }
-          if (g.party) {
-            g.party.scores[g.party.current][g.holeIndex] = g.throws;
-            if (g.party.current < g.party.names.length - 1) {
-              // Pass the device: same hole resets (fly-over intro re-runs) for
-              // the next player.
-              g.party.current += 1;
-              Object.assign(g, freshHole(g.roundHoles[g.holeIndex]));
-              g.discIndex = discIndexRef.current;
-              syncHud();
-              return;
-            }
-            setPartyView({
-              names: g.party.names,
-              holeScores: g.party.scores.map((sc) => sc[g.holeIndex]),
-              totals: g.party.scores.map((sc) => sc.reduce<number>((a, b) => a + (b ?? 0), 0)),
-            });
           }
           setScreen("holeComplete");
           syncHud();
@@ -3878,8 +3809,7 @@ export function DiscGolfGame() {
           if (g.mini.lastPts != null) hudItem("LAST", `+${g.mini.lastPts}`, g.mini.lastPts >= 80 ? "#36D7B7" : g.mini.lastPts > 0 ? "#cbd5e1" : "#e08a3b");
         }
       } else {
-        if (g.party) hudItem("UP", g.party.names[g.party.current].slice(0, 8), "#f5d24a");
-        hudItem("HOLE", g.party ? `${g.holeIndex + 1}/${g.roundHoles.length}` : g.practice ? `P${g.practiceHole}` : `${g.holeIndex + 1}/${g.roundHoles.length}`, "#ffffff");
+        hudItem("HOLE", g.practice ? `P${g.practiceHole}` : `${g.holeIndex + 1}/${g.roundHoles.length}`, "#ffffff");
         hudItem("PAR", `${hole.par}`, "#ffffff");
         hudItem("PIN", `${g.phase === "holed" ? 0 : pxToFeet(distBetween(g.rest, hole.basket))}ft`, "#9cc4e8");
         hudItem("THR", `${g.throws}`, "#ffffff");
@@ -3938,9 +3868,7 @@ export function DiscGolfGame() {
         ctx.fillStyle = "#fff";
         ctx.font = "10px monospace";
         ctx.fillText(
-          g.party
-            ? `${g.party.names[g.party.current].toUpperCase().slice(0, 12)}  ·  HOLE ${g.holeIndex + 1}  ·  PAR ${hole.par}`
-            : `HOLE ${g.practiceHole ?? g.holeIndex + 1}  ·  PAR ${hole.par}${g.practice ? "  ·  PRACTICE" : ""}`,
+          `HOLE ${g.practiceHole ?? g.holeIndex + 1}  ·  PAR ${hole.par}${g.practice ? "  ·  PRACTICE" : ""}`,
           W / 2, H / 2 - (venue ? 2 : 6),
         );
         if (hole.elevZones?.length) {
@@ -4541,25 +4469,7 @@ export function DiscGolfGame() {
             </Overlay>
           );
         })()}
-        {screen === "holeComplete" && partyView && (
-          <Overlay onTap={nextHole}>
-            <p className="text-gray-400 text-[11px] font-semibold uppercase tracking-[0.15em]">Hole {hud.hole} complete</p>
-            <div className="w-full max-w-[240px] space-y-1 pt-1">
-              {partyView.names.map((n, i) => {
-                const sc = partyView.holeScores[i];
-                const lead = Math.min(...partyView.totals);
-                return (
-                  <div key={n} className="flex items-center justify-between bg-white/5 rounded-lg px-3 py-1.5 text-sm">
-                    <span className="text-white font-semibold truncate">{partyView.totals[i] === lead ? "👑 " : ""}{n}</span>
-                    <span className="text-gray-300 font-mono">{sc != null ? scoreLabel(sc, hud.par).name : "–"} · {partyView.totals[i]}</span>
-                  </div>
-                );
-              })}
-            </div>
-            <p className="text-white/70 text-xs pt-1">tap anywhere to continue</p>
-          </Overlay>
-        )}
-        {screen === "holeComplete" && !partyView && !onlineView && (() => {
+        {screen === "holeComplete" && !onlineView && (() => {
           const sl = scoreLabel(hud.throws, hud.par);
           const tone =
             sl.tone === "great" ? "text-[#f5d24a]" :
@@ -4684,13 +4594,6 @@ export function DiscGolfGame() {
         {statsOpen && <StatsPanel onClose={() => setStatsOpen(false)} />}
 
         {boardsOpen && <LeaderboardPanel initial={boardsOpen === true ? undefined : boardsOpen} onClose={() => setBoardsOpen(false)} />}
-
-        {partyOpen && (
-          <PartyPanel
-            onClose={() => setPartyOpen(false)}
-            onStart={(m, names) => { setPartyOpen(false); startParty(m, names); }}
-          />
-        )}
 
 
         {/* Lobby (shown on the title screen until the host starts) */}
@@ -5105,12 +5008,12 @@ export function DiscGolfGame() {
                         : `${finalMode === "winthrop" ? "Winthrop Lake" : finalMode === "olympus" ? "Olympus" : "Glendoveer East"} · 18 holes · par ${finalParTotal}`}
               </p>
               <h2 className="text-white font-black text-2xl mt-0.5">
-                {finalParty || finalOnline ? "Match complete!" : finalPracticeHole != null ? "Practice complete!" : finalIsDaily ? "Daily Challenge complete!" : "Round complete!"}
+                {finalOnline ? "Match complete!" : finalPracticeHole != null ? "Practice complete!" : finalIsDaily ? "Daily Challenge complete!" : "Round complete!"}
               </h2>
               {/* Personal headline only for solo rounds — in Pass & Play / online
                   the standings tables below are the real result (finalTotal is
                   just one player's card). */}
-              {!finalParty && !finalOnline && (<>
+              {!finalOnline && (<>
                 <p className="text-[#36D7B7] font-bold text-lg mt-1">
                   {finalTotal} throws · {finalIsProTour && finalPracticeHole == null ? `${overStr(finalOver)} vs real par ${finalParTotal}` : finalOver === 0 ? "Even par" : overStr(finalOver)}
                   {isNewBest && <span className="ml-2 text-[#f5d24a]">★ New best!</span>}
@@ -5149,9 +5052,9 @@ export function DiscGolfGame() {
                 </button>
               )}
               {cardMsg && <p role="status" className="text-[#36D7B7] text-[11px] lg:text-xs mt-1">{cardMsg}</p>}
-              {!finalParty && !finalOnline && (<>
+              {!finalOnline && (<>
                 {/* Tip-jar nudge: finished Daily or 18-hole rounds only (lib/support.ts nudgeEligible). */}
-                {nudgeEligible({ practice: finalPracticeHole != null, proTour: finalIsProTour, multiplayer: !!finalParty || finalOnline, daily: finalIsDaily, holes: finalPars.length }) && (
+                {nudgeEligible({ practice: finalPracticeHole != null, proTour: finalIsProTour, multiplayer: finalOnline, daily: finalIsDaily, holes: finalPars.length }) && (
                   <div className="mt-2.5"><SupportNudge /></div>
                 )}
                 {/* Daily stars — the day's three to-par goals, lit as earned. */}
@@ -5241,23 +5144,6 @@ export function DiscGolfGame() {
               })()}
             </div>
 
-            {/* Pass-and-play standings */}
-            {finalParty && (
-              <div className="bg-[#1a1d23] border border-white/5 rounded-2xl overflow-hidden">
-                {finalParty.names
-                  .map((n, i) => ({ n, t: finalParty.totals[i] }))
-                  .sort((a, b) => a.t - b.t)
-                  .map((row, i) => (
-                    <div key={row.n} className={`flex items-center gap-3 px-4 py-2.5 text-sm ${i ? "border-t border-white/5" : ""}`}>
-                      <span className="text-gray-400 font-mono w-5">{i + 1}</span>
-                      <span className="text-white font-semibold flex-1 truncate">{i === 0 ? "🏆 " : ""}{row.n}</span>
-                      <span className="text-gray-400 font-mono">{overStr(row.t - finalParTotal)}</span>
-                      <span className="text-white font-mono font-bold w-8 text-right">{row.t}</span>
-                    </div>
-                  ))}
-              </div>
-            )}
-
             {/* Online Friendly Challenge standings (live — updates as friends finish) */}
             {finalOnline && (() => {
               const holeCount = finalPars.length;
@@ -5283,10 +5169,7 @@ export function DiscGolfGame() {
               );
             })()}
 
-            {/* Scorecard — one row per nine. Skipped for Pass & Play, where
-                `scorecard` is only the last player's card (the standings table
-                above is the real result). */}
-            {!finalParty && (
+            {/* Scorecard — one row per nine. */}
             <div className="bg-[#1a1d23] border border-white/5 rounded-2xl p-3 space-y-3">
               {/* One continuous 1–18 card (front nine / back nine rows so it fits on a
                   phone) — no Out/In split totals, just the holes and one grand total. */}
@@ -5333,7 +5216,6 @@ export function DiscGolfGame() {
                 <span className="font-mono">{finalTotal} · par {finalParTotal}</span>
               </div>
             </div>
-            )}
 
             </div>
             <div className="space-y-3">
@@ -5363,10 +5245,10 @@ export function DiscGolfGame() {
             {/* Save + per-course leaderboard (the daily board resets each day);
                 practice rounds skip all of it. */}
             {/* Real 2026 Pro Tour courses have no leaderboards in v1 (Henry's call). */}
-            {finalPracticeHole == null && !finalParty && !finalOnline && finalIsProTour && !finalWeekly && (
+            {finalPracticeHole == null && !finalOnline && finalIsProTour && !finalWeekly && (
               <p className="text-center text-gray-500 text-xs">This course has a leaderboard in the weeks it&apos;s the Weekly Tour Stop. Your best is saved on this device.</p>
             )}
-            {finalPracticeHole == null && !finalParty && !finalOnline && (!finalIsProTour || finalWeekly) && (<>
+            {finalPracticeHole == null && !finalOnline && (!finalIsProTour || finalWeekly) && (<>
             {saved ? (
               <p className="text-center text-[#36D7B7] text-sm font-semibold">Saved to the leaderboard as {postedAs ?? myBoardName} ✓</p>
             ) : postStatus === "skipped" ? (

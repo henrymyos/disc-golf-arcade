@@ -119,7 +119,7 @@ export function masteryProgress(points: number): { tier: number; next: MasteryTi
 }
 
 // Which finished rounds earn mastery: solo counting rounds only. Hole Practice,
-// pass-and-play, online, mini-games and replays add nothing.
-export function countsForMastery(r: { practice?: boolean; party?: unknown; online?: boolean; mini?: unknown; replay?: unknown }): boolean {
-  return !r.practice && !r.party && !r.online && !r.mini && !r.replay;
+// online, mini-games and replays add nothing.
+export function countsForMastery(r: { practice?: boolean; online?: boolean; mini?: unknown; replay?: unknown }): boolean {
+  return !r.practice && !r.online && !r.mini && !r.replay;
 }
