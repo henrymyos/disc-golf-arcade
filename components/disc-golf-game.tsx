@@ -2745,7 +2745,9 @@ export function DiscGolfGame() {
         if (e.key === " " && !e.isTrusted && at >= 0) items[at].click();
         return;
       }
-      const inRound = screenRef.current === "playing" || screenRef.current === "holeComplete";
+      // One Shot's result card (the only mini that waits "holed") is a menu too, not play.
+      const shotCard = stateRef.current?.mini && stateRef.current.phase === "holed";
+      const inRound = (screenRef.current === "playing" && !shotCard) || screenRef.current === "holeComplete";
       // Menus (title hub, panels, results) by pad: the stick / d-pad moves focus between the
       // top layer's buttons, A presses the focused one, B closes the panel. Esc closes it
       // from a keyboard too (below); keyboard arrows stay native so menus still scroll.

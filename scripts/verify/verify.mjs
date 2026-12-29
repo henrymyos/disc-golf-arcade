@@ -803,21 +803,24 @@ groups.oneshot = async size => {
   check(await waitText(p, "ft from the pin").then(() => true, () => false), "one shot: a miss shows the distance");
   check((await saved()).stars === 0, "one shot: a miss earns nothing");
   check(await p.evaluate(() => document.activeElement?.textContent) === "↻ Retry", "one shot: Retry is ready after a miss");
-  await clickText(p, "Retry$");
-  if (!check(await nextState(p).catch(() => "timeout") === "aim", "one shot: Retry throws again")) return p;
+  await p.keyboard.press("Enter");
+  if (!check(await nextState(p, 5_000).catch(() => "timeout") === "aim", "one shot: Enter presses Retry")) return p;
   await planAndThrow(p);
   check(await waitText(p, "In the basket|ft from the pin").then(() => true, () => false), "one shot: a good throw shows its card");
   await p.screenshot({ path: path.join(OUT, `${size.width}-oneshot-result.png`) });
   const after = await saved();
   check(after.stars === 3 && after.coins === before.coins + 30, `one shot: 3 stars saved and paid (${JSON.stringify(after)})`);
-  await clickText(p, "Retry$"); await nextState(p); await planAndThrow(p);
+  // A pad's stick and A button arrive as untrusted keys: left from Next to Retry, then press it.
+  await p.evaluate(() => { for (const key of ["ArrowLeft", " "]) window.dispatchEvent(new KeyboardEvent("keydown", { key, cancelable: true })); });
+  if (!check(await nextState(p, 5_000).catch(() => "timeout") === "aim", "one shot: a pad presses Retry")) return p;
+  await planAndThrow(p);
   await waitText(p, "In the basket|ft from the pin");
   check((await saved()).coins === after.coins, "one shot: the same stars don't pay twice");
   await clickText(p, "^Next$"); await nextState(p);
   await p.screenshot({ path: path.join(OUT, `${size.width}-oneshot-aim.png`) });
   check(await waitText(p, "^The gap").then(() => true, () => false), "one shot: Next opens the second shot");
   await p.evaluate(() => window.__dga.throw(Math.PI / 2, 0.4));
-  await waitText(p, "ft from the pin"); await clickText(p, "^All shots$");
+  await waitText(p, "ft from the pin"); await p.keyboard.press("Escape");
   check(await waitText(p, "^3/60 ★").then(() => true, () => false), "one shot: the list shows the stars");
   await p.screenshot({ path: path.join(OUT, `${size.width}-oneshot-list.png`) });
   return p;
