@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import { readShotStars } from "@/lib/progress";
-import { SHOTS, STAR_RINGS } from "@/lib/discgolf/shots";
-import { pxToFeet } from "@/lib/discgolf/engine";
+import { SHOTS, STAR_RINGS, totalShotStars } from "@/lib/discgolf/shots";
+import { pxToFeet, type Achievement } from "@/lib/discgolf/engine";
 import { btn, Coin, titleCardSm } from "./ui";
 
-export type ShotResult = { stars: number; ft: number; wet: boolean; coins: number };
+export type ShotResult = { stars: number; ft: number; wet: boolean; coins: number; badges: Achievement[] };
 
 function Stars({ n, className = "" }: { n: number; className?: string }) {
   return (
@@ -19,12 +19,11 @@ function Stars({ n, className = "" }: { n: number; className?: string }) {
 // The 20 shots with their best stars. Every shot is open from the start.
 export function OneShotPicker({ onBack, onPick }: { onBack: () => void; onPick: (index: number) => void }) {
   const [stars] = useState(readShotStars);
-  const total = SHOTS.reduce((s, { id }) => s + (stars[id] ?? 0), 0);
   return (
     <div className="w-full flex flex-col gap-2 text-left">
       <div className="flex items-center justify-between">
         <button type="button" onClick={onBack} className={`${titleCardSm} !flex-none self-start px-3`}>‹ Back</button>
-        <p className="text-[#f5d24a] font-mono font-bold text-sm">{total}/{SHOTS.length * 3} ★</p>
+        <p className="text-[#f5d24a] font-mono font-bold text-sm">{totalShotStars(stars)}/{SHOTS.length * 3} ★</p>
       </div>
       <p className="text-gray-400 text-[11px]">One throw per try. Land within {pxToFeet(STAR_RINGS[0])} ft of the pin for 3 stars.</p>
       <div className="grid grid-cols-2 gap-1.5">
@@ -42,7 +41,7 @@ export function OneShotPicker({ onBack, onPick }: { onBack: () => void; onPick: 
 
 // Sits at the bottom of the board, so the flight and the rings stay in view.
 export function ShotResultCard({ index, result, onRetry, onNext, onList }: { index: number; result: ShotResult; onRetry: () => void; onNext: () => void; onList: () => void }) {
-  const { stars, ft, wet, coins } = result;
+  const { stars, ft, wet, coins, badges } = result;
   const more = index + 1 < SHOTS.length;
   const next = stars > 0 && more; // a shot you got points to the next one; a miss points to another try
   const plain = "min-h-11 rounded-lg bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white text-sm font-bold transition";
@@ -55,6 +54,9 @@ export function ShotResultCard({ index, result, onRetry, onNext, onList }: { ind
           {coins > 0 && <span className="text-[#f5d24a]"> · +{coins} <Coin /></span>}
         </p>
         {stars === 0 && <p className="text-gray-400 text-xs mt-0.5">{SHOTS[index].hint}</p>}
+        {badges.map((b) => (
+          <p key={b.id} className="text-[#f5d24a] text-xs font-bold mt-1">{b.emoji} Badge: {b.name} · +{b.coins} <Coin /></p>
+        ))}
         <div className="grid grid-cols-3 gap-2 mt-2.5">
           <button type="button" data-dismiss onClick={onList} className={plain}>All shots</button>
           <button type="button" autoFocus={!next} onClick={onRetry} className={next ? plain : `${btn} !m-0 !p-0`}>↻ Retry</button>

@@ -65,7 +65,7 @@ import { themeInk, treeStyleFor, drawBasket, drawTree, drawTrail, drawWeather, d
 import { Coin, hubCard, titleCardSm, GoalStar, Overlay, btn, ordinal, boardNote, type BoardRows } from "./panels/ui";
 import { HolePracticePicker } from "./panels/HolePracticePicker";
 import { OneShotPicker, ShotResultCard, type ShotResult } from "./panels/OneShotPanels";
-import { SHOTS, STAR_RINGS, COINS_PER_STAR, shotStars } from "@/lib/discgolf/shots";
+import { SHOTS, STAR_RINGS, COINS_PER_STAR, shotStars, shotBadges, totalShotStars } from "@/lib/discgolf/shots";
 import { TutorialPanel } from "./panels/TutorialPanel";
 import { TutorialCoach } from "./play/TutorialCoach";
 import { TUTORIAL_SEEN_KEY, TUTORIAL_STEPS, hasAuthSession, shouldAutoStartTutorial, tutorialHole, type TutorialTarget } from "@/lib/discgolf/tutorial";
@@ -490,6 +490,7 @@ export function DiscGolfGame() {
   const holeBestRef = useRef<(number | null)[]>(Array(18).fill(null));
   const [holeBestNote, setHoleBestNote] = useState<{ best: number; isNew: boolean } | null>(null);
   const [unlocked, setUnlocked] = useState<string[]>([]);
+  const [shotTotal, setShotTotal] = useState(0); // One Shot stars in all
   const unlockedRef = useRef<string[]>([]);
   const [newAchievements, setNewAchievements] = useState<Achievement[]>([]);
   const [roundsPlayed, setRoundsPlayed] = useState(0);
@@ -826,6 +827,7 @@ export function DiscGolfGame() {
       holeBestRef.current = Array(18).fill(null).map((_, i) => (Array.isArray(hb) && typeof hb[i] === "number" ? hb[i] : null));
       const ach = JSON.parse(localStorage.getItem(ACH_KEY) || "[]");
       if (Array.isArray(ach)) { unlockedRef.current = ach; setUnlocked(ach); }
+      setShotTotal(totalShotStars(readShotStars()));
       const hist = JSON.parse(localStorage.getItem(HIST_KEY) || "[]");
       if (Array.isArray(hist)) {
         const rounds = Math.max(hist.length, readLifetime()?.rounds ?? 0); // all-time: history keeps only the last 100
@@ -1576,16 +1578,31 @@ export function DiscGolfGame() {
     syncHud();
   }, [muted, musicVolume, syncHud, equipForMini]);
 
+  // Save the badges in `ids` that aren't earned yet, pay their one-time coins, and return them.
+  const unlockBadges = useCallback((ids: string[]): Achievement[] => {
+    const fresh = ACHIEVEMENTS.filter((a) => ids.includes(a.id) && !unlockedRef.current.includes(a.id));
+    if (!fresh.length) return fresh;
+    const all = [...unlockedRef.current, ...fresh.map((a) => a.id)];
+    unlockedRef.current = all;
+    setUnlocked(all);
+    try { localStorage.setItem(ACH_KEY, JSON.stringify(all)); } catch { /* ignore */ }
+    addCoins(achievementReward(fresh.map((a) => a.id)));
+    return fresh;
+  }, [addCoins]);
+
   // One Shot: keep the best stars; each new star pays once.
   const finishShot = useCallback((index: number, stars: number, ft: number, wet: boolean) => {
     const saved = readShotStars(), { id } = SHOTS[index], gained = Math.max(0, stars - (saved[id] ?? 0));
+    const best = { ...saved, [id]: (saved[id] ?? 0) + gained };
     if (gained) {
-      try { localStorage.setItem(SHOTSTARS_KEY, JSON.stringify({ ...saved, [id]: stars })); } catch { /* ignore */ }
+      try { localStorage.setItem(SHOTSTARS_KEY, JSON.stringify(best)); } catch { /* ignore */ }
+      setShotTotal(totalShotStars(best));
       addCoins(gained * COINS_PER_STAR);
-      saveProgress();
     }
-    setShotPlay({ index, result: { stars, ft, wet, coins: gained * COINS_PER_STAR } });
-  }, [addCoins, saveProgress]);
+    const badges = unlockBadges(shotBadges(best)); // checked on a miss too: stars from before the badges still count
+    if (gained || badges.length) saveProgress();
+    setShotPlay({ index, result: { stars, ft, wet, coins: gained * COINS_PER_STAR, badges } });
+  }, [addCoins, saveProgress, unlockBadges]);
 
   // When a practice mini ends, post the result to its global board (putts made /
   // accuracy points), then load that board for the results card. Guests are
@@ -2216,15 +2233,7 @@ export function DiscGolfGame() {
         setMasteryResult(res.gains.length ? { gains: res.gains, coins: res.coins } : null);
       }
       const earned = [...earnedAchievements(scores, pars, mode, hist.length), ...masteryAchievements(masteryRef.current)];
-      const fresh = earned.filter((id) => !unlockedRef.current.includes(id));
-      if (fresh.length) {
-        const all = [...unlockedRef.current, ...fresh];
-        unlockedRef.current = all;
-        setUnlocked(all);
-        try { localStorage.setItem(ACH_KEY, JSON.stringify(all)); } catch { /* ignore */ }
-        addCoins(achievementReward(fresh)); // one-time coin bounty per new achievement
-      }
-      setNewAchievements(fresh.map((id) => ACHIEVEMENTS.find((a) => a.id === id)!).filter(Boolean));
+      setNewAchievements(unlockBadges(earned));
     } else {
       setNewAchievements([]);
     }
@@ -2319,13 +2328,9 @@ export function DiscGolfGame() {
             setTournBests(map);
           }
           // "natty" — win the Winthrop Lake Classic specifically.
-          if (place === 1 && def.id === "Winthrop Lake Classic" && !unlockedRef.current.includes("natty")) {
-            const all = [...unlockedRef.current, "natty"];
-            unlockedRef.current = all;
-            setUnlocked(all);
-            try { localStorage.setItem(ACH_KEY, JSON.stringify(all)); } catch { /* ignore */ }
-            addCoins(achievementReward(["natty"]));
-            setNewAchievements((prev) => [...prev, ACHIEVEMENTS.find((a) => a.id === "natty")!]);
+          if (place === 1 && def.id === "Winthrop Lake Classic") {
+            const won = unlockBadges(["natty"]);
+            setNewAchievements((prev) => [...prev, ...won]);
           }
         }
       }
@@ -2399,7 +2404,7 @@ export function DiscGolfGame() {
       setCoinReward(reward);
       addCoins(reward);
     }
-  }, [saveProgress, saveTournament, keepsRound, clearResume, saveCareer, addCoins, applyAccountLook, grantPassport, saveStreak, grantOwned]);
+  }, [saveProgress, saveTournament, keepsRound, clearResume, saveCareer, addCoins, unlockBadges, applyAccountLook, grantPassport, saveStreak, grantOwned]);
   // Dev-only (verify): end the round now, every hole scored par + delta.
   useEffect(() => {
     const dga = (window as unknown as { __dga?: Record<string, unknown> }).__dga;
@@ -4108,7 +4113,7 @@ export function DiscGolfGame() {
   const goldName = owned.includes("passport:goldname");
   const passportGoal = useMemo(() => ({ stamps: passportT.stamps, next: nextPassportReward(passportT) }), [passportT]);
   const { goal, toast: goalToast } = useNextGoal({
-    roundsPlayed, unlocked, owned, discsOwned, history, todayStars, today, passport: passportGoal, roundSerial,
+    roundsPlayed, unlocked, owned, discsOwned, history, shotStars: shotTotal, todayStars, today, passport: passportGoal, roundSerial,
     onComplete: playGoalSound,
   });
 
@@ -4466,7 +4471,7 @@ export function DiscGolfGame() {
                     <span className="font-black text-lg">Accuracy</span>
                   </button>
                   <button type="button" onClick={() => setHub("oneShot")} className={hubCard}>
-                    <span className="font-black text-lg">One Shot</span>
+                    <span className="font-black text-lg">One Shot <span className="text-[#f5d24a] font-mono text-sm">{shotTotal}/{SHOTS.length * 3} ★</span></span>
                   </button>
                   <button type="button" onClick={() => setHub("holePractice")} className={hubCard}>
                     <span className="font-black text-lg">Hole Practice</span>
@@ -4783,6 +4788,7 @@ export function DiscGolfGame() {
             owned={owned}
             unlocked={unlocked}
             roundsPlayed={roundsPlayed}
+            shotStars={shotTotal}
             bestScore={bestScore}
             winthropBest={winthropBest}
             olympusBest={olympusBest}
