@@ -15,7 +15,6 @@ export type GameState = {
   mode: Mode; // daily challenge vs the full course
   practice?: boolean; // single-hole practice (no bests/history/leaderboard)
   practiceHole?: number; // 1-based hole number being practiced
-  party?: { names: string[]; current: number; scores: (number | null)[][] }; // hot-seat pass-and-play
   online?: boolean; // online Friendly Challenge round (scores synced over Realtime)
   career?: { eventId: string; eventName: string; venue?: string; character?: string; emoji?: string }; // round is a played Career event
   mini?: { kind: "putt" | "target"; station: number; makes: number; best: number; points: number; attempts: number; total: number; lastPts?: number }; // practice mini-game
@@ -108,7 +107,7 @@ export function targetHole(station: number): Hole {
 // What the React side shows about the round in progress (the canvas draws its
 // own HUD). Distances in feet; wind in mph and screen-space angle (radians).
 export type HudInfo = {
-  hole: number; par: number; throws: number; holes: number; player?: string; course?: string;
+  hole: number; par: number; throws: number; holes: number; course?: string;
   practiceHole?: number; // the course's real hole number in a one-hole practice round (hole is always 1 there)
   scores: (number | null)[]; pars: number[];
   pinFt?: number; holeFt?: number; windMph?: number; windAng?: number;

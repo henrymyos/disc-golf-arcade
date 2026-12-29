@@ -7,8 +7,8 @@ import type { LobbyPlayer } from "../game/online";
 import { challengeKey, type CourseInfo } from "../game/courses";
 
 
-// Challenge Friends entry point: choose hot-seat Pass & Play or an online
-// Friendly Challenge, then Create a lobby or Join one with a code.
+// Challenge Friends entry point: Create an online lobby or Join one
+// with a code.
 export function ChallengePanel({ online, onBack, onCreate, onJoin }: {
   online: boolean;
   onBack: () => void;
@@ -127,57 +127,6 @@ export function LobbyPanel({ lobby, players, hostLeft, error, courses, onPickCou
         ) : (
           <p className="text-gray-400 text-sm text-center py-2">Waiting for the host to start…</p>
         )}
-      </div>
-    </div>
-  );
-}
-
-// Pass-and-play setup: pick a course, 2-4 players, optional names.
-export function PartyPanel({ onClose, onStart }: { onClose: () => void; onStart: (m: Mode, names: string[]) => void }) {
-  const [course, setCourse] = useState<Mode>("course");
-  const [count, setCount] = useState(2);
-  const [names, setNames] = useState<string[]>(["", "", "", ""]);
-  const seg = (active: boolean) =>
-    `flex-1 rounded-md px-2 py-2 text-xs font-bold transition ${active ? "bg-[#36D7B7] text-[#0f1117]" : "text-gray-400 hover:text-white"}`;
-  return (
-    <div className="absolute inset-0 z-20 overflow-y-auto bg-[#0f1117]/95 backdrop-blur-sm px-4 pt-[max(env(safe-area-inset-top),1rem)] pb-[max(env(safe-area-inset-bottom),1rem)] flex items-start justify-center rounded-lg">
-      <div className="w-full max-w-xs lg:max-w-md space-y-3 my-auto text-left">
-        <div className="flex items-center justify-between">
-          <h2 className="text-white font-black text-xl">Pass &amp; Play</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="w-11 h-11 -my-2 -mr-3 text-gray-400 hover:text-white text-2xl leading-none">×</button>
-        </div>
-        <p className="text-gray-500 text-[11px]">Take turns on each hole, one phone. Doesn&apos;t count toward records.</p>
-        <div className="flex gap-1 bg-[#1a1d23] border border-white/10 rounded-lg p-1">
-          <button type="button" onClick={() => setCourse("course")} aria-pressed={course === "course"} className={seg(course === "course")}>Glendoveer</button>
-          <button type="button" onClick={() => setCourse("winthrop")} aria-pressed={course === "winthrop"} className={seg(course === "winthrop")}>Winthrop</button>
-          <button type="button" onClick={() => setCourse("olympus")} aria-pressed={course === "olympus"} className={seg(course === "olympus")}>Olympus</button>
-          <button type="button" onClick={() => setCourse("daily")} aria-pressed={course === "daily"} className={seg(course === "daily")}>Daily</button>
-        </div>
-        <div className="flex gap-1 bg-[#1a1d23] border border-white/10 rounded-lg p-1">
-          {[2, 3, 4].map((n) => (
-            <button key={n} type="button" onClick={() => setCount(n)} aria-pressed={count === n} className={seg(count === n)}>{n} players</button>
-          ))}
-        </div>
-        <div className="space-y-1.5">
-          {Array.from({ length: count }, (_, i) => (
-            <input aria-label={`Player ${i + 1} name`}
-              key={i}
-              type="text"
-              value={names[i]}
-              maxLength={12}
-              onChange={(e) => setNames((ns) => ns.map((n, j) => (j === i ? e.target.value : n)))}
-              placeholder={`Player ${i + 1}`}
-              className="w-full bg-[#1a1d23] border border-white/10 rounded-lg px-3 py-2 text-white text-sm placeholder-gray-600 focus:outline-none focus:border-[#36D7B7]"
-            />
-          ))}
-        </div>
-        <button
-          type="button"
-          onClick={() => onStart(course, Array.from({ length: count }, (_, i) => names[i].trim() || `Player ${i + 1}`))}
-          className={`${btn} w-full`}
-        >
-          Tee off
-        </button>
       </div>
     </div>
   );

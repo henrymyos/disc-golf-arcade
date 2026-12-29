@@ -45,9 +45,9 @@ describe("roundMastery", () => {
     expect(roundMastery([[], [shot(200, 0), shot(0, 0)]], [[], ["aviar"]], [B, B], [3, 2])).toEqual({});
   });
 
-  it("only solo counting rounds count: practice, party, online, minis and replays add 0", () => {
+  it("only solo counting rounds count: practice, online, minis and replays add 0", () => {
     expect(countsForMastery({})).toBe(true);
-    for (const r of [{ practice: true }, { party: { names: ["a", "b"] } }, { online: true }, { mini: { kind: "putt" } }, { replay: {} }]) expect(countsForMastery(r)).toBe(false);
+    for (const r of [{ practice: true }, { online: true }, { mini: { kind: "putt" } }, { replay: {} }]) expect(countsForMastery(r)).toBe(false);
   });
 });
 
