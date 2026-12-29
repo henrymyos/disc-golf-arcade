@@ -490,6 +490,7 @@ export function DiscGolfGame() {
   const holeBestRef = useRef<(number | null)[]>(Array(18).fill(null));
   const [holeBestNote, setHoleBestNote] = useState<{ best: number; isNew: boolean } | null>(null);
   const [unlocked, setUnlocked] = useState<string[]>([]);
+  const [shotTotal, setShotTotal] = useState(0); // One Shot stars in all
   const unlockedRef = useRef<string[]>([]);
   const [newAchievements, setNewAchievements] = useState<Achievement[]>([]);
   const [roundsPlayed, setRoundsPlayed] = useState(0);
@@ -826,6 +827,7 @@ export function DiscGolfGame() {
       holeBestRef.current = Array(18).fill(null).map((_, i) => (Array.isArray(hb) && typeof hb[i] === "number" ? hb[i] : null));
       const ach = JSON.parse(localStorage.getItem(ACH_KEY) || "[]");
       if (Array.isArray(ach)) { unlockedRef.current = ach; setUnlocked(ach); }
+      setShotTotal(totalShotStars(readShotStars()));
       const hist = JSON.parse(localStorage.getItem(HIST_KEY) || "[]");
       if (Array.isArray(hist)) {
         const rounds = Math.max(hist.length, readLifetime()?.rounds ?? 0); // all-time: history keeps only the last 100
@@ -1594,6 +1596,7 @@ export function DiscGolfGame() {
     const best = { ...saved, [id]: (saved[id] ?? 0) + gained };
     if (gained) {
       try { localStorage.setItem(SHOTSTARS_KEY, JSON.stringify(best)); } catch { /* ignore */ }
+      setShotTotal(totalShotStars(best));
       addCoins(gained * COINS_PER_STAR);
     }
     const badges = unlockBadges(shotBadges(best)); // checked on a miss too: stars from before the badges still count
@@ -4110,7 +4113,7 @@ export function DiscGolfGame() {
   const goldName = owned.includes("passport:goldname");
   const passportGoal = useMemo(() => ({ stamps: passportT.stamps, next: nextPassportReward(passportT) }), [passportT]);
   const { goal, toast: goalToast } = useNextGoal({
-    roundsPlayed, unlocked, owned, discsOwned, history, todayStars, today, passport: passportGoal, roundSerial,
+    roundsPlayed, unlocked, owned, discsOwned, history, shotStars: shotTotal, todayStars, today, passport: passportGoal, roundSerial,
     onComplete: playGoalSound,
   });
 
@@ -4468,7 +4471,7 @@ export function DiscGolfGame() {
                     <span className="font-black text-lg">Accuracy</span>
                   </button>
                   <button type="button" onClick={() => setHub("oneShot")} className={hubCard}>
-                    <span className="font-black text-lg">One Shot <span className="text-[#f5d24a] font-mono text-sm">{totalShotStars(readShotStars())}/{SHOTS.length * 3} ★</span></span>
+                    <span className="font-black text-lg">One Shot <span className="text-[#f5d24a] font-mono text-sm">{shotTotal}/{SHOTS.length * 3} ★</span></span>
                   </button>
                   <button type="button" onClick={() => setHub("holePractice")} className={hubCard}>
                     <span className="font-black text-lg">Hole Practice</span>
@@ -4785,7 +4788,7 @@ export function DiscGolfGame() {
             owned={owned}
             unlocked={unlocked}
             roundsPlayed={roundsPlayed}
-            shotStars={totalShotStars(readShotStars())}
+            shotStars={shotTotal}
             bestScore={bestScore}
             winthropBest={winthropBest}
             olympusBest={olympusBest}

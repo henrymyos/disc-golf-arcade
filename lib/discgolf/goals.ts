@@ -41,6 +41,7 @@ export type GoalProgress = {
   achievements: string[];      // earned achievement ids
   rounds: GoalRound[];         // recorded full rounds (history)
   roundsPlayed: number;
+  shotStars?: number;          // One Shot stars in all
   todayStars: number;          // 0–3 stars banked on today's Daily
   resetLabel?: string;         // e.g. "resets 10 PM your time"
   passport?: { stamps: number; next: { label: string; need: number } | null }; // Tour Passport (lib/discgolf/passport)
@@ -60,7 +61,7 @@ const relOf = (r: GoalRound) => (r.scores ?? []).map((s, i) => (s != null && r.p
 // Progress (0..1) toward an achievement from what the player has already done.
 // One-off feats (an ace, an eagle, finishing a tour course…) have no partial
 // progress and count as 0.
-export function achievementProgress(id: string, p: Pick<GoalProgress, "rounds" | "roundsPlayed">): { progress: number; detail: string } {
+export function achievementProgress(id: string, p: Pick<GoalProgress, "rounds" | "roundsPlayed" | "shotStars">): { progress: number; detail: string } {
   const rounds = p.rounds.filter((r) => r.scores?.length && r.pars?.length);
   const best = (f: (r: GoalRound) => number) => rounds.reduce((m, r) => Math.max(m, f(r)), 0);
   const count = (n: number, target: number, unit: string) => ({ progress: Math.min(1, n / target), detail: `${Math.min(n, target)}/${target} ${unit}` });
@@ -68,6 +69,8 @@ export function achievementProgress(id: string, p: Pick<GoalProgress, "rounds" |
     case "regular": return count(p.roundsPlayed, 5, "rounds");
     case "veteran": return count(p.roundsPlayed, 25, "rounds");
     case "centurion": return count(p.roundsPlayed, 100, "rounds");
+    case "shots30": return count(p.shotStars ?? 0, 30, "stars in One Shot");
+    case "shots60": return count(p.shotStars ?? 0, 60, "stars in One Shot");
     case "fivebirdies": return count(best((r) => relOf(r).filter((d) => d <= -1).length), 5, "birdies in a round (your best)");
     case "birdiestreak": return count(best((r) => { let run = 0, top = 0; for (const d of relOf(r)) { run = d <= -1 ? run + 1 : 0; top = Math.max(top, run); } return top; }), 3, "birdies in a row (your best)");
     case "hotstart": return count(best((r) => { let n = 0; for (const d of relOf(r).slice(0, 3)) { if (d <= -1) n++; else break; } return n; }), 3, "opening birdies (your best)");

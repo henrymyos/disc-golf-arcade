@@ -64,6 +64,11 @@ describe("nextGoal", () => {
     expect(g.kind).not.toBe("daily");
     expect(g.id).not.toBe("ach-regular");
   });
+  it("names a One Shot badge that is close", () => {
+    const g = nextGoal({ ...base, todayStars: 3, shotStars: 27 })!;
+    expect([g.id, g.detail]).toEqual(["ach-shots30", "27/30 stars in One Shot"]);
+    expect(nextGoal({ ...base, todayStars: 3, shotStars: 45, achievements: ["shots30"] })!.detail).toBe("45/60 stars in One Shot");
+  });
   it("goalComplete recognises each kind", () => {
     expect(goalComplete({ id: "ach-regular", kind: "achievement", emoji: "", title: "", detail: "", progress: 0 }, { ...base, achievements: ["regular"] })).toBe(true);
     expect(goalComplete({ id: "level-4", kind: "level", emoji: "", title: "", detail: "", progress: 0 }, { ...base, level: { level: 4, into: 0, need: 300 } })).toBe(true);
