@@ -5150,19 +5150,20 @@ export function DiscGolfGame() {
               const holeCount = finalPars.length;
               // Players who completed every hole rank above anyone who left early,
               // and only a finisher can take the 🏆 — leaving mid-round with a
-              // partial (low) total no longer "wins".
+              // partial (low) total no longer "wins", and nobody has while a friend is still out there.
+              const onHole = stillPlaying(lobbyPlayers, onlineScores, holeCount);
               const rows = Object.entries(onlineScores)
                 .map(([id, s]) => ({ id, ...s, done: s.thru >= holeCount }))
                 .sort((a, b) => (a.done === b.done ? a.total - b.total : a.done ? -1 : 1));
-              const winnerId = rows.find((r) => r.done)?.id;
+              const winnerId = Object.keys(onHole).length ? undefined : rows.find((r) => r.done)?.id;
               return (
                 <div className="bg-[#1a1d23] border border-white/5 rounded-2xl overflow-hidden">
                   {rows.map((row, i) => (
                     <div key={row.id} className={`flex items-center gap-3 px-4 py-2.5 text-sm ${i ? "border-t border-white/5" : ""}`}>
                       <span className="text-gray-400 font-mono w-5">{i + 1}</span>
-                      <span className="text-white font-semibold flex-1 truncate">{row.id === winnerId ? "🏆 " : ""}{row.name}{row.done ? "" : " · left"}</span>
+                      <span className="text-white font-semibold flex-1 truncate">{row.id === winnerId ? "🏆 " : ""}{row.name}{row.done ? "" : onHole[row.id] ? " · still playing" : " · left"}</span>
                       <span className="text-gray-500 font-mono text-xs">thru {row.thru}</span>
-                      <span className="text-gray-400 font-mono">{overStr(row.total - finalParTotal)}</span>
+                      <span className="text-gray-400 font-mono">{overStr(row.total - finalPars.slice(0, row.thru).reduce((a, b) => a + b, 0))}</span>
                       <span className="text-white font-mono font-bold w-8 text-right">{row.total}</span>
                     </div>
                   ))}

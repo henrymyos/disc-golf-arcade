@@ -1094,7 +1094,15 @@ groups.online = async size => {
   const card = thru => p.evaluate(thru => window.__peer("broadcast", { type: "broadcast", event: "score", payload: { id: "Sam", name: "Sam", scores: Array(thru).fill(3) } }), thru);
   const lobbyText = () => p.evaluate(() => document.body.innerText);
   await p.evaluate(() => window.__peer("broadcast", { type: "broadcast", event: "score", payload: { id: "Hosty", name: "Hosty", scores: Array(18).fill(3) } }));
-  await card(4); await backToLobby();
+  await card(4); await nextState(p); await p.evaluate(() => window.__dga.finish()); await waitText(p, "Match complete!");
+  const mid = await lobbyText(); await p.screenshot({ path: path.join(OUT, `${size.width}-online-results.png`) });
+  await card(18); await p.waitForFunction(() => !/still playing/.test(document.body.innerText), { timeout: 5000 }).catch(() => {});
+  const end = await lobbyText();
+  await card(4); await roster(["Hosty"]); await p.waitForFunction(() => /· left/.test(document.body.innerText), { timeout: 5000 }).catch(() => {});
+  const gone = await lobbyText();
+  check(/Sam · still playing/.test(mid) && !/🏆 (Hosty|Sam)/.test(mid) && /🏆 (Hosty|Sam)/.test(end) && /Sam · left/.test(gone) && /🏆 Hosty/.test(gone), "results: a friend still on the course isn't shown as gone, and nobody has won yet");
+  check(/thru 4\s+[−-]\d\s+12/.test(mid), "results: a friend's score is against par for the holes they played");
+  await roster(["Hosty", "Sam"]); await tap("Back to lobby$");
   const slow = await waitText(p, "Starting now ends their round", 5000).then(lobbyText, () => "");
   await p.screenshot({ path: path.join(OUT, `${size.width}-online-lobby.png`) });
   await card(18);
