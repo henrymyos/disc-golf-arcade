@@ -47,9 +47,10 @@ export function ChallengePanel({ online, onBack, onCreate, onJoin }: {
   );
 }
 
-export function LobbyPanel({ lobby, players, hostLeft, error, courses, onPickCourse, onStart, onLeave }: {
+export function LobbyPanel({ lobby, players, onHole, hostLeft, error, courses, onPickCourse, onStart, onLeave }: {
   lobby: { code: string; isHost: boolean; mode: Mode; courseKey: string; courseLabel: string };
   players: LobbyPlayer[];
+  onHole: Record<string, number>; // friends still finishing the last round
   hostLeft: boolean;
   error: string | null;
   courses: CourseInfo[];
@@ -103,6 +104,7 @@ export function LobbyPanel({ lobby, players, hostLeft, error, courses, onPickCou
             {players.map((p) => (
               <div key={p.id} className="flex items-center gap-2 bg-white/5 rounded-lg px-3 py-2 text-sm">
                 <span className="text-white font-semibold truncate flex-1">{p.name}</span>
+                {onHole[p.id] && <span className="text-gray-400 text-xs shrink-0">On hole {onHole[p.id]}</span>}
                 {p.host && <span className="text-[#f5d24a] text-[10px] font-bold uppercase tracking-wide">Host</span>}
               </div>
             ))}
@@ -118,6 +120,7 @@ export function LobbyPanel({ lobby, players, hostLeft, error, courses, onPickCou
           <>
             <button type="button" onClick={onStart} className={`${btn} w-full`}>Start round</button>
             {players.length < 2 && <p className="text-gray-500 text-[11px] text-center">Waiting for friends to join — you can start anytime.</p>}
+            {players.some((p) => onHole[p.id]) && <p className="text-gray-400 text-xs text-center">Someone is still playing. Starting now ends their round.</p>}
           </>
         ) : hostLeft ? (
           <div className="space-y-2 text-center py-1">

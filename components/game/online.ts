@@ -38,6 +38,12 @@ export function isRepeatStart(started: StartSignal | null, next: StartSignal): b
   return next.at <= started.at;
 }
 
+/** Back in the lobby after a round of `holes`: the hole each friend is still on, by player id. */
+export function stillPlaying(players: LobbyPlayer[], scores: Record<string, OnlineScore>, holes: number): Record<string, number> {
+  if (!Object.keys(scores).length) return {}; // no round yet in this lobby
+  return Object.fromEntries(players.filter((p) => p.id !== "self" && (scores[p.id]?.thru ?? 0) < holes).map((p) => [p.id, (scores[p.id]?.thru ?? 0) + 1]));
+}
+
 // What an in-round player sends a peer who just joined: the start signal, then
 // their own card. Cards otherwise go out only when a hole ends, so a joiner never
 // saw anyone who had already finished. Start goes first: it clears the joiner's scores.

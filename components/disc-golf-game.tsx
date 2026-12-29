@@ -56,7 +56,7 @@ import {
 } from "./game/storage";
 import {
   catchUpMessages,
-  makeClientId, ghostColorFor, inviteCode, makeLobbyCode, sendThrows, onlineGhostPos, replayCaption, type LobbyPlayer, type OnlineScore, type OnlineGhost, type StartSignal, isRepeatStart,
+  makeClientId, ghostColorFor, inviteCode, makeLobbyCode, sendThrows, onlineGhostPos, replayCaption, type LobbyPlayer, type OnlineScore, type OnlineGhost, type StartSignal, isRepeatStart, stillPlaying,
 } from "./game/online";
 import {
   CHALLENGE_COURSES, challengeKey, FIXED_COURSES, TOUR_COURSE_INFOS, type CourseInfo,
@@ -4601,6 +4601,7 @@ export function DiscGolfGame() {
           <LobbyPanel
             lobby={lobby}
             players={lobbyPlayers}
+            onHole={stillPlaying(lobbyPlayers, onlineScores, finalPars.length)}
             hostLeft={hadHost && !lobbyPlayers.some((p) => p.host)}
             error={lobbyError}
             courses={CHALLENGE_COURSES}

@@ -1089,7 +1089,18 @@ groups.online = async size => {
   await p.goto(`${BASE}/`); await tap("^Online"); await tap("^Challenge Friends$"); await tap("^Create Game$");
   await waitText(p, "^Start round$"); await p.click('[aria-label="Choose course"]');
   const venue = await p.evaluate(() => { const o = [...document.querySelectorAll("[role=option]")].at(-1); o.click(); return o.textContent.trim(); });
-  await tap("^Start round$"); await backToLobby(); await tap("^Start round$");
+  await tap("^Start round$");
+  await nextState(p); await roster(["Hosty", "Sam"]);
+  const card = thru => p.evaluate(thru => window.__peer("broadcast", { type: "broadcast", event: "score", payload: { id: "Sam", name: "Sam", scores: Array(thru).fill(3) } }), thru);
+  const lobbyText = () => p.evaluate(() => document.body.innerText);
+  await p.evaluate(() => window.__peer("broadcast", { type: "broadcast", event: "score", payload: { id: "Hosty", name: "Hosty", scores: Array(18).fill(3) } }));
+  await card(4); await backToLobby();
+  const slow = await waitText(p, "Starting now ends their round", 5000).then(lobbyText, () => "");
+  await p.screenshot({ path: path.join(OUT, `${size.width}-online-lobby.png`) });
+  await card(18);
+  const allIn = await p.waitForFunction(() => !/still playing/.test(document.body.innerText), { timeout: 5000 }).then(() => true, () => false);
+  check(/On hole 5/.test(slow) && !/On hole [^5]/.test(slow) && allIn, "the lobby says who is still on the last round, until they finish");
+  await tap("^Start round$");
   check(await playing(), `the host can start a second round on the same course (${venue})`);
 
   await p.evaluate(() => { localStorage.clear(); localStorage.setItem("dga.tutorialSeen", "1"); });
