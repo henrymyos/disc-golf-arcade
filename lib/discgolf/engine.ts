@@ -979,6 +979,9 @@ const ACHIEVEMENTS: Achievement[] = [
   { id: "veteran", name: "Veteran", emoji: "🎖", desc: "Finish 25 rounds", coins: 150, goal: 25 },
   { id: "centurion", name: "Centurion", emoji: "💯", desc: "Finish 100 rounds", coins: 600, goal: 100 },
   { id: "natty", name: "National Champion", emoji: "🏟", desc: "Win the Winthrop Lake tournament", coins: 500 },
+  // One Shot (lib/discgolf/shots.ts)
+  { id: "shots30", name: "Dead Aim", emoji: "🏹", desc: "Earn 30 stars in One Shot", coins: 150, goal: 30 },
+  { id: "shots60", name: "Every Star", emoji: "🌠", desc: "Earn all 60 stars in One Shot", coins: 500, goal: 60 },
   // Disc Mastery (lib/discgolf/mastery.ts): earned from a disc's mastery tier, not the scorecard
   { id: "gold1", name: "Golden Touch", emoji: "🥇", desc: "Master a disc to Gold", coins: 100 },
   { id: "gold5", name: "Gold Rush", emoji: "💰", desc: "Master 5 discs to Gold", coins: 300, goal: 5 },

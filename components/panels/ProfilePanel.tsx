@@ -9,6 +9,8 @@ import {
 import {
   TOTAL_PAR, WINTHROP_PAR, OLYMPUS_PAR, ACHIEVEMENTS, BAG_MAX, ADV_DISCS, discByKey, type Achievement,
 } from "@/lib/discgolf/engine";
+import { readShotStars } from "@/lib/progress";
+import { totalShotStars } from "@/lib/discgolf/shots";
 import { Coin } from "./ui";
 import { useArm } from "./useArm";
 import { countAtTier, GOLD_TIER, DIAMOND_TIER, MASTERY_TIERS, type DiscMastery } from "@/lib/discgolf/mastery";
@@ -50,7 +52,9 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
   const topDiamond = Object.entries(mastery).filter(([, p]) => p >= MASTERY_TIERS[DIAMOND_TIER].points).sort((a, b) => b[1] - a[1])[0];
   const title = topDiamond ? `${discByKey(topDiamond[0])?.name ?? topDiamond[0]} Master` : null;
   // How far along the badges with a count to reach are; the rest take a single round.
+  const shotTotal = totalShotStars(readShotStars());
   const counts: Record<string, number> = {
+    shots30: shotTotal, shots60: shotTotal,
     regular: roundsPlayed, veteran: roundsPlayed, centurion: roundsPlayed,
     gold5: countAtTier(mastery, GOLD_TIER), diamond5: countAtTier(mastery, DIAMOND_TIER),
   };

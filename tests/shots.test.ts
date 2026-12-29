@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { ADV_DISCS, CATCH_R, STRAIGHT_SPEED_MUL, releaseSpeedMul, stepFlight, type Flight, type Hole, type Release } from "../lib/discgolf/engine";
-import { SHOTS, shotStars, cleanShotStars } from "../lib/discgolf/shots";
+import { ACHIEVEMENTS, ADV_DISCS, CATCH_R, STRAIGHT_SPEED_MUL, releaseSpeedMul, stepFlight, type Flight, type Hole, type Release } from "../lib/discgolf/engine";
+import { SHOTS, shotStars, cleanShotStars, shotBadges } from "../lib/discgolf/shots";
 
 const CORE = ADV_DISCS.filter((d) => d.key === "aviar" || d.key === "buzzz"); // what a new player has
 function land(hole: Hole, disc: (typeof CORE)[number], angle: number, power: number, release: Release, side: number) {
@@ -42,5 +42,13 @@ describe("One Shot", () => {
   it("keeps only real shots and real stars from saved data", () => {
     expect(cleanShotStars({ open: 2, gap: 9, nope: 3, pond: "3" })).toEqual({ open: 2 });
     expect(cleanShotStars(null)).toEqual({});
+  });
+  it("earns its badges at 30 stars and at every star, as their goals say", () => {
+    const upTo = (n: number) => Object.fromEntries(SHOTS.map((s, i) => [s.id, Math.max(0, Math.min(3, n - i * 3))]));
+    expect(shotBadges({})).toEqual([]);
+    expect(shotBadges(upTo(29))).toEqual([]);
+    expect(shotBadges(upTo(30))).toEqual(["shots30"]);
+    expect(shotBadges(upTo(60))).toEqual(["shots30", "shots60"]);
+    expect(ACHIEVEMENTS.filter((a) => a.id.startsWith("shots")).map((a) => a.goal)).toEqual([30, SHOTS.length * 3]);
   });
 });

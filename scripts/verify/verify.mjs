@@ -796,7 +796,7 @@ groups.offmini = async size => {
 groups.oneshot = async size => {
   const p = await open("/", size);
   const saved = () => p.evaluate(() => ({ stars: JSON.parse(localStorage.getItem("discgolf.shotstars.v1") || "{}").open ?? 0, coins: Number(localStorage.getItem("discgolf.coins.v1") || 0) }));
-  for (const t of ["^Practice", "^One Shot$", "^1\\. Open air"]) { await waitText(p, t); await clickText(p, t); }
+  for (const t of ["^Practice", "^One Shot \\d", "^1\\. Open air"]) { await waitText(p, t); await clickText(p, t); }
   if (!check(await nextState(p).catch(() => "timeout") === "aim", "one shot: the shot starts")) return p;
   const before = await saved();
   await p.evaluate(() => window.__dga.throw(Math.PI / 2, 0.4)); // the wrong way
@@ -822,6 +822,21 @@ groups.oneshot = async size => {
   await p.evaluate(() => window.__dga.throw(Math.PI / 2, 0.4));
   await waitText(p, "ft from the pin"); await p.keyboard.press("Escape");
   check(await waitText(p, "^3/60 ★").then(() => true, () => false), "one shot: the list shows the stars");
+  // 27 stars from before the badges existed + 3 now = the 30-star badge, paid once.
+  await p.evaluate(() => {
+    const ids = ["gap", "pond", "lefty", "righty", "gate", "climb", "drop", "headwind", "tailwind"];
+    localStorage.setItem("discgolf.shotstars.v1", JSON.stringify(Object.fromEntries(ids.map(id => [id, 3]))));
+  });
+  const rich = await saved();
+  await clickText(p, "^1\\. Open air"); await nextState(p); await planAndThrow(p);
+  check(await waitText(p, "Badge: Dead Aim").then(() => true, () => false), "one shot: 30 stars show the badge");
+  await p.screenshot({ path: path.join(OUT, `${size.width}-oneshot-badge.png`) });
+  const paid = (await saved()).coins - rich.coins;
+  check(paid === 180, `one shot: the badge pays once with the stars (${paid})`);
+  await p.keyboard.press("Escape"); await waitText(p, "^30/60 ★");
+  await clickText(p, "‹ Back$");
+  check(await waitText(p, "^One Shot 30/60 ★").then(() => true, () => false), "one shot: the Practice card shows the stars");
+  await p.screenshot({ path: path.join(OUT, `${size.width}-oneshot-practice.png`) });
   await p.screenshot({ path: path.join(OUT, `${size.width}-oneshot-list.png`) });
   return p;
 };

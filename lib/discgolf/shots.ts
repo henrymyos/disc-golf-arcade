@@ -60,3 +60,10 @@ export function cleanShotStars(v: unknown): Record<string, number> {
   return Object.fromEntries(SHOTS.flatMap(({ id }) => ([1, 2, 3].includes(m[id] as number) ? [[id, m[id] as number]] : [])));
 }
 export const COINS_PER_STAR = 10; // each star pays once
+
+export const totalShotStars = (stars: Record<string, number>) => Object.values(stars).reduce((s, n) => s + n, 0);
+// The badges these stars earn (goals live with the other badges, in ACHIEVEMENTS).
+export function shotBadges(stars: Record<string, number>): string[] {
+  const n = totalShotStars(stars);
+  return [...(n >= 30 ? ["shots30"] : []), ...(n >= SHOTS.length * 3 ? ["shots60"] : [])];
+}
