@@ -16,11 +16,14 @@ class FakeContext {
   destination = {};
   createGain() { return { gain: param(), connect() {} }; }
   createOscillator() { return { type: "", frequency: param(), connect() {}, stop() {}, start: () => { notes++; } }; }
-  suspend() { this.state = "suspended"; return Promise.resolve(); }
-  resume() { this.state = "running"; return Promise.resolve(); }
+  // Like Safari: the state still reads the old value for a moment after the call.
+  private later(state: string) { setTimeout(() => { this.state = state; }, 10); return Promise.resolve(); }
+  suspend() { return this.later("suspended"); }
+  resume() { return this.later("running"); }
   close() { this.state = "closed"; return Promise.resolve(); }
 }
 const setHidden = (hidden: boolean) => { doc.hidden = hidden; onVisibility?.(); };
+const settledState = () => { vi.advanceTimersByTime(10); return audio.ctx.state; };
 const played = (ms: number) => { notes = 0; vi.advanceTimersByTime(ms); return notes; };
 
 let audio: AudioEngine;
@@ -39,32 +42,44 @@ afterEach(() => { audio.close(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 test("the music stops while the game is in the background and comes back with it", () => {
   expect(played(1000)).toBeGreaterThan(0);
   setHidden(true);
-  expect(audio.ctx.state).toBe("suspended");
+  expect(settledState()).toBe("suspended");
   audio.sfx("throw");
   expect(played(60_000)).toBe(0);
   setHidden(false);
-  expect(audio.ctx.state).toBe("running");
+  expect(settledState()).toBe("running");
   expect(played(1000)).toBeGreaterThan(0);
 });
 
 test("muted, the sound hardware stops, and coming back to the game doesn't start it", () => {
   audio.setMuted(true);
-  expect(audio.ctx.state).toBe("suspended");
+  expect(settledState()).toBe("suspended");
   setHidden(true);
   setHidden(false);
   audio.resume();
   audio.sfx("win");
   expect(played(5000)).toBe(0);
-  expect(audio.ctx.state).toBe("suspended");
+  expect(settledState()).toBe("suspended");
   audio.setMuted(false);
-  expect(audio.ctx.state).toBe("running");
+  expect(settledState()).toBe("running");
+  expect(played(1000)).toBeGreaterThan(0);
+});
+
+test("a quick mute and unmute, or a glance at another app, leaves the sound on", () => {
+  expect(settledState()).toBe("running");
+  audio.setMuted(true);
+  audio.setMuted(false);
+  expect(settledState()).toBe("running");
+  setHidden(true);
+  setHidden(false);
+  expect(settledState()).toBe("running");
   expect(played(1000)).toBeGreaterThan(0);
 });
 
 test("a call that interrupts the sound on an iPhone doesn't silence it for good", () => {
+  settledState();
   (audio.ctx as unknown as FakeContext).state = "interrupted";
   audio.resume();
-  expect(audio.ctx.state).toBe("running");
+  expect(settledState()).toBe("running");
 });
 
 test("a closed engine leaves the page alone", () => {
