@@ -1254,11 +1254,12 @@ const run = picked.length ? picked : Object.keys(groups);
 const t0 = Date.now();
 let interrupted = false;
 const halt = () => new Promise(() => {}); // after Ctrl-C, bail() alone writes the log and exits
-const stores = SIZES.map(() => ({ lines: [], fails: 0 })); // per-width lines, buffered until the end
+const jobs = SIZES.flatMap(size => run.map(g => ({ size, g, lines: [], fails: 0 }))); // each group's lines, buffered until the end
+const PAGES = 6; // groups played at once; each has its own page and storage
 const bail = async sig => {
   if (interrupted) return;
   interrupted = true;
-  for (const l of stores) l.lines.splice(0).forEach(s => log(s)); // keep what the lanes got through
+  for (const j of jobs) j.lines.splice(0).forEach(s => log(s)); // keep what got played
   log(`\n${sig}: stopping the dev server and Chrome`);
   stopServer();
   await closeBrowser();
@@ -1268,6 +1269,19 @@ const bail = async sig => {
 };
 process.on("SIGINT", () => bail("SIGINT"));
 process.on("SIGTERM", () => bail("SIGTERM"));
+
+async function play({ size, g }) {
+  log(`\n[${size.width}] ${g}`);
+  const tg = Date.now();
+  let p = null;
+  try { p = await groups[g](size); } catch (e) { check(false, `${g} threw: ${String(e.message || e).split("\n")[0]}`); }
+  if (p) {
+    const file = `${size.width}-${g}${laneFails() ? "-FAIL" : ""}.png`;
+    await p.screenshot({ path: path.join(OUT, file) }).catch(() => {});
+    await p.ctx.close().catch(() => {});
+  }
+  log(`  (${((Date.now() - tg) / 1000).toFixed(0)} s)`);
+}
 
 try {
   if (full) {
@@ -1282,23 +1296,12 @@ try {
   await startServer();
   log(`  up in ${((Date.now() - ts) / 1000).toFixed(0)} s`);
   await launch();
-  const lanes = await Promise.all(SIZES.map((size, i) => lane.run(stores[i], async () => {
-    for (const g of run) {
-      log(`\n[${size.width}] ${g}`);
-      const before = laneFails(), tg = Date.now();
-      let p = null;
-      try { p = await groups[g](size); } catch (e) { check(false, `${g} threw: ${String(e.message || e).split("\n")[0]}`); }
-      if (p) {
-        const file = `${size.width}-${g}${laneFails() > before ? "-FAIL" : ""}.png`;
-        await p.screenshot({ path: path.join(OUT, file) }).catch(() => {});
-        await p.ctx.close().catch(() => {});
-      }
-      log(`  (${((Date.now() - tg) / 1000).toFixed(0)} s)`);
-    }
-    return lane.getStore();
-  })));
+  const todo = [...jobs];
+  await Promise.all(Array.from({ length: PAGES }, async () => {
+    for (let job; (job = todo.shift());) await lane.run(job, play, job);
+  }));
   if (interrupted) await halt();
-  for (const l of lanes) l.lines.forEach(s => log(s));
+  for (const j of jobs) j.lines.forEach(s => log(s));
   if (!picked.length || argv.includes("offline-safe")) {
     log("\n[all] offline-safe");
     log("  (browser requests only; the Next server and build may still GET Google Fonts)");

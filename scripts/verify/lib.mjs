@@ -32,7 +32,7 @@ fs.mkdirSync(OUT, { recursive: true });
 // Sync writes: process.exit (pass, fail or Ctrl-C) can't cut the log off mid-buffer.
 const logFd = fs.openSync(path.join(OUT, "verify.log"), "w");
 let logClosed = false;
-// Each width runs in its own lane (in parallel); its lines are buffered and printed in order at the end.
+// Each group runs in its own lane (several in parallel); its lines are buffered and printed in order at the end.
 export const lane = new AsyncLocalStorage();
 export function log(s = "") {
   const l = lane.getStore();
