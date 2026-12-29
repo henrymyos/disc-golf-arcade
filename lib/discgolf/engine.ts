@@ -1331,6 +1331,7 @@ class AudioEngine {
   musicGain: GainNode;
   private step = 0;
   private timer: ReturnType<typeof setInterval> | null = null;
+  private muted = false;
 
   constructor() {
     const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -1341,9 +1342,22 @@ class AudioEngine {
     this.musicGain = this.ctx.createGain();
     this.musicGain.gain.value = 0.22;
     this.musicGain.connect(this.master);
+    document.addEventListener("visibilitychange", this.sync);
   }
 
+  // Muted or in the background nobody hears it: stop the sound hardware instead of
+  // playing silence (battery) or the tune at a hidden tab's one tick a second.
+  private get quiet() { return this.muted || document.hidden; }
+  private sync = () => {
+    if (this.ctx.state === "closed") return;
+    // A refusal (no tap yet) is fine: the next round start asks again. iPhones leave a
+    // context "interrupted", not "suspended", after a call.
+    if (this.quiet) this.ctx.suspend().catch(() => {});
+    else if (this.ctx.state !== "running") this.ctx.resume().catch(() => {});
+  };
+
   private note(freq: number, dur: number, type: OscillatorType, gain: number, dest: AudioNode) {
+    if (this.quiet) return; // a stopped clock would save the notes up and play them all at once
     const t = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
@@ -1385,6 +1399,7 @@ class AudioEngine {
   startMusic() {
     if (this.timer) return;
     this.timer = setInterval(() => {
+      if (this.ctx.state !== "running") return; // same: not started yet, or stopped
       const m = AudioEngine.MELODY[this.step % AudioEngine.MELODY.length];
       const b = AudioEngine.BASS[this.step % AudioEngine.BASS.length];
       if (m) this.note(AudioEngine.midi(m), 0.18, "square", 0.5, this.musicGain);
@@ -1399,7 +1414,9 @@ class AudioEngine {
   }
 
   setMuted(muted: boolean) {
+    this.muted = muted;
     this.master.gain.value = muted ? 0 : 0.5;
+    this.sync();
   }
 
   // Music volume relative to the SFX bus (0..1).
@@ -1408,10 +1425,11 @@ class AudioEngine {
   }
 
   resume() {
-    if (this.ctx.state === "suspended") void this.ctx.resume();
+    this.sync();
   }
 
   sfx(name: "throw" | "tree" | "water" | "basket" | "win" | "chains") {
+    if (this.quiet) return;
     switch (name) {
       case "chains": {
         // Metallic rattle for a near-miss off the chains.
@@ -1456,6 +1474,7 @@ class AudioEngine {
 
   close() {
     this.stopMusic();
+    document.removeEventListener("visibilitychange", this.sync);
     void this.ctx.close();
   }
 }
