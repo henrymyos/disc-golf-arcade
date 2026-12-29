@@ -2,6 +2,7 @@
 // fits one screen and is in reach of the two discs everyone starts with
 // (tests/shots.test.ts throws them all).
 import { H, distBetween, pxToFeet, withWindMph, type Hole, type StepStatus, type Vec } from "./engine";
+import { cleanName } from "../leaderboard/server-core";
 
 export type Shot = { id: string; name: string; hint: string; hole: Hole };
 
@@ -66,4 +67,22 @@ export const totalShotStars = (stars: Record<string, number>) => Object.values(s
 export function shotBadges(stars: Record<string, number>): string[] {
   const n = totalShotStars(stars);
   return [...(n >= 30 ? ["shots30"] : []), ...(n >= SHOTS.length * 3 ? ["shots60"] : [])];
+}
+
+// A dare link: ?shot=<shot id>.<feet from the pin>.<name>. Only a throw that earned a star can be one.
+export type ShotDare = { index: number; ft: number; name: string };
+export function parseShotDare(raw: string | null): ShotDare | null {
+  const [id, feet = "", ...name] = (raw ?? "").split(".");
+  const index = SHOTS.findIndex((s) => s.id === id);
+  if (index < 0 || !/^\d{1,3}$/.test(feet) || +feet > pxToFeet(STAR_RINGS[2])) return null;
+  return { index, ft: +feet, name: cleanName(name.join("."), "A friend") };
+}
+export function shotDareLink(base: string, { index, ft, name }: ShotDare): string {
+  return `${base}?${new URLSearchParams({ shot: `${SHOTS[index].id}.${ft}.${cleanName(name, "A friend")}` })}`;
+}
+export const landed = (ft: number) => (ft === 0 ? "in the basket" : `${ft} ft from the pin`);
+// How a throw did against a friend's dare. A miss never wins one.
+export function dareResult(dare: ShotDare, stars: number, ft: number): { done: boolean; text: string } {
+  if (!stars || ft > dare.ft) return { done: false, text: `${dare.name} still leads: ${landed(dare.ft)}` };
+  return { done: true, text: ft < dare.ft ? `You beat ${dare.name} (${landed(dare.ft)})` : `You matched ${dare.name}` };
 }

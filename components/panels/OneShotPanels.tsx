@@ -6,7 +6,7 @@ import { SHOTS, STAR_RINGS, totalShotStars } from "@/lib/discgolf/shots";
 import { pxToFeet, type Achievement } from "@/lib/discgolf/engine";
 import { btn, Coin, titleCardSm } from "./ui";
 
-export type ShotResult = { stars: number; ft: number; wet: boolean; coins: number; badges: Achievement[] };
+export type ShotResult = { stars: number; ft: number; wet: boolean; coins: number; badges: Achievement[]; dare?: string };
 
 function Stars({ n, className = "" }: { n: number; className?: string }) {
   return (
@@ -40,8 +40,9 @@ export function OneShotPicker({ onBack, onPick }: { onBack: () => void; onPick: 
 }
 
 // Sits at the bottom of the board, so the flight and the rings stay in view.
-export function ShotResultCard({ index, result, onRetry, onNext, onList }: { index: number; result: ShotResult; onRetry: () => void; onNext: () => void; onList: () => void }) {
-  const { stars, ft, wet, coins, badges } = result;
+export function ShotResultCard({ index, result, onRetry, onNext, onList, onDare }: { index: number; result: ShotResult; onRetry: () => void; onNext: () => void; onList: () => void; onDare: () => Promise<string | null> }) {
+  const { stars, ft, wet, coins, badges, dare } = result;
+  const [note, setNote] = useState<string | null>(null); // "Link copied"
   const more = index + 1 < SHOTS.length;
   const next = stars > 0 && more; // a shot you got points to the next one; a miss points to another try
   const plain = "min-h-11 rounded-lg bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white text-sm font-bold transition";
@@ -53,12 +54,14 @@ export function ShotResultCard({ index, result, onRetry, onNext, onList }: { ind
           {ft === 0 ? "In the basket!" : wet ? "In the water" : `${ft} ft from the pin`}
           {coins > 0 && <span className="text-[#f5d24a]"> · +{coins} <Coin /></span>}
         </p>
+        {dare && <p className="text-[#36D7B7] text-xs font-bold mt-1">⚔ {dare}</p>}
         {stars === 0 && <p className="text-gray-400 text-xs mt-0.5">{SHOTS[index].hint}</p>}
         {badges.map((b) => (
           <p key={b.id} className="text-[#f5d24a] text-xs font-bold mt-1">{b.emoji} Badge: {b.name} · +{b.coins} <Coin /></p>
         ))}
-        <div className="grid grid-cols-3 gap-2 mt-2.5">
+        <div className={`grid ${stars > 0 ? "grid-cols-2" : "grid-cols-3"} gap-2 mt-2.5`}>
           <button type="button" data-dismiss onClick={onList} className={plain}>All shots</button>
+          {stars > 0 && <button type="button" onClick={async () => setNote(await onDare())} className={plain}><span role="status">{note ?? "⚔ Dare a friend"}</span></button>}
           <button type="button" autoFocus={!next} onClick={onRetry} className={next ? plain : `${btn} !m-0 !p-0`}>↻ Retry</button>
           <button type="button" autoFocus={next} onClick={onNext} disabled={!more} className={next ? `${btn} !m-0 !p-0` : `${plain} disabled:opacity-40`}>Next</button>
         </div>

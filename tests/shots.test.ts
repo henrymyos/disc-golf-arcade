@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { ACHIEVEMENTS, ADV_DISCS, CATCH_R, STRAIGHT_SPEED_MUL, releaseSpeedMul, stepFlight, type Flight, type Hole, type Release } from "../lib/discgolf/engine";
-import { SHOTS, shotStars, cleanShotStars, shotBadges } from "../lib/discgolf/shots";
+import { SHOTS, shotStars, cleanShotStars, shotBadges, dareResult, parseShotDare, shotDareLink } from "../lib/discgolf/shots";
 
 const CORE = ADV_DISCS.filter((d) => d.key === "aviar" || d.key === "buzzz"); // what a new player has
 function land(hole: Hole, disc: (typeof CORE)[number], angle: number, power: number, release: Release, side: number) {
@@ -50,5 +50,23 @@ describe("One Shot", () => {
     expect(shotBadges(upTo(30))).toEqual(["shots30"]);
     expect(shotBadges(upTo(60))).toEqual(["shots30", "shots60"]);
     expect(ACHIEVEMENTS.filter((a) => a.id.startsWith("shots")).map((a) => a.goal)).toEqual([30, SHOTS.length * 3]);
+  });
+});
+
+describe("dare links", () => {
+  const raw = (link: string) => new URL(link).searchParams.get("shot");
+  it("survive the trip, dots and accents in the name included", () => {
+    for (const dare of [{ index: 0, ft: 0, name: "A friend" }, { index: 19, ft: 35, name: "J.R. & Zoë" }]) {
+      expect(parseShotDare(raw(shotDareLink("https://x.test/", dare)))).toEqual(dare);
+    }
+    expect(parseShotDare(raw(shotDareLink("https://x.test/", { index: 0, ft: 5, name: " " })))?.name).toBe("A friend");
+  });
+  it("made-up ones are ignored", () => {
+    for (const bad of [null, "", "open", "nope.5.Sam", "open.x.Sam", "open.-5.Sam", "open.999.Sam", "open.1e1.Sam"]) expect(parseShotDare(bad)).toBeNull();
+  });
+  it("a miss never wins, the same distance ties", () => {
+    const dare = { index: 0, ft: 12, name: "Sam" };
+    expect([dareResult(dare, 0, 3), dareResult(dare, 1, 13), dareResult(dare, 2, 12), dareResult(dare, 3, 0)].map((r) => r.done)).toEqual([false, false, true, true]);
+    expect(dareResult(dare, 2, 12).text).toBe("You matched Sam");
   });
 });

@@ -39,7 +39,7 @@ import { cleanName } from "@/lib/leaderboard/server-core";
 import { buildReplay, padHoles, replayFrame, type Replay } from "@/lib/discgolf/replay";
 import { saveReplay, loadReplay } from "@/actions/replays";
 import { replayCard, mapHoleIndex, replayHoleSvg, svgDataUri, resultColor, shareText, dailyDateLabel } from "@/lib/discgolf/replayCard";
-import { renderShareCard } from "./game/shareCard";
+import { renderShareCard, sharePng } from "./game/shareCard";
 import { dailyStreak } from "@/lib/discgolf/goals";
 import { surpriseCourse } from "@/lib/discgolf/protour/stopSummary";
 import { passportCells, passportTotals, newPassportRewards, nextPassportReward, stampLine, type PassportTotals } from "@/lib/discgolf/passport";
@@ -65,7 +65,7 @@ import { themeInk, treeStyleFor, drawBasket, drawTree, drawTrail, drawWeather, d
 import { Coin, hubCard, titleCardSm, GoalStar, Overlay, btn, ordinal, boardNote, type BoardRows } from "./panels/ui";
 import { HolePracticePicker } from "./panels/HolePracticePicker";
 import { OneShotPicker, ShotResultCard, type ShotResult } from "./panels/OneShotPanels";
-import { SHOTS, STAR_RINGS, COINS_PER_STAR, shotStars, shotBadges, totalShotStars } from "@/lib/discgolf/shots";
+import { SHOTS, STAR_RINGS, COINS_PER_STAR, shotStars, shotBadges, totalShotStars, dareResult, landed, parseShotDare, shotDareLink, type ShotDare } from "@/lib/discgolf/shots";
 import { TutorialPanel } from "./panels/TutorialPanel";
 import { TutorialCoach } from "./play/TutorialCoach";
 import { TUTORIAL_SEEN_KEY, TUTORIAL_STEPS, hasAuthSession, shouldAutoStartTutorial, tutorialHole, type TutorialTarget } from "@/lib/discgolf/tutorial";
@@ -382,9 +382,16 @@ export function DiscGolfGame() {
   const [invite, setInvite] = useState<string | null>(null);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setInvite(inviteCode(location.search)), []);
+  // ── Dare links: ?shot=… is a friend's One Shot throw to beat. ──
+  const [dare, setDare] = useState<ShotDare | null>(null);
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => setDare(parseShotDare(new URLSearchParams(location.search).get("shot"))), []);
+  const clearDare = useCallback(() => { setDare(null); try { window.history.replaceState(null, "", location.pathname); } catch { /* ignore */ } }, []);
   const clearInvite = () => { setInvite(null); try { window.history.replaceState(null, "", location.pathname); } catch { /* ignore */ } };
   const challengeRef = useRef<Challenge | null>(null);
   useEffect(() => { challengeRef.current = challenge; }, [challenge]);
+  const dareRef = useRef<ShotDare | null>(null);
+  useEffect(() => { dareRef.current = dare; }, [dare]);
   const [finalPars, setFinalPars] = useState<number[]>(HOLES.map((h) => h.par));
   const [finalMode, setFinalMode] = useState<Mode>("course");
   const [finalRankedField, setFinalRankedField] = useState<FieldPlayer[] | null>(null); // ranked field snapshot for the finish screen
@@ -1601,8 +1608,10 @@ export function DiscGolfGame() {
     }
     const badges = unlockBadges(shotBadges(best)); // checked on a miss too: stars from before the badges still count
     if (gained || badges.length) saveProgress();
-    setShotPlay({ index, result: { stars, ft, wet, coins: gained * COINS_PER_STAR, badges } });
-  }, [addCoins, saveProgress, unlockBadges]);
+    const vs = dareRef.current?.index === index ? dareResult(dareRef.current, stars, ft) : null;
+    if (vs?.done) clearDare();
+    setShotPlay({ index, result: { stars, ft, wet, coins: gained * COINS_PER_STAR, badges, dare: vs?.text } });
+  }, [addCoins, clearDare, saveProgress, unlockBadges]);
 
   // When a practice mini ends, post the result to its global board (putts made /
   // accuracy points), then load that board for the results card. Guests are
@@ -4173,7 +4182,11 @@ export function DiscGolfGame() {
           <ShotResultCard index={shotPlay.index} result={shotPlay.result}
             onRetry={() => startMini("shot", shotPlay.index)}
             onNext={() => startMini("shot", shotPlay.index + 1)}
-            onList={exitToHome} />
+            onList={exitToHome}
+            onDare={() => {
+              const { ft } = shotPlay.result!, link = shotDareLink(location.origin + location.pathname, { index: shotPlay.index, ft, name: profile.name });
+              return sharePng(null, `⚔ I landed ${landed(ft)} on "${SHOTS[shotPlay.index].name}" in Disc Golf Arcade. One throw: can you beat it?\n${link}`, "");
+            }} />
         ) : (
           <p className="pointer-events-none absolute inset-x-0 top-12 z-10 px-3 text-center text-xs text-gray-100 [text-shadow:0_1px_2px_#000]" role="status">
             <span className="block text-sm font-black text-white">{SHOTS[shotPlay.index].name}</span>{SHOTS[shotPlay.index].hint}
@@ -4302,6 +4315,20 @@ export function DiscGolfGame() {
                 </button>
                 <button type="button" aria-label="Dismiss the challenge" className="absolute right-0 top-4 bottom-0 w-11 text-xl text-gray-400 hover:text-white"
                   onClick={() => { setChallenge(null); setUndo({ text: "Challenge dismissed", on: "title", run: () => setChallenge(challenge) }); try { window.history.replaceState(null, "", location.pathname); } catch { /* ignore */ } }}>×</button>
+                </div>
+              )}
+
+              {/* A friend's One Shot throw to beat */}
+              {dare && (
+                <div className="relative w-full">
+                <button
+                  type="button"
+                  onClick={() => { setHub("oneShot"); startMini("shot", dare.index); }}
+                  className="w-full rounded-xl border border-[#e0923b]/60 bg-[#e0923b]/15 hover:bg-[#e0923b]/25 text-white font-bold py-3 pl-3 pr-11 mt-4 transition text-sm"
+                >
+                  ⚔ {dare.name} dares you: {landed(dare.ft)} on {SHOTS[dare.index].name}. One throw!
+                </button>
+                <button type="button" aria-label="Dismiss the dare" className="absolute min-h-11 right-0 top-4 bottom-0 w-11 text-xl text-gray-400 hover:text-white" onClick={clearDare}>×</button>
                 </div>
               )}
 
