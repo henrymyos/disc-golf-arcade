@@ -1350,10 +1350,10 @@ class AudioEngine {
   private get quiet() { return this.muted || document.hidden; }
   private sync = () => {
     if (this.ctx.state === "closed") return;
-    // A refusal (no tap yet) is fine: the next round start asks again. iPhones leave a
-    // context "interrupted", not "suspended", after a call.
+    // A refusal (no tap yet) is fine: the next round start asks again. Don't check the state
+    // first: in Safari it still reads "running" right after a suspend(), and the sound stays off.
     if (this.quiet) this.ctx.suspend().catch(() => {});
-    else if (this.ctx.state !== "running") this.ctx.resume().catch(() => {});
+    else this.ctx.resume().catch(() => {});
   };
 
   private note(freq: number, dur: number, type: OscillatorType, gain: number, dest: AudioNode) {
