@@ -7,7 +7,7 @@ import {
   submitArcadeScore, getArcadeLeaderboard, submitMiniScore, getMiniLeaderboard, submitWeeklyScore, getWeeklyLeaderboard,
 } from "@/actions/arcade";
 import {
-  BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, courseHoleBestKey, readCourseHoleBest, SETTINGS_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, CAREER_SLOTS, countCareerGone, dropOldClaims, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, LIFETIME_KEY, MASTERY_KEY, touchPrefs, touchAutoBag, writeSettings, readMastery, readLifetime, nextLifetime, readLocalProgress, applyProgress, mergeProgress, clearLocalProgress, trimDailyStars, trimDailyBests, TOURBEST_KEY, GOLDSTAMPS_KEY, STREAK_KEY, SHOTSTARS_KEY, readShotStars, readTourBests, readGoldStamps, type HistoryRow,
+  BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, courseHoleBestKey, readCourseHoleBest, SETTINGS_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, CAREER_SLOTS, countCareerGone, dropOldClaims, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, LIFETIME_KEY, MASTERY_KEY, touchPrefs, touchAutoBag, writeSettings, readMastery, readLifetime, nextLifetime, readLocalProgress, applyProgress, mergeProgress, clearLocalProgress, trimDailyStars, trimDailyBests, TOURBEST_KEY, GOLDSTAMPS_KEY, STREAK_KEY, SHOTSTARS_KEY, DAYSHOT_KEY, readDayShot, readShotStars, readTourBests, readGoldStamps, type HistoryRow,
 } from "@/lib/progress";
 import {
   dayNumber, coinsForRound, modeCoinMult, fmtCoins, dailyStarCoins, type DailyReward,
@@ -65,7 +65,7 @@ import { themeInk, treeStyleFor, drawBasket, drawTree, drawTrail, drawWeather, d
 import { Coin, hubCard, titleCardSm, GoalStar, Overlay, btn, ordinal, boardNote, type BoardRows } from "./panels/ui";
 import { HolePracticePicker } from "./panels/HolePracticePicker";
 import { OneShotPicker, ShotResultCard, type ShotResult } from "./panels/OneShotPanels";
-import { SHOTS, STAR_RINGS, COINS_PER_STAR, shotStars, shotBadges, totalShotStars, dareResult, landed, parseShotDare, shotDareLink, type ShotDare } from "@/lib/discgolf/shots";
+import { SHOTS, STAR_RINGS, COINS_PER_STAR, shotStars, shotBadges, totalShotStars, dareResult, dayShotAfter, dayShotLine, landed, parseShotDare, shotOfDay, shotDareLink, type ShotDare } from "@/lib/discgolf/shots";
 import { TutorialPanel } from "./panels/TutorialPanel";
 import { TutorialCoach } from "./play/TutorialCoach";
 import { TUTORIAL_SEEN_KEY, TUTORIAL_STEPS, hasAuthSession, shouldAutoStartTutorial, tutorialHole, type TutorialTarget } from "@/lib/discgolf/tutorial";
@@ -1610,7 +1610,9 @@ export function DiscGolfGame() {
     if (gained || badges.length) saveProgress();
     const vs = dareRef.current?.index === index ? dareResult(dareRef.current, stars, ft) : null;
     if (vs?.done) clearDare();
-    setShotPlay({ index, result: { stars, ft, wet, coins: gained * COINS_PER_STAR, badges, dare: vs?.text } });
+    const now = dayNumber(Date.now()), today = index === shotOfDay(now) ? dayShotAfter(readDayShot(now), stars, ft) : null;
+    if (today) try { localStorage.setItem(DAYSHOT_KEY, JSON.stringify(today)); } catch { /* ignore */ }
+    setShotPlay({ index, result: { stars, ft, wet, coins: gained * COINS_PER_STAR, badges, dare: vs?.text, day: today ? dayShotLine(today) : undefined } });
   }, [addCoins, clearDare, saveProgress, unlockBadges]);
 
   // When a practice mini ends, post the result to its global board (putts made /
@@ -4185,7 +4187,7 @@ export function DiscGolfGame() {
             onList={exitToHome}
             onDare={() => {
               const { ft } = shotPlay.result!, link = shotDareLink(location.origin + location.pathname, { index: shotPlay.index, ft, name: profile.name });
-              return sharePng(null, `⚔ I landed ${landed(ft)} on "${SHOTS[shotPlay.index].name}" in Disc Golf Arcade. One throw: can you beat it?\n${link}`, "");
+              return sharePng(null, `⚔ ${shotPlay.result!.day ? "Shot of the day: " : ""}I landed ${landed(ft)} on "${SHOTS[shotPlay.index].name}" in Disc Golf Arcade. One throw: can you beat it?\n${link}`, "");
             }} />
         ) : (
           <p className="pointer-events-none absolute inset-x-0 top-12 z-10 px-3 text-center text-xs text-gray-100 [text-shadow:0_1px_2px_#000]" role="status">
@@ -4508,7 +4510,7 @@ export function DiscGolfGame() {
 
               {hub === "oneShot" && (
                 <div className={`w-full ${menuTopMargin}`}>
-                  <OneShotPicker onBack={() => setHub("practice")} onPick={(i) => startMini("shot", i)} />
+                  <OneShotPicker today={today} onBack={() => setHub("practice")} onPick={(i) => startMini("shot", i)} />
                 </div>
               )}
 
