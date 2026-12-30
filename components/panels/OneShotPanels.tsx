@@ -16,10 +16,22 @@ function Stars({ n, className = "" }: { n: number; className?: string }) {
   );
 }
 
+// Today's shot and how it's going. On the Practice page and on top of the One Shot list.
+export function DayShotCard({ today, onPick }: { today: number; onPick: (index: number) => void }) {
+  const daily = shotOfDay(today), done = readDayShot(today);
+  return (
+    <button type="button" onClick={() => onPick(daily)}
+      className="w-full min-h-11 rounded-lg bg-[#1a1d23] border border-[#36D7B7]/50 hover:border-[#36D7B7] px-2.5 py-2 text-left transition">
+      <span className="block text-[#36D7B7] font-bold text-xs">Shot of the day</span>
+      <span className="block text-white font-bold text-[13px] leading-tight">{SHOTS[daily].name}</span>
+      <span className="block text-gray-400 text-xs mt-0.5">{done.tries ? dayShotLine(done) : "How close can you get today?"}</span>
+    </button>
+  );
+}
+
 // The 20 shots with their best stars. Every shot is open from the start.
 export function OneShotPicker({ today, onBack, onPick }: { today: number; onBack: () => void; onPick: (index: number) => void }) {
   const [stars] = useState(readShotStars);
-  const daily = shotOfDay(today), done = readDayShot(today);
   return (
     <div className="w-full flex flex-col gap-2 text-left">
       <div className="flex items-center justify-between">
@@ -27,12 +39,7 @@ export function OneShotPicker({ today, onBack, onPick }: { today: number; onBack
         <p className="text-[#f5d24a] font-mono font-bold text-sm">{totalShotStars(stars)}/{SHOTS.length * 3} ★</p>
       </div>
       <p className="text-gray-400 text-[11px]">One throw per try. Land within {pxToFeet(STAR_RINGS[0])} ft of the pin for 3 stars.</p>
-      <button type="button" onClick={() => onPick(daily)}
-        className="min-h-11 rounded-lg bg-[#1a1d23] border border-[#36D7B7]/50 hover:border-[#36D7B7] px-2.5 py-2 text-left transition">
-        <span className="block text-[#36D7B7] font-bold text-xs">Shot of the day</span>
-        <span className="block text-white font-bold text-[13px] leading-tight">{SHOTS[daily].name}</span>
-        <span className="block text-gray-400 text-xs mt-0.5">{done.tries ? dayShotLine(done) : "How close can you get today?"}</span>
-      </button>
+      <DayShotCard today={today} onPick={onPick} />
       <div className="grid grid-cols-2 gap-1.5">
         {SHOTS.map((s, i) => (
           <button key={s.id} type="button" onClick={() => onPick(i)}
