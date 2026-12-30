@@ -2891,7 +2891,7 @@ export {
   elevAt,
   vibrate,
   fullPowerRange,
-  pxToFeet,
+  FEET_PER_PX, pxToFeet,
   distBetween,
   windAlong,
   autoDiscIndex,

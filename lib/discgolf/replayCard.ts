@@ -5,7 +5,7 @@
 // Everything here is derived from a validated Replay, so only numbers and the
 // already-clamped name/label reach the output.
 
-import { buildRound, isProTourSeed, proTourCourseBySeed, tourVenue, W } from "./engine";
+import { buildRound, isProTourSeed, proTourCourseBySeed, tourVenue, W, type Hole, type Vec } from "./engine";
 import { courseLabelFor, proTourStop } from "./challenge";
 import type { Replay } from "./replay";
 
@@ -87,21 +87,26 @@ export function mapHoleIndex(r: Replay, card: ReplayCard): number | null {
 
 const n1 = (v: number) => Math.round(v * 10) / 10;
 
-// A small top-down map of one hole with the round's flight paths, as an SVG
-// string (numbers only, no user text). Drawn in the hole's own world units.
+// One hole of a replay with its flight paths.
 export function replayHoleSvg(r: Replay, holeIdx: number): string | null {
   let hole;
   try { hole = buildRound(r.seed, r.mode, r.scale ?? 1)[holeIdx]; } catch { return null; }
   const shots = (r.paths[holeIdx] ?? []).filter((p) => p.length > 1);
   if (!hole || !shots.length) return null;
+  return holeSvg(hole, shots);
+}
 
+// A small top-down map of one hole as an SVG string (numbers only, no user text),
+// drawn in the hole's own world units: flight paths, or a dashed ring of `ring`
+// px around the pin. `width` is the least it shows, so a short shot can fill it.
+export function holeSvg(hole: Hole, shots: Vec[][], { ring, width = hole.worldW ?? W }: { ring?: number; width?: number } = {}): string {
   const pts = [hole.tee, hole.basket, ...shots.flat()];
   let x0 = Math.min(...pts.map((p) => p.x)), x1 = Math.max(...pts.map((p) => p.x));
   let y0 = Math.min(...pts.map((p) => p.y)), y1 = Math.max(...pts.map((p) => p.y));
   const pad = 40;
   x0 -= pad; x1 += pad; y0 -= pad; y1 += pad;
   // Keep the panel's tall shape (about 2:3) so short holes don't zoom in absurdly.
-  const minW = Math.max(hole.worldW ?? W, (y1 - y0) * 0.66);
+  const minW = Math.max(width, (y1 - y0) * 0.66);
   if (x1 - x0 < minW) { const c = (x0 + x1) / 2; x0 = c - minW / 2; x1 = c + minW / 2; }
   const minH = (x1 - x0) * 1.5;
   if (y1 - y0 < minH) { const c = (y0 + y1) / 2; y0 = c - minH / 2; y1 = c + minH / 2; }
@@ -114,6 +119,7 @@ export function replayHoleSvg(r: Replay, holeIdx: number): string | null {
     ...fairways.map((f) => `<polyline points="${poly(f)}" fill="none" stroke="#24452c" stroke-width="${n1(hole.fwWidth)}" stroke-linecap="round" stroke-linejoin="round"/>`),
     ...hole.water.map((w) => `<rect x="${n1(w.x)}" y="${n1(w.y)}" width="${n1(w.w)}" height="${n1(w.h)}" rx="${n1(u * 1.5)}" fill="#1d4f78"/>`),
     ...(hole.obZones ?? []).map((w) => `<rect x="${n1(w.x)}" y="${n1(w.y)}" width="${n1(w.w)}" height="${n1(w.h)}" fill="#3a1d22" opacity="0.7"/>`),
+    ...(hole.walls ?? []).map((w) => `<line x1="${n1(w.x)}" y1="${n1(w.y)}" x2="${n1(w.x + w.w)}" y2="${n1(w.y)}" stroke="#a8794a" stroke-width="${n1(u * 1.6)}"/>`),
     ...hole.trees
       .filter((t) => t.x > x0 - t.r && t.x < x1 + t.r && t.y > y0 - t.r && t.y < y1 + t.r)
       .map((t) => `<circle cx="${n1(t.x)}" cy="${n1(t.y)}" r="${n1(t.r)}" fill="#0c1a10" stroke="#2f5a37" stroke-width="${n1(u * 0.6)}"/>`),
@@ -126,7 +132,8 @@ export function replayHoleSvg(r: Replay, holeIdx: number): string | null {
     const end = p[p.length - 1];
     parts.push(`<circle cx="${n1(end.x)}" cy="${n1(end.y)}" r="${n1(u * 1.5)}" fill="${color}"/>`);
   });
-  parts.push(`<circle cx="${n1(hole.basket.x)}" cy="${n1(hole.basket.y)}" r="${n1(u * 4.5)}" fill="none" stroke="#f5d24a" stroke-width="${n1(u * 0.9)}"/>`);
+  if (ring) parts.push(`<circle cx="${n1(hole.basket.x)}" cy="${n1(hole.basket.y)}" r="${n1(ring)}" fill="#36D7B7" fill-opacity="0.15" stroke="#36D7B7" stroke-width="${n1(u * 0.8)}" stroke-dasharray="${n1(u * 2)} ${n1(u * 1.4)}"/>`);
+  else parts.push(`<circle cx="${n1(hole.basket.x)}" cy="${n1(hole.basket.y)}" r="${n1(u * 4.5)}" fill="none" stroke="#f5d24a" stroke-width="${n1(u * 0.9)}"/>`);
   parts.push(`<circle cx="${n1(hole.basket.x)}" cy="${n1(hole.basket.y)}" r="${n1(u * 2)}" fill="#f5d24a"/>`);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n1(x0)} ${n1(y0)} ${n1(vw)} ${n1(vh)}" preserveAspectRatio="xMidYMid slice">${parts.join("")}</svg>`;
 }
