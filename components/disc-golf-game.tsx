@@ -4171,6 +4171,8 @@ export function DiscGolfGame() {
         // Island in a home-screen PWA — pad down past the top safe area.
         style={{ paddingTop: "max(env(safe-area-inset-top), 0.5rem)" }}
       >
+        {/* The title and boot screens show their own; a round and its results have only h2s. */}
+        {entryResolved && screen !== "title" && <h1 className="sr-only">Disc Golf Arcade</h1>}
         <canvas
           ref={canvasRef}
           width={W}

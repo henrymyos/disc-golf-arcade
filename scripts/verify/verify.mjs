@@ -127,6 +127,7 @@ groups.round = async size => {
     return { title: /Round complete!/.test(t), holes: Number(/· (\d+) holes ·/i.exec(t)?.[1]), total: Number(/(\d+) throws ·/.exec(t)?.[1]) };
   });
   check(res.title, "results say \"Round complete!\"");
+  check(await p.evaluate(() => document.querySelectorAll("h1").length) === 1, "the results have one page heading");
   check(res.holes === holes.size, `hole count matches the course (results ${res.holes}, played ${holes.size})`);
   check(Number.isFinite(res.total) && res.total >= throws && res.total < 6 * res.holes, `total strokes ${res.total} finite, >= ${throws} throws, < ${6 * res.holes}`);
   // Disc Mastery: the round credits points to the discs thrown, saved and shown in one line.
@@ -798,6 +799,7 @@ groups.oneshot = async size => {
   const saved = () => p.evaluate(() => ({ stars: JSON.parse(localStorage.getItem("discgolf.shotstars.v1") || "{}").open ?? 0, coins: Number(localStorage.getItem("discgolf.coins.v1") || 0) }));
   for (const t of ["^Practice", "^One Shot \\d", "^1\\. Open air"]) { await waitText(p, t); await clickText(p, t); }
   if (!check(await nextState(p).catch(() => "timeout") === "aim", "one shot: the shot starts")) return p;
+  check(await p.evaluate(() => document.querySelectorAll("h1").length) === 1, "in play: one page heading");
   const before = await saved();
   await p.evaluate(() => window.__dga.throw(Math.PI / 2, 0.4)); // the wrong way
   check(await waitText(p, "ft from the pin").then(() => true, () => false), "one shot: a miss shows the distance");
