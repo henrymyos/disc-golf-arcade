@@ -64,7 +64,7 @@ import {
 import { themeInk, treeStyleFor, drawBasket, drawTree, drawTrail, drawWeather, drawPowerRing, drawRough, drawHoleFeatures } from "./game/draw";
 import { Coin, hubCard, titleCardSm, GoalStar, Overlay, btn, ordinal, boardNote, type BoardRows } from "./panels/ui";
 import { HolePracticePicker } from "./panels/HolePracticePicker";
-import { OneShotPicker, ShotResultCard, type ShotResult } from "./panels/OneShotPanels";
+import { DayShotCard, OneShotPicker, ShotResultCard, type ShotResult } from "./panels/OneShotPanels";
 import { SHOTS, STAR_RINGS, COINS_PER_STAR, shotStars, shotBadges, totalShotStars, dareResult, dayShotAfter, dayShotLine, landed, parseShotDare, shotOfDay, shotDareLink, type ShotDare } from "@/lib/discgolf/shots";
 import { TutorialPanel } from "./panels/TutorialPanel";
 import { TutorialCoach } from "./play/TutorialCoach";
@@ -4418,8 +4418,9 @@ export function DiscGolfGame() {
                       <button type="button" onClick={() => setHub("online")} className={hubCard}>
                         <span className="font-black text-lg lg:text-xl">Online</span>
                       </button>
-                      <button type="button" onClick={() => setHub("practice")} className={hubCard}>
-                        <span className="font-black text-lg lg:text-xl">Practice</span>
+                      <button type="button" onClick={() => setHub("practice")} className={`${hubCard} !flex-col !py-1.5`}>
+                        <span className="font-black text-lg lg:text-xl leading-tight">Practice</span>
+                        {today > 0 && !readDayShot(today).tries && <span className="text-gray-400 text-[11px] lg:text-sm lg:font-medium">New shot of the day</span>}
                       </button>
                     </div>
                     {newPlayer && roundsPlayed === 0 && (
@@ -4490,6 +4491,7 @@ export function DiscGolfGame() {
               {hub === "practice" && (
                 <div className={`w-full flex flex-col gap-3 ${menuTopMargin}`}>
                   <button type="button" onClick={() => setHub("home")} className={`${titleCardSm} !flex-none self-start px-3`}>‹ Back</button>
+                  <DayShotCard today={today} onPick={(i) => { setHub("oneShot"); startMini("shot", i); }} />
                   <button type="button" onClick={() => setTutorialOpen(true)} className={hubCard}>
                     <span className="font-black text-lg">How to Play</span>
                   </button>

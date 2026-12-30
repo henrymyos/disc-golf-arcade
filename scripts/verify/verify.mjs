@@ -859,15 +859,21 @@ groups.oneshot = async size => {
   await p.keyboard.press("Escape"); await waitText(p, "^30/60 ★"); await clickText(p, "‹ Back$");
   check(await p.evaluate(() => !document.body.innerText.includes("dares you") && !location.search), "one shot: a dare you won is gone");
   await p.screenshot({ path: path.join(OUT, `${size.width}-oneshot-list.png`) });
-  // The shot of the day sits on top of the list and keeps today's best.
-  await clickText(p, "^One Shot \\d"); await waitText(p, "^Shot of the day");
+  // The shot of the day: announced at home, one tap from Practice, kept on top of the list.
   await p.evaluate(() => localStorage.removeItem("discgolf.dayshot.v1")); // it may be a shot thrown above
+  await clickText(p, "‹ Back$");
+  check(await waitText(p, "^Practice.*New shot of the day").then(() => true, () => false), "one shot: home says there's a new shot of the day");
+  await p.screenshot({ path: path.join(OUT, `${size.width}-oneshot-day-home.png`) });
+  await clickText(p, "^Practice"); await waitText(p, "^Shot of the day");
+  await p.screenshot({ path: path.join(OUT, `${size.width}-oneshot-day-practice.png`) });
   await clickText(p, "^Shot of the day"); await nextState(p); await planAndThrow(p);
   check(await waitText(p, "Shot of the day: .+ · 1 try").then(() => true, () => false), "one shot: the shot of the day counts the try");
   await p.screenshot({ path: path.join(OUT, `${size.width}-oneshot-day.png`) });
   await p.keyboard.press("Escape");
   check(await waitText(p, "^Shot of the day.*· 1 try").then(() => true, () => false), "one shot: the list shows today's best");
   await p.screenshot({ path: path.join(OUT, `${size.width}-oneshot-day-list.png`) });
+  await clickText(p, "‹ Back$"); await waitText(p, "^Hole Practice"); await clickText(p, "‹ Back$"); await waitText(p, "^Practice");
+  check(!(await p.evaluate(() => document.body.innerText.includes("New shot of the day"))), "one shot: once tried, home stops saying it's new");
   return p;
 };
 
@@ -1101,12 +1107,12 @@ groups.comfort = async size => {
   await tap("^Courses$"); await tap("Tour Venues$"); await audit("Courses"); await close(); await tap("^Courses$");
   check(await p.evaluate(() => [...document.querySelectorAll('[aria-pressed="true"]')].some(b => /Tour Venues/.test(b.textContent))), "Courses reopens on the tab you left");
   await close(); await tap("^‹ Back$");
-  await tap("^Practice$"); await tap("^Hole Practice$");
+  await tap("^Practice"); await tap("^Hole Practice$");
   await press("Practice course"); await audit("Practice courses"); await p.evaluate(() => [...document.querySelectorAll("[role=option]")].find(o => /Olympus/.test(o.textContent)).click());
   await tap("^15$"); await tap("^4par"); await nextState(p); await p.evaluate(() => window.__dga.finish());
   await tap("^Hole 5 ›$"); await nextState(p);
   check(await p.evaluate(() => window.__dga.screen()) === "playing", "after a practice hole, one tap plays the next");
-  await p.goto(`${BASE}/`); await tap("^Practice$"); await tap("^Hole Practice$");
+  await p.goto(`${BASE}/`); await tap("^Practice"); await tap("^Hole Practice$");
   check(await p.evaluate(() => /Olympus/.test(document.querySelector('[aria-label^="Practice course"]').textContent) && document.querySelector('[aria-label="15 mph"]').getAttribute("aria-pressed") === "true"), "Hole Practice remembers the course and wind");
   // The course list opens at the current course, walks with the arrow keys, and Esc closes only the list.
   const option = () => p.evaluate(() => { const o = document.activeElement, l = o.closest("[role=listbox]")?.getBoundingClientRect(), r = o.getBoundingClientRect(); return l ? { name: o.textContent, seen: r.top >= l.top && r.bottom <= l.bottom } : o.getAttribute("aria-label"); });
