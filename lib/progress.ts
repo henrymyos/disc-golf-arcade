@@ -7,7 +7,7 @@ import type { DailyReward } from "./discgolf/wallet";
 import type { RoundStats } from "./discgolf/stats";
 import { mergeMastery, cleanMastery, type DiscMastery } from "./discgolf/mastery";
 import { mergeStreak, normalizeStreak, type StreakState } from "./discgolf/streak";
-import { cleanShotStars } from "./discgolf/shots";
+import { cleanDayShot, cleanShotStars, type DayShot } from "./discgolf/shots";
 import { SEASON_HISTORY_MAX, type RankedState, type SeasonRecord } from "./discgolf/ranked";
 import { finishedDailyDays } from "./discgolf/goals";
 import { centralDay, centralWeek } from "./discgolf/time";
@@ -36,6 +36,7 @@ export const BAGSEEN_KEY = "discgolf.bagseen.v1"; // disc keys already auto-proc
 export const LEVELREWARD_KEY = "discgolf.levelreward.v1"; // highest level whose disc draft was resolved
 export const DAILYSTARS_KEY = "discgolf.dailystars.v1"; // Daily Challenge stars earned, keyed by day index
 export const SHOTSTARS_KEY = "discgolf.shotstars.v1"; // One Shot: best stars per shot id (lib/discgolf/shots)
+export const DAYSHOT_KEY = "discgolf.dayshot.v1"; // One Shot: today's tries and best on the shot of the day (this device only)
 export const DAILYBEST_KEY = "discgolf.dailybest.v1"; // best to-par on each day's own Daily Challenge, keyed by day index
 export const COINSEARNED_KEY = "discgolf.coinsEarned.v1"; // lifetime coins earned (monotonic, for loss-free merge)
 export const COINSSPENT_KEY = "discgolf.coinsSpent.v1"; // lifetime coins spent (monotonic, for loss-free merge)
@@ -279,6 +280,10 @@ export function readShotStars(): Record<string, number> {
   return cleanShotStars(parse<unknown>(localStorage.getItem(SHOTSTARS_KEY), null));
 }
 
+export function readDayShot(day: number): DayShot {
+  return cleanDayShot(typeof localStorage === "undefined" ? null : parse<unknown>(localStorage.getItem(DAYSHOT_KEY), null), day);
+}
+
 // Wipe this device's saved progress (device SETTINGS are kept). Used on sign-out
 // so the next "Play offline" / sign-up is a fresh account; the signed-out
 // account's data lives in the cloud, which logging back in restores. PENDING_KEY stays:
@@ -286,7 +291,7 @@ export function readShotStars(): Record<string, number> {
 export function clearLocalProgress() {
   if (typeof localStorage === "undefined") return;
   const ghosts = Object.keys(localStorage).filter((k) => k.startsWith(GHOST_PREFIX));
-  for (const k of [...ghosts, BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, UPDATEDAT_KEY, LIFETIME_KEY, MASTERY_KEY, TOURBEST_KEY, GOLDSTAMPS_KEY, CAREERSGONE_KEY, STREAK_KEY, SHOTSTARS_KEY]) {
+  for (const k of [...ghosts, BEST_KEY, WBEST_KEY, OBEST_KEY, HOLEBEST_KEY, COURSEHOLEBEST_KEY, ACH_KEY, HIST_KEY, CAREER_KEY, CAREERS_KEY, COINS_KEY, DAILY_KEY, OWNED_KEY, PROFILE_KEY, RANKED_KEY, BAG_KEY, BAGSEEN_KEY, LEVELREWARD_KEY, DAILYSTARS_KEY, DAILYBEST_KEY, COINSEARNED_KEY, COINSSPENT_KEY, UPDATEDAT_KEY, LIFETIME_KEY, MASTERY_KEY, TOURBEST_KEY, GOLDSTAMPS_KEY, CAREERSGONE_KEY, STREAK_KEY, SHOTSTARS_KEY, DAYSHOT_KEY]) {
     try { localStorage.removeItem(k); } catch { /* ignore */ }
   }
 }

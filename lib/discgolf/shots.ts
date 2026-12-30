@@ -69,6 +69,21 @@ export function shotBadges(stars: Record<string, number>): string[] {
   return [...(n >= 30 ? ["shots30"] : []), ...(n >= SHOTS.length * 3 ? ["shots60"] : [])];
 }
 
+// The shot of the day, the same one for everybody (7 and 20 share no factor, so all 20 come round).
+export const shotOfDay = (day: number) => (day * 7) % SHOTS.length;
+// How it's going today. ft: the closest throw that earned a star, null until there is one.
+export type DayShot = { day: number; tries: number; ft: number | null };
+export function cleanDayShot(v: unknown, day: number): DayShot {
+  const o = (v && typeof v === "object" ? v : {}) as Partial<DayShot>;
+  if (o.day !== day || !Number.isInteger(o.tries)) return { day, tries: 0, ft: null };
+  return { day, tries: Math.max(0, o.tries!), ft: Number.isInteger(o.ft) ? Math.max(0, o.ft!) : null };
+}
+// Once it's in the basket the day is done: "3 tries" stays how many it took.
+export const dayShotAfter = (s: DayShot, stars: number, ft: number): DayShot =>
+  s.ft === 0 ? s : ({ ...s, tries: s.tries + 1, ft: !stars ? s.ft : Math.min(ft, s.ft ?? ft) });
+export const dayShotLine = ({ tries, ft }: DayShot): string =>
+  `${ft === null ? "No star yet" : ft === 0 ? "In the basket" : `Best ${ft} ft`} · ${tries} ${tries === 1 ? "try" : "tries"}`;
+
 // A dare link: ?shot=<shot id>.<feet from the pin>.<name>. Only a throw that earned a star can be one.
 export type ShotDare = { index: number; ft: number; name: string };
 export function parseShotDare(raw: string | null): ShotDare | null {

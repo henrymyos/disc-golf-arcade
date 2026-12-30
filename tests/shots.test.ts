@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { ACHIEVEMENTS, ADV_DISCS, CATCH_R, STRAIGHT_SPEED_MUL, releaseSpeedMul, stepFlight, type Flight, type Hole, type Release } from "../lib/discgolf/engine";
-import { SHOTS, shotStars, cleanShotStars, shotBadges, dareResult, parseShotDare, shotDareLink } from "../lib/discgolf/shots";
+import { SHOTS, cleanDayShot, dayShotAfter, dayShotLine, shotOfDay, shotStars, cleanShotStars, shotBadges, dareResult, parseShotDare, shotDareLink } from "../lib/discgolf/shots";
 
 const CORE = ADV_DISCS.filter((d) => d.key === "aviar" || d.key === "buzzz"); // what a new player has
 function land(hole: Hole, disc: (typeof CORE)[number], angle: number, power: number, release: Release, side: number) {
@@ -68,5 +68,22 @@ describe("dare links", () => {
     const dare = { index: 0, ft: 12, name: "Sam" };
     expect([dareResult(dare, 0, 3), dareResult(dare, 1, 13), dareResult(dare, 2, 12), dareResult(dare, 3, 0)].map((r) => r.done)).toEqual([false, false, true, true]);
     expect(dareResult(dare, 2, 12).text).toBe("You matched Sam");
+  });
+});
+
+describe("shot of the day", () => {
+  it("brings every shot round once in 20 days", () => {
+    expect(new Set(Array.from({ length: 20 }, (_, i) => shotOfDay(20817 + i))).size).toBe(20);
+  });
+  it("keeps the closest star throw of the day and counts every try", () => {
+    let s = cleanDayShot(null, 5);
+    for (const [stars, ft] of [[0, 3], [1, 40], [3, 8], [2, 30]]) s = dayShotAfter(s, stars, ft);
+    expect(s).toEqual({ day: 5, tries: 4, ft: 8 });
+    expect(dayShotLine(s)).toBe("Best 8 ft · 4 tries");
+    const holed = dayShotAfter(s, 3, 0);
+    expect(dayShotLine(holed)).toBe("In the basket · 5 tries");
+    expect(dayShotAfter(holed, 1, 40)).toEqual(holed);
+    expect(dayShotLine(dayShotAfter(cleanDayShot(s, 6), 0, 99))).toBe("No star yet · 1 try");
+    for (const bad of ["x", { day: 5 }, { day: 5, tries: "9", ft: 1 }]) expect(cleanDayShot(bad, 5)).toEqual({ day: 5, tries: 0, ft: null });
   });
 });

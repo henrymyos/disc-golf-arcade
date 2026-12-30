@@ -859,6 +859,15 @@ groups.oneshot = async size => {
   await p.keyboard.press("Escape"); await waitText(p, "^30/60 ★"); await clickText(p, "‹ Back$");
   check(await p.evaluate(() => !document.body.innerText.includes("dares you") && !location.search), "one shot: a dare you won is gone");
   await p.screenshot({ path: path.join(OUT, `${size.width}-oneshot-list.png`) });
+  // The shot of the day sits on top of the list and keeps today's best.
+  await clickText(p, "^One Shot \\d"); await waitText(p, "^Shot of the day");
+  await p.evaluate(() => localStorage.removeItem("discgolf.dayshot.v1")); // it may be a shot thrown above
+  await clickText(p, "^Shot of the day"); await nextState(p); await planAndThrow(p);
+  check(await waitText(p, "Shot of the day: .+ · 1 try").then(() => true, () => false), "one shot: the shot of the day counts the try");
+  await p.screenshot({ path: path.join(OUT, `${size.width}-oneshot-day.png`) });
+  await p.keyboard.press("Escape");
+  check(await waitText(p, "^Shot of the day.*· 1 try").then(() => true, () => false), "one shot: the list shows today's best");
+  await p.screenshot({ path: path.join(OUT, `${size.width}-oneshot-day-list.png`) });
   return p;
 };
 

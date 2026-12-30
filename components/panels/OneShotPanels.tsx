@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { readShotStars } from "@/lib/progress";
-import { SHOTS, STAR_RINGS, totalShotStars } from "@/lib/discgolf/shots";
+import { readDayShot, readShotStars } from "@/lib/progress";
+import { dayShotLine, SHOTS, shotOfDay, STAR_RINGS, totalShotStars } from "@/lib/discgolf/shots";
 import { pxToFeet, type Achievement } from "@/lib/discgolf/engine";
 import { btn, Coin, titleCardSm } from "./ui";
 
-export type ShotResult = { stars: number; ft: number; wet: boolean; coins: number; badges: Achievement[]; dare?: string };
+export type ShotResult = { stars: number; ft: number; wet: boolean; coins: number; badges: Achievement[]; dare?: string; day?: string };
 
 function Stars({ n, className = "" }: { n: number; className?: string }) {
   return (
@@ -17,8 +17,9 @@ function Stars({ n, className = "" }: { n: number; className?: string }) {
 }
 
 // The 20 shots with their best stars. Every shot is open from the start.
-export function OneShotPicker({ onBack, onPick }: { onBack: () => void; onPick: (index: number) => void }) {
+export function OneShotPicker({ today, onBack, onPick }: { today: number; onBack: () => void; onPick: (index: number) => void }) {
   const [stars] = useState(readShotStars);
+  const daily = shotOfDay(today), done = readDayShot(today);
   return (
     <div className="w-full flex flex-col gap-2 text-left">
       <div className="flex items-center justify-between">
@@ -26,6 +27,12 @@ export function OneShotPicker({ onBack, onPick }: { onBack: () => void; onPick: 
         <p className="text-[#f5d24a] font-mono font-bold text-sm">{totalShotStars(stars)}/{SHOTS.length * 3} ★</p>
       </div>
       <p className="text-gray-400 text-[11px]">One throw per try. Land within {pxToFeet(STAR_RINGS[0])} ft of the pin for 3 stars.</p>
+      <button type="button" onClick={() => onPick(daily)}
+        className="min-h-11 rounded-lg bg-[#1a1d23] border border-[#36D7B7]/50 hover:border-[#36D7B7] px-2.5 py-2 text-left transition">
+        <span className="block text-[#36D7B7] font-bold text-xs">Shot of the day</span>
+        <span className="block text-white font-bold text-[13px] leading-tight">{SHOTS[daily].name}</span>
+        <span className="block text-gray-400 text-xs mt-0.5">{done.tries ? dayShotLine(done) : "How close can you get today?"}</span>
+      </button>
       <div className="grid grid-cols-2 gap-1.5">
         {SHOTS.map((s, i) => (
           <button key={s.id} type="button" onClick={() => onPick(i)}
@@ -41,7 +48,7 @@ export function OneShotPicker({ onBack, onPick }: { onBack: () => void; onPick: 
 
 // Sits at the bottom of the board, so the flight and the rings stay in view.
 export function ShotResultCard({ index, result, onRetry, onNext, onList, onDare }: { index: number; result: ShotResult; onRetry: () => void; onNext: () => void; onList: () => void; onDare: () => Promise<string | null> }) {
-  const { stars, ft, wet, coins, badges, dare } = result;
+  const { stars, ft, wet, coins, badges, dare, day } = result;
   const [note, setNote] = useState<string | null>(null); // "Link copied"
   const more = index + 1 < SHOTS.length;
   const next = stars > 0 && more; // a shot you got points to the next one; a miss points to another try
@@ -55,6 +62,7 @@ export function ShotResultCard({ index, result, onRetry, onNext, onList, onDare 
           {coins > 0 && <span className="text-[#f5d24a]"> · +{coins} <Coin /></span>}
         </p>
         {dare && <p className="text-[#36D7B7] text-xs font-bold mt-1">⚔ {dare}</p>}
+        {day && <p className="text-[#36D7B7] text-xs font-bold mt-1">Shot of the day: {day}</p>}
         {stars === 0 && <p className="text-gray-400 text-xs mt-0.5">{SHOTS[index].hint}</p>}
         {badges.map((b) => (
           <p key={b.id} className="text-[#f5d24a] text-xs font-bold mt-1">{b.emoji} Badge: {b.name} · +{b.coins} <Coin /></p>
