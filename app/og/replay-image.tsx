@@ -1,6 +1,8 @@
 import { ImageResponse } from "next/og";
 import type { Replay } from "@/lib/discgolf/replay";
-import { replayCard, mapHoleIndex, replayHoleSvg, svgDataUri, resultColor } from "@/lib/discgolf/replayCard";
+import { replayCard, mapHoleIndex, replayHoleSvg, holeSvg, svgDataUri, resultColor } from "@/lib/discgolf/replayCard";
+import { SHOTS, type ShotDare } from "@/lib/discgolf/shots";
+import { FEET_PER_PX } from "@/lib/discgolf/engine";
 
 const BG = "#0f1117";
 const TEAL = "#36D7B7";
@@ -73,5 +75,36 @@ export function replayImage(r: Replay) {
       </div>
     ),
     { width: 1200, height: 630, headers: { "cache-control": "public, max-age=86400, s-maxage=31536000, immutable" } },
+  );
+}
+
+// The card a One Shot dare unfurls as: who dares you, how close they got, and a
+// map of the shot with a ring at their distance.
+export function dareImage({ index, ft, name }: ShotDare) {
+  const s = SHOTS[index];
+  const svg = holeSvg(s.hole, [], { ring: ft / FEET_PER_PX, width: 160 });
+  return new ImageResponse(
+    (
+      <div style={{ width: "1200px", height: "630px", display: "flex", background: `linear-gradient(135deg, #1c2233 0%, ${BG} 70%)`, padding: "56px 64px", fontFamily: "monospace", gap: "48px" }}>
+        <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", flex: 1, minWidth: 0 }}>
+          <Logo />
+          <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+            <div style={{ display: "flex", fontSize: "34px", color: GOLD, fontWeight: 700 }}>⚔ {name} dares you</div>
+            <div style={{ display: "flex", alignItems: "flex-end", gap: "20px" }}>
+              <div style={{ display: "flex", fontSize: ft ? "130px" : "84px", fontWeight: 800, color: "#fff", lineHeight: 1 }}>{ft ? `${ft} ft` : "In the basket"}</div>
+              {ft > 0 && <div style={{ display: "flex", fontSize: "32px", color: MUTED, paddingBottom: "14px" }}>from the pin</div>}
+            </div>
+            <div style={{ display: "flex", fontSize: "36px", color: "#fff", fontWeight: 700, marginTop: "8px" }}>{s.name}</div>
+            <div style={{ display: "flex", fontSize: "28px", color: MUTED }}>{s.hint}</div>
+          </div>
+          <div style={{ display: "flex", fontSize: "30px", color: TEAL, fontWeight: 700 }}>{ft ? "One throw. Get closer →" : "One throw. Match it →"}</div>
+        </div>
+        <div style={{ display: "flex", width: "345px", height: "518px", borderRadius: "18px", overflow: "hidden", border: "2px solid rgba(255,255,255,0.14)", background: "#14251a" }}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- Satori renders plain <img> only */}
+          <img src={svgDataUri(svg)} width={345} height={518} alt="" style={{ width: "345px", height: "518px" }} />
+        </div>
+      </div>
+    ),
+    { width: 1200, height: 630 },
   );
 }

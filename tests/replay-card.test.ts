@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { buildRound, PROTOUR_COURSES } from "../lib/discgolf/engine";
 import { buildReplay, type Replay } from "../lib/discgolf/replay";
-import { replayCard, mapHoleIndex, replayHoleSvg, holeLabel, emojiCard, shareText, dailyDateLabel } from "../lib/discgolf/replayCard";
+import { replayCard, mapHoleIndex, replayHoleSvg, holeSvg, holeLabel, emojiCard, shareText, dailyDateLabel } from "../lib/discgolf/replayCard";
+import { SHOTS } from "../lib/discgolf/shots";
 import { centralDay } from "../lib/discgolf/time";
 
 // One straight throw per stroke from tee toward the basket, so every hole has paths.
@@ -60,6 +61,15 @@ describe("replay share card", () => {
     const c = replayCard(r);
     expect(mapHoleIndex(r, c)).not.toBe(2);
     expect(replayHoleSvg(r, 2)).toBeNull();
+  });
+
+  it("draws a One Shot hole with the distance to beat, close up, fences included", () => {
+    const { hole } = SHOTS.find((s) => s.id === "gate")!;
+    const svg = holeSvg(hole, [], { ring: 20, width: 160 });
+    expect(svg).toContain(`r="20" fill="#36D7B7"`);
+    expect(svg.match(/<line /g)).toHaveLength(2);
+    expect(+svg.match(/viewBox="\S+ \S+ (\S+)/)![1]).toBeLessThan(200);
+    expect(holeSvg(hole, [])).not.toContain("stroke-dasharray");
   });
 });
 

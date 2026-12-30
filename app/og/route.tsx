@@ -2,7 +2,8 @@ import { ImageResponse } from "next/og";
 import { parseChallenge } from "@/lib/discgolf/challenge";
 import { loadReplay } from "@/actions/replays";
 import { isReplayId } from "@/lib/discgolf/replay";
-import { replayImage } from "./replay-image";
+import { parseShotDare } from "@/lib/discgolf/shots";
+import { dareImage, replayImage } from "./replay-image";
 
 // Dynamic Open Graph image for shared challenge links (and a default card).
 // 1200×630 is the standard OG/Twitter large-image size.
@@ -41,6 +42,8 @@ export async function GET(req: Request) {
     const r = await loadReplay(rp).catch(() => null);
     if (r) return replayImage(r);
   }
+  const dare = parseShotDare(searchParams.get("shot"));
+  if (dare) return dareImage(dare);
   const c = parseChallenge(searchParams.get("ch"));
 
   const header = (

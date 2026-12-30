@@ -840,6 +840,12 @@ groups.oneshot = async size => {
   // A friend's dare: the link names the shot, a miss leaves it standing, a better throw wins it.
   await p.goto(`${BASE}/?shot=open.35.Sam`); await waitText(p, "Sam dares you: 35 ft from the pin on Open air");
   await p.screenshot({ path: path.join(OUT, `${size.width}-oneshot-dared.png`) });
+  const card = await p.evaluate(async () => {
+    const url = document.querySelector('meta[property="og:image"]')?.content ?? "";
+    const { pathname, search } = new URL(url, location.href), r = await fetch(pathname + search);
+    return { title: document.title, search, type: r.ok && r.headers.get("content-type") };
+  });
+  check(card.title.startsWith("Sam dares you") && card.search === "?shot=open.35.Sam" && card.type === "image/png", `one shot: a dare link has its own preview (${JSON.stringify(card)})`);
   await clickText(p, "Sam dares you"); await nextState(p);
   await p.evaluate(() => window.__dga.throw(Math.PI / 2, 0.4));
   check(await waitText(p, "Sam still leads").then(() => true, () => false), "one shot: a miss leaves the dare standing");
