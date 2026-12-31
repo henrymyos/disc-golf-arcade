@@ -239,8 +239,8 @@ groups.stats = async size => {
   const p = await open("/", { ...size, storage });
   await waitText(p, "^Single Player$");
   await clickText(p, "^🥏"); // Profile
-  await waitText(p, "Stats$");
-  await clickText(p, "Stats$");
+  await waitText(p, "[Ss]tats$");
+  await clickText(p, "[Ss]tats$");
   await waitText(p, "^Last 20 rounds");
   const s = await p.evaluate(() => ({ text: document.body.innerText, sw: document.documentElement.scrollWidth, iw: innerWidth, bars: document.querySelector('[aria-label^="Oldest first"]')?.children.length }));
   check(/Last 5: -2.2 a round · before that: \+1.5/.test(s.text), "stats: the last 5 rounds against the ones before");
@@ -248,7 +248,23 @@ groups.stats = async size => {
   check(/21 rds · best 23 ·/.test(s.text) && /0 rds · best 51 ·/.test(s.text), "stats: a course best older than the history still counts");
   check(s.bars === 20 && s.sw <= s.iw, `stats: 20 bars, no horizontal overflow (${s.bars}, ${s.sw} <= ${s.iw})`);
   check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.slice(0, 3).join(" | ") : ""}`);
-  return p;
+  await p.ctx.close();
+  // "Your 2026", on Jan 2 2027: the year's numbers without January's round, and a picture to share.
+  const jan2 = Date.UTC(2027, 0, 2, 18), rounds = Array.from({ length: 6 }, (_, i) => ({ ...row(-2, 0), date: jan2 - i * 864e5 * 2 }));
+  const y = await open("/", { ...size, storage: { "discgolf.history.v1": JSON.stringify(rounds.reverse()), "discgolf.lifetime.v1": JSON.stringify({ rounds: 141, aces: 7 }),
+    "discgolf.dailybest.v1": JSON.stringify({ 20815: -3, 20816: -1, 20817: 0 }), "discgolf.tourbests.v1": JSON.stringify({ [TOUR_SEED]: 60 }) } });
+  await y.evaluateOnNewDocument(t => { const skew = t - Date.now(), now = Date.now.bind(Date); Date.now = () => now() + skew; }, jan2);
+  await y.reload({ waitUntil: "load" });
+  await waitText(y, "^Single Player$");
+  await clickText(y, "^🥏");
+  await waitText(y, "^📊 2026 stats$").then(() => clickText(y, "^📊 2026 stats$"));
+  const card = await y.waitForSelector('[data-testid="year-card"]', { timeout: 5000 }).then(e => e.evaluate(n => ({ text: [...n.querySelectorAll("dl > div")].map(d => `${d.querySelector("dd").textContent} ${d.querySelector("dt").textContent}`).join(" · "), fits: n.scrollWidth <= n.clientWidth })), () => null);
+  check(card?.fits && /^140 rounds · 7 aces · 3 Dailies finished · 3 days longest streak · 1\/21 tour stamps/.test(card.text), `Your 2026 leaves January out and fits (${card?.text})`);
+  await y.evaluate(() => { for (const k of ["share", "canShare"]) Object.defineProperty(navigator, k, { value: undefined, configurable: true }); if (window.ClipboardItem) window.ClipboardItem = undefined; });
+  await clickText(y, "^Share my 2026$");
+  check(await waitText(y, "^Card downloaded$", 8000).then(() => true, () => false), "Share my 2026 renders the card offline");
+  check(y.errors.length === 0, `0 console errors${y.errors.length ? ": " + y.errors.slice(0, 3).join(" | ") : ""}`);
+  return y;
 };
 
 // Tour Passport page: reached from the Pro Tour panel; grid fits (no horizontal

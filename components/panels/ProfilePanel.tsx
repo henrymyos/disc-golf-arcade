@@ -17,7 +17,7 @@ import { focusAndRestore } from "@/lib/discgolf/gamepad";
 
 
 // Player profile — pick an avatar, set a name, see your level and badges.
-export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, bestScore, winthropBest, olympusBest, bagCount, shotStars = 0, mastery = {}, passport, streak, longestStreak, onSave, onBuyAvatar, onBag, onShop, onStats, hasAuth, user, onAccount, onSignOut, onClose }: {
+export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, bestScore, winthropBest, olympusBest, bagCount, shotStars = 0, mastery = {}, passport, streak, longestStreak, year = false, onSave, onBuyAvatar, onBag, onShop, onStats, hasAuth, user, onAccount, onSignOut, onClose }: {
   profile: PlayerProfile;
   coins: number;
   owned: string[];
@@ -37,6 +37,7 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
   onBag: () => void;
   onShop: () => void;
   onStats: () => void;
+  year?: boolean; // the Stats screen has a "Your 2026" card
   hasAuth: boolean;
   user: { email: string } | null;
   onAccount: () => void;
@@ -135,7 +136,7 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
         <div className="flex gap-2">
           <button type="button" onClick={onBag} className="flex-1 rounded-lg border border-[#36D7B7]/45 bg-[#1a1d23] hover:border-[#36D7B7] text-white text-xs font-bold min-h-11">🎒 Bag · {bagCount}/{BAG_MAX}</button>
           <button type="button" onClick={onShop} className="flex-1 rounded-lg border border-[#f5d24a]/45 bg-[#1a1d23] hover:border-[#f5d24a] text-white text-xs font-bold min-h-11">🛒 Shop</button>
-          <button type="button" onClick={onStats} className="flex-1 rounded-lg border border-white/15 bg-[#1a1d23] hover:border-white/35 text-white text-xs font-bold min-h-11">📊 Stats</button>
+          <button type="button" onClick={onStats} className="flex-1 rounded-lg border border-white/15 bg-[#1a1d23] hover:border-white/35 text-white text-xs font-bold min-h-11">{year ? "📊 2026 stats" : "📊 Stats"}</button>
         </div>
 
         {/* Avatar picker */}
