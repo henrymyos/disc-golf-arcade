@@ -22,6 +22,7 @@ export type Trail = {
   price: number;
   kind: TrailKind;
   colors: string[]; // palette the renderer draws with (tail → head)
+  earned?: string; // never sold: how to get it
 };
 
 // Free starters first, then solid colors, then the flashy effects (roughly by
@@ -43,6 +44,7 @@ export const TRAILS: Trail[] = [
   { key: "shadow", name: "Shadow", desc: "Dark smoky wake", price: 6300, kind: "shadow", colors: ["#1a1d23", "#5b4b8a"] },
   { key: "sparkle", name: "Sparkle", desc: "Twinkling stardust", price: 8500, kind: "sparkle", colors: ["#fff7cf", "#f5d24a"] },
   { key: "rainbow", name: "Rainbow", desc: "Full-spectrum streak", price: 10500, kind: "rainbow", colors: [] },
+  { key: "grandtour", name: "Grand Tour", desc: "Tour Passport: every stamp", price: 0, kind: "gradient", colors: ["#f5d24a", "#36D7B7"], earned: "every Passport stamp" },
 ];
 
 export const DEFAULT_TRAIL = "classic";
@@ -53,7 +55,7 @@ export function trailOwnKey(key: string): string {
 
 // A free trail is always available; a priced one needs its owned key.
 export function trailUnlocked(t: Trail, owned: string[]): boolean {
-  return t.price === 0 || owned.includes(trailOwnKey(t.key));
+  return (t.price === 0 && !t.earned) || owned.includes(trailOwnKey(t.key));
 }
 
 export function trailByKey(key: string | undefined | null): Trail | undefined {

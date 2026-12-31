@@ -152,3 +152,83 @@ export async function renderShareCard(r: Replay, card: ReplayCard, kicker: strin
 
   return new Promise((resolve) => cv.toBlob((b) => resolve(b), "image/png"));
 }
+
+// Tour Passport share card (1200×630): counts on the left, the stamp grid on the
+// right, same palette and call to action as the round card. Offline, no upload.
+export async function renderPassportCard(cells: { name: string; built: boolean; stamped: boolean; gold: boolean }[], t: { stamps: number; built: number; stars: number; maxStars: number; gold: number }): Promise<Blob | null> {
+  const cv = document.createElement("canvas");
+  cv.width = 1200;
+  cv.height = 630;
+  const c = cv.getContext("2d");
+  if (!c) return null;
+  const g = c.createLinearGradient(0, 0, 1200, 630);
+  g.addColorStop(0, "#1c2233");
+  g.addColorStop(0.7, BG);
+  c.fillStyle = g;
+  c.fillRect(0, 0, 1200, 630);
+  c.textBaseline = "alphabetic";
+  c.textAlign = "left";
+  c.fillStyle = TEAL;
+  c.font = `bold 26px ${FONT}`;
+  c.fillText("2026 TOUR PASSPORT", 64, 100);
+  c.fillStyle = "#fff";
+  c.font = `900 96px ${FONT}`;
+  c.fillText(`${t.stamps}/${t.built}`, 64, 210);
+  c.font = `bold 30px ${FONT}`;
+  c.fillStyle = MUTED;
+  c.fillText("stamps", 64, 252);
+  c.fillStyle = GOLD;
+  c.fillText(`★ ${t.stars}/${t.maxStars}   🥇 ${t.gold} gold`, 64, 320);
+  // Grid: 6 columns of round stamps.
+  const cols = 6, size = 72, gap = 14, x0 = 1200 - 64 - cols * size - (cols - 1) * gap, y0 = 64;
+  cells.forEach((cell, i) => {
+    const x = x0 + (i % cols) * (size + gap) + size / 2, y = y0 + Math.floor(i / cols) * (size + gap) + size / 2;
+    c.beginPath();
+    c.arc(x, y, size / 2 - 4, 0, Math.PI * 2);
+    c.lineWidth = 5;
+    c.setLineDash(cell.stamped || !cell.built ? [] : [8, 7]);
+    c.strokeStyle = !cell.built ? "#2a303b" : cell.gold ? GOLD : cell.stamped ? TEAL : "#4a5262";
+    c.fillStyle = cell.gold ? "rgba(245,210,74,0.22)" : cell.stamped ? "rgba(54,215,183,0.18)" : "transparent";
+    c.fill();
+    c.stroke();
+    c.setLineDash([]);
+  });
+  c.textAlign = "left";
+  c.font = `800 28px ${FONT}`;
+  const cta = "Play it free";
+  const bw = c.measureText(cta).width + 56;
+  c.fillStyle = TEAL;
+  roundRect(c, 64, 516, bw, 58, 14);
+  c.fill();
+  c.fillStyle = BG;
+  c.textBaseline = "middle";
+  c.fillText(cta, 92, 546);
+  c.font = `24px ${FONT}`;
+  c.fillStyle = MUTED;
+  c.fillText("discgolfarcade.com", 64 + bw + 22, 546);
+  return new Promise((resolve) => cv.toBlob((b) => resolve(b), "image/png"));
+}
+
+// Share an image + text: the native share sheet, else copy both, else download.
+// Returns a short status for the button, or null when the sheet handled it.
+export async function sharePng(blob: Blob | null, text: string, filename: string): Promise<string | null> {
+  try {
+    const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
+    const file = blob ? new File([blob], filename, { type: "image/png" }) : null;
+    if (file && nav.canShare?.({ files: [file] })) { await nav.share({ files: [file], text }); return null; }
+    if (!file && nav.share) { await nav.share({ text }); return null; }
+  } catch { return null; /* cancelled */ }
+  const CI = (window as unknown as { ClipboardItem?: typeof ClipboardItem }).ClipboardItem;
+  if (blob && CI && navigator.clipboard?.write) {
+    try { await navigator.clipboard.write([new CI({ [blob.type]: blob, "text/plain": new Blob([text], { type: "text/plain" }) })]); return "Card + link copied"; } catch { /* fall through */ }
+  }
+  if (blob) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    return "Card downloaded";
+  }
+  try { await navigator.clipboard.writeText(text); return "Link copied"; } catch { return "Couldn't share"; }
+}

@@ -4,7 +4,7 @@
 // saved on the player profile. The styling fields are read by the game canvas.
 
 export type DiscKind = "solid" | "glow" | "chrome" | "galaxy";
-export type DiscSkin = { key: string; name: string; desc: string; price: number; body: string; kind: DiscKind };
+export type DiscSkin = { key: string; name: string; desc: string; price: number; body: string; kind: DiscKind; earned?: string }; // earned: never sold, how to get it
 
 export type BasketSkin = { key: string; name: string; desc: string; price: number; pole: string; base: string; band: string; chains: string };
 
@@ -25,6 +25,7 @@ export const DISC_SKINS: DiscSkin[] = [
   { key: "ember", name: "Ember", desc: "Glowing molten disc", price: 5000, body: "#ff7a3b", kind: "glow" },
   { key: "chrome", name: "Chrome", desc: "Shiny metallic finish", price: 5500, body: "#d7dde6", kind: "chrome" },
   { key: "galaxy", name: "Galaxy", desc: "Deep-space swirl", price: 7000, body: "#6a4bd6", kind: "galaxy" },
+  { key: "season26", name: "Season '26", desc: "Tour Passport: 14 stamps", price: 0, body: "#36D7B7", kind: "chrome", earned: "14 Passport stamps" },
 ];
 
 // ── Basket skins (the target's metalwork). ──
@@ -94,8 +95,8 @@ export const COSMETIC_PREFIX = {
 export function cosmeticOwnKey(prefix: string, key: string): string {
   return `${prefix}:${key}`;
 }
-export function cosmeticUnlocked(prefix: string, item: { key: string; price: number }, owned: string[]): boolean {
-  return item.price === 0 || owned.includes(cosmeticOwnKey(prefix, item.key));
+export function cosmeticUnlocked(prefix: string, item: { key: string; price: number; earned?: string }, owned: string[]): boolean {
+  return (item.price === 0 && !item.earned) || owned.includes(cosmeticOwnKey(prefix, item.key));
 }
 export function cosmeticByKey<T extends { key: string }>(list: T[], key: string | undefined | null): T | undefined {
   return list.find((i) => i.key === key);

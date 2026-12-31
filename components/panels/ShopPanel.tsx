@@ -51,7 +51,7 @@ export function ShopPanel({ coins, unlocked, owned, level, profile, onBuy, onEqu
   // The full catalog, cheapest first — the free starters (no price) lead the list.
   const items = [...ADV_DISCS].sort((a, b) => (DISC_PRICE[a.key] ?? 0) - (DISC_PRICE[b.key] ?? 0));
   // One buy/equip row, shared by every cosmetic category.
-  const cosmeticRow = <T extends { key: string; name: string; desc: string; price: number }>(
+  const cosmeticRow = <T extends { key: string; name: string; desc: string; price: number; earned?: string }>(
     item: T, prefix: string, selected: string, field: CosmeticField, swatch: string,
   ) => {
     const have = cosmeticUnlocked(prefix, item, owned);
@@ -69,6 +69,8 @@ export function ShopPanel({ coins, unlocked, owned, level, profile, onBuy, onEqu
             className={`shrink-0 rounded-lg text-xs font-bold px-2.5 py-1.5 ${equipped ? "text-[#36D7B7]" : "bg-[#36D7B7] hover:bg-[#2bc4a6] text-[#0f1117]"}`}>
             {equipped ? "Equipped ✓" : "Equip"}
           </button>
+        ) : item.earned ? (
+          <span className="shrink-0 text-xs font-bold text-gray-400">🔒 {item.earned}</span>
         ) : (
           <button type="button" onClick={() => onBuy(cosmeticOwnKey(prefix, item.key), item.price)} disabled={!afford}
             className="shrink-0 inline-flex items-center justify-center gap-1 rounded-lg bg-[#f5d24a] hover:brightness-110 text-[#0f1117] text-xs font-bold px-2.5 py-1.5 disabled:opacity-40 disabled:bg-white/10 disabled:text-gray-500">
