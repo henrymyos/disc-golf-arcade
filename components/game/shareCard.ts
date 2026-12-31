@@ -6,8 +6,9 @@
 import { replayHoleSvg, mapHoleIndex, resultColor, svgDataUri, type ReplayCard } from "@/lib/discgolf/replayCard";
 import type { Replay } from "@/lib/discgolf/replay";
 
-const BG = "#0f1117", TEAL = "#36D7B7", GOLD = "#f5d24a", MUTED = "#9aa4b2";
-const FONT = "ui-monospace, Menlo, monospace";
+export const BG = "#0f1117", TEAL = "#36D7B7", MUTED = "#9aa4b2";
+const GOLD = "#f5d24a";
+export const FONT = "ui-monospace, Menlo, monospace";
 
 function roundRect(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   c.beginPath();
@@ -39,7 +40,7 @@ function callToAction(c: CanvasRenderingContext2D) {
 }
 
 // Largest font size (down to `min`) at which `text` fits in `maxW`.
-function fit(c: CanvasRenderingContext2D, text: string, weight: string, size: number, min: number, maxW: number): number {
+export function fit(c: CanvasRenderingContext2D, text: string, weight: string, size: number, min: number, maxW: number): number {
   for (; size > min; size -= 2) {
     c.font = `${weight} ${size}px ${FONT}`;
     if (c.measureText(text).width <= maxW) return size;
@@ -48,7 +49,7 @@ function fit(c: CanvasRenderingContext2D, text: string, weight: string, size: nu
   return min;
 }
 
-function ellipsize(c: CanvasRenderingContext2D, text: string, maxW: number): string {
+export function ellipsize(c: CanvasRenderingContext2D, text: string, maxW: number): string {
   if (c.measureText(text).width <= maxW) return text;
   let t = text;
   while (t.length > 1 && c.measureText(`${t}…`).width > maxW) t = t.slice(0, -1);
@@ -233,6 +234,14 @@ export async function renderYearCard(name: string, cells: { value: string; label
   return new Promise((resolve) => cv.toBlob((b) => resolve(b), "image/png"));
 }
 
+export function download(blob: Blob, filename: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
 // Share an image + text: the native share sheet, else copy both, else download.
 // Returns a short status for the button, or null when the sheet handled it.
 export async function sharePng(blob: Blob | null, text: string, filename: string): Promise<string | null> {
@@ -247,11 +256,7 @@ export async function sharePng(blob: Blob | null, text: string, filename: string
     try { await navigator.clipboard.write([new CI({ [blob.type]: blob, "text/plain": new Blob([text], { type: "text/plain" }) })]); return "Card + link copied"; } catch { /* fall through */ }
   }
   if (blob) {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = filename;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    download(blob, filename);
     return "Card downloaded";
   }
   try { await navigator.clipboard.writeText(text); return "Link copied"; } catch { return "Couldn't share"; }

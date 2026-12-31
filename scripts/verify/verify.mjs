@@ -2,6 +2,7 @@
 // 390 and 1440 px through the dev-only window.__dga hooks, prints PASS/FAIL per check.
 //   node scripts/verify/verify.mjs [--full] [group …]     (npm run verify [-- --full])
 // --full runs tsc, eslint, vitest and `next build --webpack` first. Exit code = failures.
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { BASE, OUT, log, closeLog, check, laneFails, lane, summary, step, startServer, stopServer, launch, closeBrowser, open, clickText, waitText, aborted, supabaseWrites } from "./lib.mjs";
 
@@ -170,6 +171,29 @@ groups.round = async size => {
     const tap = () => p.evaluate(() => { document.querySelector("details summary").click(); return document.querySelector("details").open; });
     const opened = await tap(), closed = !(await tap()); // leave it folded for the screenshot
     check(opened && closed, "tapping the achievements line expands it, tapping again folds it");
+  }
+  // A replayed hole can be filmed: phone-shaped, with moving pictures, handed to the share sheet.
+  await p.evaluate(() => {
+    Object.defineProperty(navigator, "canShare", { value: () => true, configurable: true });
+    Object.defineProperty(navigator, "share", { value: d => { window.__clip = d.files[0]; return Promise.resolve(); }, configurable: true });
+  });
+  await clickText(p, "Watch replay$"); await waitText(p, "Film this hole$").then(() => clickText(p, "Film this hole$"));
+  await waitText(p, "^Cancel$"); await clickText(p, "^Cancel$");
+  check(await waitText(p, "Film this hole$", 5000).then(() => true, () => false) && !(await clickText(p, "Save hole 1 video$")), "a cancelled film leaves no video");
+  await clickText(p, "Film this hole$");
+  const filmed = await waitText(p, "Save hole 1 video$", 60_000).then(() => true, () => false);
+  await p.screenshot({ path: path.join(OUT, `${size.width}-film.png`) });
+  if (check(filmed, "filming a replayed hole ends in a video to save")) {
+    await clickText(p, "Save hole 1 video$");
+    const v = await p.evaluate(async () => {
+      const f = window.__clip, el = document.createElement("video");
+      el.src = URL.createObjectURL(f); el.muted = true;
+      await new Promise((ok, no) => { el.onloadeddata = ok; el.onerror = () => no(new Error("the video doesn't open")); });
+      const b64 = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result.split(",")[1]); r.readAsDataURL(f); });
+      return { name: f.name, size: f.size, w: el.videoWidth, h: el.videoHeight, b64 };
+    });
+    writeFileSync(path.join(OUT, `${size.width}-${v.name}`), Buffer.from(v.b64, "base64"));
+    check(v.w === 720 && v.h === 1280 && v.size > 50_000 && /^hole-1\.(mp4|webm)$/.test(v.name), `the video is 720x1280 (${v.name}, ${v.w}x${v.h}, ${Math.round(v.size / 1024)} KB)`);
   }
   check(p.errors.length === 0, `0 console errors over the round${p.errors.length ? ": " + p.errors.slice(0, 3).join(" | ") : ""}`);
   return p;
