@@ -24,6 +24,9 @@ export function yearRecap(now: number, s: {
   if (today < FIRST_DAY || today > LAST_DAY) return null;
   const aces = (rows: { scores?: number[] }[]) => rows.reduce((n, r) => n + (r.scores ?? []).filter((x) => x === 1).length, 0);
   const since = s.hist.filter((r) => r.date >= centralDayRange(NEW_YEAR_DAY).start);
+  // The history keeps 100 rounds. Once January fills it, older January rounds may have
+  // dropped out while the counters still hold them: no card beats a wrong number.
+  if (since.length >= 100) return null;
   const rounds = Math.max(s.hist.length, s.life?.rounds ?? 0) - since.length;
   if (rounds < MIN_ROUNDS) return null;
   const days = new Set([...s.days].filter((d) => d < NEW_YEAR_DAY));
