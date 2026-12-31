@@ -40,6 +40,7 @@ import { buildReplay, padHoles, replayFrame, type Replay } from "@/lib/discgolf/
 import { saveReplay, loadReplay } from "@/actions/replays";
 import { replayCard, mapHoleIndex, replayHoleSvg, svgDataUri, resultColor, shareText, dailyDateLabel } from "@/lib/discgolf/replayCard";
 import { renderShareCard, sharePng } from "./game/shareCard";
+import { canFilm, filmBoard, shareClip, type Film } from "./game/clip";
 import { dailyStreak } from "@/lib/discgolf/goals";
 import { surpriseCourse } from "@/lib/discgolf/protour/stopSummary";
 import { passportCells, passportTotals, newPassportRewards, nextPassportReward, stampLine, type PassportTotals } from "@/lib/discgolf/passport";
@@ -1908,6 +1909,11 @@ export function DiscGolfGame() {
   const [pendingReplay, setPendingReplay] = useState<Replay | null>(null); // opened from a ?rp= link
   const [replayLoadErr, setReplayLoadErr] = useState<string | null>(null);
 
+  // A video of one replayed hole (components/game/clip.ts).
+  const filmRef = useRef<Film | null>(null);
+  const [clip, setClip] = useState<{ hole: number; file?: File; note?: string } | null>(null); // neither file nor note = still filming
+  const dropClip = useCallback(() => { filmRef.current?.stop(false); filmRef.current = null; setClip(null); }, []);
+
   const startReplay = useCallback((r: Replay, fromResults = false) => {
     const roundHoles = buildRound(r.seed, r.mode, r.scale ?? 1);
     if (roundHoles.length !== r.paths.length) { setReplayLoadErr("This replay is from a different version of the course."); return; }
@@ -1941,14 +1947,35 @@ export function DiscGolfGame() {
     if (g.phase === "intro") g.introT = 1e6; // jump past the fly-over
     else g.replay.clock = 1e9;             // finish the hole on the next frame
   }, []);
+  const filmHole = useCallback(() => {
+    const g = stateRef.current, board = canvasRef.current;
+    if (!g?.replay || !board) return;
+    dropClip();
+    const r = g.replay.data, hole = g.holeIndex + 1, h = replayCard(r).holes[g.holeIndex];
+    Object.assign(g, freshHole(g.roundHoles[g.holeIndex]));
+    Object.assign(g.replay, { clock: 0, lastT: 0, speed: 1, lastFlying: -1, ended: false });
+    setReplayView((v) => (v ? { ...v, speed: 1, ended: false } : v));
+    syncHud();
+    const color = resultColor(h), failed = "This browser couldn't film the hole.";
+    filmRef.current = filmBoard(board, {
+      title: h.label, color: color === "#3a4150" ? "#fff" : color,
+      hole: `Hole ${hole} · par ${h.par}`, who: `${r.name === "A friend" ? "" : `${r.name} · `}${replayCaption(r).course}`, // "A friend" = no name set
+    }, `hole-${hole}`, (file) => setClip(file ? { hole, file } : { hole, note: failed }));
+    setClip(filmRef.current ? { hole } : { hole, note: failed });
+  }, [dropClip, syncHud]);
+  const saveClip = useCallback(async () => {
+    const note = clip?.file && await shareClip(clip.file);
+    if (note) setClip((c) => (c === clip ? { ...clip, note } : c));
+  }, [clip]);
   const endReplay = useCallback(() => {
     const back = replayView?.fromResults;
+    dropClip();
     setReplayView(null);
     stateRef.current = null;
     audioRef.current?.stopMusic();
     if (!back) try { window.history.replaceState(null, "", location.pathname); } catch { /* ignore */ }
     setScreen(back ? "gameComplete" : "title");
-  }, [replayView]);
+  }, [replayView, dropClip]);
 
   const shareReplay = useCallback(async () => {
     if (!lastReplay || replayBusy) return;
@@ -1986,12 +2013,13 @@ export function DiscGolfGame() {
   // "Play this course" from a shared replay: drop the replay and tee off on the same layout.
   const playReplayCourse = useCallback((r: Replay) => {
     const p = replayCard(r).play;
+    dropClip();
     if (!p) return;
     setPendingReplay(null);
     setReplayView(null);
     try { window.history.replaceState(null, "", location.pathname); } catch { /* ignore */ }
     startGame(p.mode, p.seed);
-  }, [startGame]);
+  }, [startGame, dropClip]);
 
   // ?rp=<id> opens a shared replay (after a tap, so audio + fullscreen behave).
   useEffect(() => {
@@ -2493,7 +2521,7 @@ export function DiscGolfGame() {
   const exitToHome = useCallback(() => {
     audioRef.current?.stopMusic();
     setShotPlay(null);
-    if (stateRef.current?.replay) { setReplayView(null); stateRef.current = null; setPauseMenu(null); setScreen("title"); return; }
+    if (stateRef.current?.replay) { dropClip(); setReplayView(null); stateRef.current = null; setPauseMenu(null); setScreen("title"); return; }
     const g = stateRef.current;
     if (g?.online) leaveLobby();
     // Leaving a round takes one tap, and only some rounds are kept for later: offer the way back.
@@ -2518,7 +2546,7 @@ export function DiscGolfGame() {
     setResumeRound(readResume()); // surface "Resume" if we left a solo round mid-way
     if (wasCareer) setCareerOpen(true); // bail back to the career hub
     setScreen("title");
-  }, [leaveLobby, applyAccountLook, saveTournament, syncHud]);
+  }, [leaveLobby, applyAccountLook, saveTournament, syncHud, dropClip]);
 
   // Lesson steps move on when the player uses the control a step is about, throws
   // (throw step) or holes out (finish step); Next/Skip on the card do the rest.
@@ -2963,6 +2991,7 @@ export function DiscGolfGame() {
         rp.lastFlying = fr.flying;
         if (throws !== g.throws) { g.throws = throws; syncHud(); }
         if (fr.finished && !rp.ended) {
+          filmRef.current?.stop(true);
           if (g.holeIndex + 1 < g.roundHoles.length) {
             // Like normal play: a hole's score joins the card as you walk off it
             // (the last hole stays live on the HUD via g.throws).
@@ -4007,7 +4036,7 @@ export function DiscGolfGame() {
       // still picture (their blur is redone on every repaint), and on a 120 Hz screen
       // half the frames have no new 60 Hz step. The aim line still follows the finger at full rate.
       const live = (screenRef.current === "playing" || screenRef.current === "holeComplete") && !pausedRef.current;
-      if (live && (stepped || dragRef.current.active)) draw();
+      if (live && (stepped || dragRef.current.active)) { draw(); filmRef.current?.paint(); }
       rafRef.current = requestAnimationFrame(frame);
     }
     rafRef.current = requestAnimationFrame(frame);
@@ -4936,7 +4965,10 @@ export function DiscGolfGame() {
               {replayView.ended ? "Round complete" : `Hole ${hud.hole} of ${hud.holes} · par ${hud.par}${replayOnHole ? ` · scored ${replayOnHole}` : ""}`}
             </div>
             <div className="flex gap-2">
-              {replayView.ended ? (<>
+              {clip && !clip.file && !clip.note ? (<>
+                <span role="status" className="flex-1 flex items-center justify-center min-h-11 text-white font-bold text-sm"><span aria-hidden className="mr-2 text-[#ff6b6b]">●</span>Filming hole {clip.hole}…</span>
+                <button type="button" onClick={dropClip} className="flex-1 bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white font-bold min-h-11 rounded-lg transition text-sm">Cancel</button>
+              </>) : replayView.ended ? (<>
                 <button type="button" onClick={() => startReplay(replayView.data, replayView.fromResults)} className="flex-1 bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white font-bold min-h-11 rounded-lg transition text-sm">↻ Watch again</button>
                 {!replayView.fromResults && replayCard(replayView.data).play ? (
                   <button type="button" onClick={() => playReplayCourse(replayView.data)} className={`${btn} flex-1 !mt-0 !py-2.5 min-h-11 text-sm`}>⛳ Play it</button>
@@ -4948,6 +4980,13 @@ export function DiscGolfGame() {
                 <button type="button" onClick={endReplay} className="flex-1 bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white font-bold min-h-11 rounded-lg transition text-sm">Exit</button>
               </>)}
             </div>
+            {canFilm() && (!clip || clip.file || clip.note) && (
+              <div className="flex gap-2">
+                {clip?.file && <button type="button" onClick={saveClip} className={`${btn} flex-1 !mt-0 !py-2.5 min-h-11 text-sm`}>⬇ Save hole {clip.hole} video</button>}
+                {!!replayView.data.paths[hud.hole - 1]?.length && <button type="button" onClick={filmHole} className="flex-1 bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white font-bold min-h-11 rounded-lg transition text-sm">🎬 Film this hole</button>}
+              </div>
+            )}
+            {clip?.note && <p role="status" className="text-[#36D7B7] text-xs text-center">{clip.note}</p>}
           </div>
         </div>
       )}
