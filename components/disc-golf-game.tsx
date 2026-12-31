@@ -2225,7 +2225,7 @@ export function DiscGolfGame() {
       hist.push({ mode, total, date: Date.now(), scores, pars, ...(stats ? { stats } : {}), ...(g ? { seed: g.seed } : {}), ...feats });
       const trimmed = hist.slice(-100);
       try { localStorage.setItem(HIST_KEY, JSON.stringify(trimmed)); } catch { /* ignore */ }
-      const life = nextLifetime(readLifetime(), hist, scores);
+      const life = nextLifetime(readLifetime(), hist, scores, Date.now());
       try { localStorage.setItem(LIFETIME_KEY, JSON.stringify(life)); } catch { /* ignore */ }
       const rounds = Math.max(hist.length, life.rounds); // XP counts all-time rounds, not the 100-round history
       roundsPlayedRef.current = rounds;

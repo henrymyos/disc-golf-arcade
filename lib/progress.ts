@@ -11,6 +11,7 @@ import { cleanDayShot, cleanShotStars, type DayShot } from "./discgolf/shots";
 import { SEASON_HISTORY_MAX, type RankedState, type SeasonRecord } from "./discgolf/ranked";
 import { finishedDailyDays } from "./discgolf/goals";
 import { centralDay, centralWeek } from "./discgolf/time";
+import { countersAtStart, yearOf, type Counters } from "./discgolf/yearRecap";
 
 export const BEST_KEY = "discgolf.best.glendoveer18";
 export const WBEST_KEY = "discgolf.best.winthrop18";
@@ -185,20 +186,48 @@ export function readCourseHoleBest(): Record<string, (number | null)[]> {
   return m && typeof m === "object" && !Array.isArray(m) ? (m as Record<string, (number | null)[]>) : {};
 }
 
-export type Lifetime = { rounds: number; aces: number };
+// yearStart: the counters as each year began, so a year's own numbers can still be told apart later.
+export type Lifetime = Counters & { yearStart?: Record<string, Counters> };
+
+const isCounters = (v: unknown): v is Counters => !!v && Number.isFinite((v as Counters).rounds) && Number.isFinite((v as Counters).aces);
+
+// The save comes from storage or the cloud row: sane entries only.
+function cleanYearStart(v: unknown): Record<string, Counters> {
+  return Object.fromEntries(Object.entries(v && typeof v === "object" ? v : {}).filter((e): e is [string, Counters] => isCounters(e[1])));
+}
+
+// Every year start either side kept, the larger number per field like the counters themselves.
+// A side that hasn't played since that year began never wrote one: work it out, or its
+// rounds would go missing from the year before.
+function mergeYearStart(a: Progress, b: Progress): Record<string, Counters> | undefined {
+  const starts = [a, b].map((p) => cleanYearStart(p.lifetime?.yearStart));
+  const years = Object.keys({ ...starts[0], ...starts[1] });
+  if (!years.length) return undefined;
+  return Object.fromEntries(years.map((y) => {
+    const [l, r] = [a, b].map((p, i) => starts[i][y] ?? countersAtStart(Number(y), p.lifetime ?? null, p.history ?? []));
+    return [y, { rounds: Math.max(l?.rounds ?? 0, r?.rounds ?? 0), aces: Math.max(l?.aces ?? 0, r?.aces ?? 0) }];
+  }));
+}
 
 export function readLifetime(): Lifetime | null {
   if (typeof localStorage === "undefined") return null;
-  const v = parse<Partial<Lifetime> | null>(localStorage.getItem(LIFETIME_KEY), null);
-  return v && Number.isFinite(v.rounds) && Number.isFinite(v.aces) ? { rounds: v.rounds!, aces: v.aces! } : null;
+  const v = parse<Lifetime | null>(localStorage.getItem(LIFETIME_KEY), null);
+  if (!isCounters(v)) return null;
+  return { rounds: v.rounds, aces: v.aces, ...(v.yearStart && { yearStart: cleanYearStart(v.yearStart) }) };
 }
 
 // Counters after a finished round. `hist` already includes that round; with no
 // stored counters yet, start from what the (≤100-round) history still holds.
-export function nextLifetime(prev: Lifetime | null, hist: { scores?: number[] }[], scores: number[]): Lifetime {
+// A year's first round also keeps what the counters were when that year began.
+export function nextLifetime(prev: Lifetime | null, hist: { date: number; scores?: number[] }[], scores: number[], now: number): Lifetime {
   const aces = (s?: number[]) => (s ?? []).filter((x) => x === 1).length;
-  if (!prev) return { rounds: hist.length, aces: hist.reduce((n, r) => n + aces(r.scores), 0) };
-  return { rounds: prev.rounds + 1, aces: prev.aces + aces(scores) };
+  const next = prev
+    ? { rounds: prev.rounds + 1, aces: prev.aces + aces(scores) }
+    : { rounds: hist.length, aces: hist.reduce((n, r) => n + aces(r.scores), 0) };
+  const year = yearOf(now);
+  const start = prev?.yearStart?.[year] ?? countersAtStart(year, next, hist);
+  const yearStart = start ? { ...prev?.yearStart, [year]: start } : prev?.yearStart;
+  return { ...next, ...(yearStart && { yearStart }) };
 }
 
 export function readMastery(): DiscMastery {
@@ -447,6 +476,7 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
   }
 
   const shotStars = cleanShotStars(a.shotStars);
+  const yearStart = mergeYearStart(a, b);
   for (const [id, n] of Object.entries(cleanShotStars(b.shotStars))) shotStars[id] = Math.max(n, shotStars[id] ?? 0);
 
   // Daily bests: per-day lowest to-par, so a finished Daily on either device
@@ -494,7 +524,7 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
     // Lifetime counters: larger wins per field (a round played on both devices
     // before a sync is counted once, never twice).
     lifetime: a.lifetime || b.lifetime
-      ? { rounds: Math.max(a.lifetime?.rounds ?? 0, b.lifetime?.rounds ?? 0), aces: Math.max(a.lifetime?.aces ?? 0, b.lifetime?.aces ?? 0) }
+      ? { rounds: Math.max(a.lifetime?.rounds ?? 0, b.lifetime?.rounds ?? 0), aces: Math.max(a.lifetime?.aces ?? 0, b.lifetime?.aces ?? 0), ...(yearStart && { yearStart }) }
       : undefined,
     discMastery: mergeMastery(a.discMastery, b.discMastery),
     tourBests,
