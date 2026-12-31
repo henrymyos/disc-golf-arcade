@@ -69,9 +69,28 @@ describe("mergeProgress", () => {
   });
 
   it("counts lifetime rounds and aces, seeding from history the first time", () => {
-    const hist = [{ scores: [1, 3, 1] }, { scores: [2] }, {}];
-    expect(nextLifetime(null, hist, [2])).toEqual({ rounds: 3, aces: 2 });
-    expect(nextLifetime({ rounds: 150, aces: 4 }, hist, [3, 1, 4])).toEqual({ rounds: 151, aces: 5 });
+    const now = Date.UTC(2026, 11, 31, 18), hist = [{ date: now, scores: [1, 3, 1] }, { date: now, scores: [2] }, { date: now }];
+    expect(nextLifetime(null, hist, [2], now)).toMatchObject({ rounds: 3, aces: 2 });
+    expect(nextLifetime({ rounds: 150, aces: 4 }, hist, [3, 1, 4], now)).toMatchObject({ rounds: 151, aces: 5 });
+  });
+
+  it("keeps the counters as each year began, written once", () => {
+    const dec31 = Date.UTC(2027, 0, 1, 5), jan1 = Date.UTC(2027, 0, 1, 7); // 11 PM and 1 AM Central
+    const hist = [{ date: dec31, scores: [1] }, { date: jan1, scores: [1] }];
+    const first = nextLifetime({ rounds: 140, aces: 7 }, hist, [1], jan1);
+    expect(first).toEqual({ rounds: 141, aces: 8, yearStart: { 2027: { rounds: 140, aces: 7 } } });
+    const full = Array.from({ length: 100 }, () => ({ date: jan1, scores: [1] }));
+    expect(nextLifetime(first, full, [1], jan1).yearStart).toEqual(first.yearStart); // a full history no longer matters
+    expect(nextLifetime({ rounds: 300, aces: 9 }, full, [1], jan1).yearStart).toBeUndefined(); // too late to tell
+  });
+
+  it("merges year starts, working out the one a device that sat out the new year never wrote", () => {
+    const jan1 = Date.UTC(2027, 0, 1, 18), row = { mode: "daily", total: 54, date: jan1 };
+    const tablet: Progress = { ...base, history: [row], lifetime: { rounds: 21, aces: 0, yearStart: { 2027: { rounds: 20, aces: 0 } } } };
+    const phone: Progress = { ...base, history: [{ ...row, date: jan1 - 9e8 }], lifetime: { rounds: 140, aces: 7 } };
+    for (const m of [mergeProgress(tablet, phone), mergeProgress(phone, tablet)]) expect(m.lifetime).toEqual({ rounds: 140, aces: 7, yearStart: { 2027: { rounds: 140, aces: 7 } } });
+    const junk = { ...phone, lifetime: { rounds: 140, aces: 7, yearStart: { 2027: "x" } } } as unknown as Progress;
+    expect(mergeProgress(junk, base).lifetime).toEqual({ rounds: 140, aces: 7 });
   });
 
   it("unions achievements", () => {

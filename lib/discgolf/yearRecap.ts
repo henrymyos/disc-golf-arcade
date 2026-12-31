@@ -1,7 +1,7 @@
 // "Your 2026" on the Stats screen, from the week after Christmas through January.
 // Read from the save as it is: the game opened in June 2026, so the all-time counters
 // minus this January's rounds are the year. Tour stamps are the 2026 season's.
-// shortcut: 2026 only; a 2027 recap needs the counters kept as they stand on Jan 1.
+// shortcut: 2026 only; a 2027 recap can subtract the counters each save keeps from Jan 1 (yearStart).
 import { centralDay, centralDayRange } from "./time";
 import { longestRun } from "./streak";
 import type { PassportTotals } from "./passport";
@@ -13,26 +13,37 @@ const MIN_ROUNDS = 5; // fewer make a sad card
 
 export type YearRecap = { rounds: number; aces: number; dailies: number; streak: number; stamps: number; stops: number; stars: number };
 
+export type Counters = { rounds: number; aces: number };
+type Row = { date: number; scores?: number[] };
+
+export const yearOf = (now: number) => new Date(centralDay(now) * 86_400_000).getUTCFullYear();
+
+// The all-time counters as they stood when `year` began (midnight Central): today's minus
+// the year's own rounds. The history keeps 100 rounds, so once the year fills it, older
+// rounds of that year may have dropped out: null, no number beats a wrong one.
+export function countersAtStart(year: number, life: Counters | null, hist: Row[]): Counters | null {
+  const aces = (rows: Row[]) => rows.reduce((n, r) => n + (r.scores ?? []).filter((x) => x === 1).length, 0);
+  const start = centralDayRange(Date.UTC(year, 0, 1) / 86_400_000).start;
+  const since = hist.filter((r) => r.date >= start);
+  if (since.length >= 100) return null;
+  return { rounds: Math.max(hist.length, life?.rounds ?? 0) - since.length, aces: Math.max(aces(hist), life?.aces ?? 0) - aces(since) };
+}
+
 export function yearRecap(now: number, s: {
-  life: { rounds: number; aces: number } | null;
-  hist: { date: number; scores?: number[] }[];
+  life: (Counters & { yearStart?: Record<string, Counters> }) | null;
+  hist: Row[];
   passport: PassportTotals;
   days: Set<number>; // finished Dailies
   frozen: number[];
 }): YearRecap | null {
   const today = centralDay(now);
   if (today < FIRST_DAY || today > LAST_DAY) return null;
-  const aces = (rows: { scores?: number[] }[]) => rows.reduce((n, r) => n + (r.scores ?? []).filter((x) => x === 1).length, 0);
-  const since = s.hist.filter((r) => r.date >= centralDayRange(NEW_YEAR_DAY).start);
-  // The history keeps 100 rounds. Once January fills it, older January rounds may have
-  // dropped out while the counters still hold them: no card beats a wrong number.
-  if (since.length >= 100) return null;
-  const rounds = Math.max(s.hist.length, s.life?.rounds ?? 0) - since.length;
-  if (rounds < MIN_ROUNDS) return null;
+  const upTo = s.life?.yearStart?.[2027] ?? countersAtStart(2027, s.life, s.hist);
+  if (!upTo || upTo.rounds < MIN_ROUNDS) return null;
   const days = new Set([...s.days].filter((d) => d < NEW_YEAR_DAY));
   return {
-    rounds,
-    aces: Math.max(aces(s.hist), s.life?.aces ?? 0) - aces(since),
+    rounds: upTo.rounds,
+    aces: upTo.aces,
     dailies: days.size,
     streak: longestRun(days, s.frozen.filter((d) => d < NEW_YEAR_DAY)),
     stamps: s.passport.stamps, stops: s.passport.stops, stars: s.passport.stars,
