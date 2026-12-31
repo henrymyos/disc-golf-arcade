@@ -483,6 +483,19 @@ groups.menu = async size => {
   let m = await read(p);
   if (!wide) {
     check(m.icon && !m.items.length, "phone: ☰ icon, no side menu");
+    // Turned sideways: the controls move beside the board, which keeps the height of the screen.
+    const board = () => p.evaluate(() => { const c = document.querySelector("canvas:not([data-attract])").getBoundingClientRect(), b = [...document.querySelectorAll('[data-tut], button[aria-label="Menu"]')].map(e => e.getBoundingClientRect());
+      return { w: Math.round(c.width), beside: b.length === 4 && b.every(r => r.left >= c.right && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight) }; });
+    for (const [width, height] of [[844, 390], [667, 375], [568, 320]]) {
+      await p.setViewport({ width, height, isMobile: true }); // flipping isMobile would reload the page
+      const ok = await p.waitForFunction(h => { const c = document.querySelector("canvas:not([data-attract])").getBoundingClientRect().height; return innerHeight === h && c > h * 0.9 && c <= h; }, { timeout: 5000, polling: 50 }, height).then(() => true, () => false);
+      const b = await board();
+      check(ok && b.beside, `${width}x${height} (sideways): board ${b.w} px wide, all controls and ☰ beside it`);
+      await p.screenshot({ path: path.join(OUT, `${width}x${height}-menu-round.png`) });
+    }
+    await p.setViewport({ ...size, isMobile: true });
+    await p.waitForFunction(w => innerWidth === w && document.querySelector("canvas:not([data-attract])").getBoundingClientRect().width === w, { timeout: 5000, polling: 50 }, size.width);
+    check(!(await board()).beside, "upright again: controls under a full-width board");
     await p.click('button[aria-label="Menu"]');
     check(await waitDialog(p, "Paused", true).then(() => true, () => false), "☰ opens the Paused dialog");
     return p;

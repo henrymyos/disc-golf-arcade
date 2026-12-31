@@ -11,8 +11,8 @@ const sidebar = (menu: RoundMenu, paused = false) => renderToStaticMarkup(h(Roun
   hud: { hole: 1, par: 3, throws: 0, holes: 1, scores: [null], pars: [3], menu },
   width: 280, paused, onPause: noop, onSim: noop, onRestart: noop, onExit: noop,
 }));
-const controls = (side?: number) => renderToStaticMarkup(h(ControlPanel, {
-  side, activeBag: ["aviar"], discIndex: 0, onSelectDisc: noop, release: "flat", onRelease: noop, throwStyle: "BH", onThrowStyle: noop, onMenu: noop,
+const controls = (side?: number, desktop = !!side) => renderToStaticMarkup(h(ControlPanel, {
+  side, desktop, activeBag: ["aviar"], discIndex: 0, onSelectDisc: noop, release: "flat", onRelease: noop, throwStyle: "BH", onThrowStyle: noop, onMenu: noop,
 }));
 
 describe("desktop round menu", () => {
@@ -29,8 +29,10 @@ describe("desktop round menu", () => {
   it("Pause becomes Continue while paused", () => {
     expect(labels(sidebar({ canRestart: false, isCareer: false }, true))[0]).toBe("Continue");
   });
-  it("the ☰ icon is only in the bottom control bar, not in the desktop column", () => {
+  it("the ☰ icon is in the bottom control bar and in a sideways phone's column, not in the desktop column", () => {
     expect(controls()).toContain('aria-label="Menu"');
     expect(controls(330)).not.toContain('aria-label="Menu"');
+    expect(controls(250, false)).toContain('aria-label="Menu"');
+    expect(controls(250, false)).not.toContain("Keyboard");
   });
 });

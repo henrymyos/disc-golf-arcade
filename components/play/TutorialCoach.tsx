@@ -46,7 +46,10 @@ export function TutorialCoach({ step, locate, onNext, onSkip }: {
   let pos: React.CSSProperties;
   let left = (vp.w - w) / 2;
   const low = { bottom: "max(env(safe-area-inset-bottom), 12px)" };
-  if (s.target === "board" && box && box.x >= w + 36) { pos = { bottom: Math.max(vp.h - box.y - box.h, 12) }; left = box.x - w - 24; } // low in the side column, under its hole info
+  if (vp.h < 500 && (box || last)) { // a phone held sideways: no room above or below, so beside the target
+    pos = low;
+    left = box && box.x > vp.w / 2 ? Math.max(box.x - w - 16, 12) : vp.w - w - 12;
+  } else if (s.target === "board" && box && box.x >= w + 36) { pos = { bottom: Math.max(vp.h - box.y - box.h, 12) }; left = box.x - w - 24; } // low in the side column, under its hole info
   else if (s.target === "board" || last) pos = low;
   else if (!box) pos = { top: "50%", transform: "translateY(-50%)" };
   else {
