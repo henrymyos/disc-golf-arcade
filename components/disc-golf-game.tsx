@@ -24,7 +24,7 @@ import { applyMastery, roundMastery, masteryAchievements, countsForMastery, MAST
 import {
   applyRankedRound, applyPlacementRound, rolloverSeason, tierFromRP, rankedFieldMean, RANKED_FIELD, PLACEMENT_MIN_RATING, PLACEMENT_MAX_RATING, RANKED_BOARD_KEY, encodeToParScore, TIERS, type RankedState, type RankedResult, type PlacementResult, type SeasonRecord,
 } from "@/lib/discgolf/ranked";
-import { centralWeekFromDay, centralMonth, centralMonthLabel, dailyCounts } from "@/lib/discgolf/time";
+import { centralDayRange, centralWeekFromDay, centralMonth, centralMonthLabel, dailyCounts } from "@/lib/discgolf/time";
 import {
   isLegacyHost, transferUrl, readTransferToken, clearTransferToken, CANONICAL_HOST,
 } from "@/lib/discgolf/transfer";
@@ -69,6 +69,7 @@ import { SHOTS, STAR_RINGS, COINS_PER_STAR, shotStars, shotBadges, totalShotStar
 import { TutorialPanel } from "./panels/TutorialPanel";
 import { TutorialCoach } from "./play/TutorialCoach";
 import { TUTORIAL_SEEN_KEY, TUTORIAL_STEPS, hasAuthSession, shouldAutoStartTutorial, tutorialHole, type TutorialTarget } from "@/lib/discgolf/tutorial";
+import { yearRecap } from "@/lib/discgolf/yearRecap";
 import { StatsPanel, GameStatsGrid } from "./panels/StatsPanel";
 import { LeaderboardPanel } from "./panels/LeaderboardPanel";
 import { CoursesPanel } from "./panels/CoursesPanel";
@@ -4122,6 +4123,8 @@ export function DiscGolfGame() {
   const playGoalSound = useCallback(() => { audioRef.current?.sfx("win"); vibrate([15, 30, 15]); }, []);
   // shortcut: the gold name (5 gold stamps) shows on this player's own rows only; other players see it plain until names carry flair server-side.
   const goldName = owned.includes("passport:goldname");
+  // Day by day is enough, and the lifetime counters only move with the history.
+  const year = useMemo(() => today ? yearRecap(centralDayRange(today).start, { life: readLifetime(), hist: history, passport: passportT, days: keptDays, frozen: liveStreak.frozenDays }) : null, [today, history, passportT, keptDays, liveStreak]);
   const passportGoal = useMemo(() => ({ stamps: passportT.stamps, next: nextPassportReward(passportT) }), [passportT]);
   const { goal, toast: goalToast } = useNextGoal({
     roundsPlayed, unlocked, owned, discsOwned, history, shotStars: shotTotal, todayStars, today, passport: passportGoal, roundSerial,
@@ -4682,7 +4685,7 @@ export function DiscGolfGame() {
           />
         )}
 
-        {statsOpen && <StatsPanel onClose={() => setStatsOpen(false)} />}
+        {statsOpen && <StatsPanel year={year} name={profile.name.trim()} onClose={() => setStatsOpen(false)} />}
 
         {boardsOpen && <LeaderboardPanel initial={boardsOpen === true ? undefined : boardsOpen} onClose={() => setBoardsOpen(false)} />}
 
@@ -4835,6 +4838,7 @@ export function DiscGolfGame() {
             onBuyAvatar={buyAvatar}
             onBag={() => { setProfileOpen(false); setBagOpen(true); }}
             onShop={() => { setProfileOpen(false); setShopOpen(true); }}
+            year={!!year}
             onStats={() => { setProfileOpen(false); setStatsOpen(true); }}
             hasAuth={!!supa}
             user={user}

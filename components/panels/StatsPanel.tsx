@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { BEST_KEY, HIST_KEY, OBEST_KEY, WBEST_KEY, readLifetime } from "@/lib/progress";
+import { renderYearCard, sharePng } from "@/components/game/shareCard";
+import { yearCells, type YearRecap } from "@/lib/discgolf/yearRecap";
 import { totalStats, parAverages, pctLabel, toPars, toParSummary, toParLabel, type RoundStats } from "@/lib/discgolf/stats";
 
 // C1X / C2 putting, parked throws and penalty strokes — the round summary and
@@ -49,7 +51,34 @@ export function RecentForm({ rounds }: { rounds: { scores?: number[]; pars?: num
   );
 }
 
-export function StatsPanel({ onClose }: { onClose: () => void }) {
+// The year in numbers, with a picture to share.
+function YearCard({ year, name }: { year: YearRecap; name: string }) {
+  const [msg, setMsg] = useState<string | null>(null);
+  const cells = yearCells(year);
+  const share = async () => {
+    const text = `My 2026 in Disc Golf Arcade: ${cells.map((c) => `${c.value} ${c.label}`).join(" · ")}\n${location.origin}${location.pathname}`;
+    const out = await sharePng(await renderYearCard(name, cells).catch(() => null), text, "my-2026.png");
+    if (out) { setMsg(out); window.setTimeout(() => setMsg(null), 2200); }
+  };
+  return (
+    <section data-testid="year-card" aria-label="Your 2026" className="rounded-xl border border-[#36D7B7]/40 bg-[#36D7B7]/5 p-3">
+      <h3 className="text-white font-black text-base">Your 2026</h3>
+      <dl className="mt-2 grid grid-cols-3 gap-x-2 gap-y-2.5">
+        {cells.map((c) => (
+          <div key={c.label} className="flex flex-col-reverse justify-end">
+            <dt className="text-gray-400 text-xs leading-tight">{c.label}</dt>
+            <dd className="text-white font-mono font-bold text-lg leading-tight">{c.value}</dd>
+          </div>
+        ))}
+      </dl>
+      <button type="button" onClick={share} className="mt-3 w-full min-h-11 rounded-xl border border-[#36D7B7]/50 text-[#36D7B7] font-bold">
+        {msg ?? "Share my 2026"}
+      </button>
+    </section>
+  );
+}
+
+export function StatsPanel({ year, name, onClose }: { year: YearRecap | null; name: string; onClose: () => void }) {
   const [hist] = useState<{ mode: string; total: number; date: number; scores?: number[]; pars?: number[]; stats?: unknown }[]>(() => {
     try {
       const h = JSON.parse(localStorage.getItem(HIST_KEY) || "[]");
@@ -121,6 +150,7 @@ export function StatsPanel({ onClose }: { onClose: () => void }) {
               {rounds} round{rounds === 1 ? "" : "s"} played{life && life.aces > 0 ? ` · ${life.aces} ace${life.aces === 1 ? "" : "s"} all-time` : ""}
               {hist.length < rounds ? ` · breakdown covers your last ${hist.length}` : ""}
             </p>
+            {year && <YearCard year={year} name={name} />}
             <div className="space-y-1.5">
               {rowsFor.map(({ label, text }) => (
                 <div key={label} className="flex items-center justify-between bg-[#1a1d23] border border-white/10 rounded-lg px-3 py-2 text-sm">

@@ -14,6 +14,30 @@ function roundRect(c: CanvasRenderingContext2D, x: number, y: number, w: number,
   c.roundRect(x, y, w, h, r);
 }
 
+function background(c: CanvasRenderingContext2D) {
+  const g = c.createLinearGradient(0, 0, 1200, 630);
+  g.addColorStop(0, "#1c2233");
+  g.addColorStop(0.7, BG);
+  c.fillStyle = g;
+  c.fillRect(0, 0, 1200, 630);
+}
+
+function callToAction(c: CanvasRenderingContext2D) {
+  c.textAlign = "left";
+  c.font = `800 28px ${FONT}`;
+  const cta = "Play it free";
+  const bw = c.measureText(cta).width + 56;
+  c.fillStyle = TEAL;
+  roundRect(c, 64, 516, bw, 58, 14);
+  c.fill();
+  c.fillStyle = BG;
+  c.textBaseline = "middle";
+  c.fillText(cta, 92, 546);
+  c.font = `24px ${FONT}`;
+  c.fillStyle = MUTED;
+  c.fillText("discgolfarcade.com", 64 + bw + 22, 546);
+}
+
 // Largest font size (down to `min`) at which `text` fits in `maxW`.
 function fit(c: CanvasRenderingContext2D, text: string, weight: string, size: number, min: number, maxW: number): number {
   for (; size > min; size -= 2) {
@@ -44,11 +68,7 @@ export async function renderShareCard(r: Replay, card: ReplayCard, kicker: strin
   const c = cv.getContext("2d");
   if (!c) return null;
 
-  const g = c.createLinearGradient(0, 0, 1200, 630);
-  g.addColorStop(0, "#1c2233");
-  g.addColorStop(0.7, BG);
-  c.fillStyle = g;
-  c.fillRect(0, 0, 1200, 630);
+  background(c);
 
   // Shot of the round: the best recorded hole, drawn on the right.
   const mi = mapHoleIndex(r, card);
@@ -135,20 +155,7 @@ export async function renderShareCard(r: Replay, card: ReplayCard, kicker: strin
     c.fillText(`${h.score}`, cx + cell / 2, 446 + cell / 2 + 1);
   });
 
-  // Call to action
-  c.textAlign = "left";
-  c.font = `800 28px ${FONT}`;
-  const cta = "Play it free";
-  const bw = c.measureText(cta).width + 56;
-  c.fillStyle = TEAL;
-  roundRect(c, 64, 516, bw, 58, 14);
-  c.fill();
-  c.fillStyle = BG;
-  c.textBaseline = "middle";
-  c.fillText(cta, 92, 546);
-  c.font = `24px ${FONT}`;
-  c.fillStyle = MUTED;
-  c.fillText("discgolfarcade.com", 64 + bw + 22, 546);
+  callToAction(c);
 
   return new Promise((resolve) => cv.toBlob((b) => resolve(b), "image/png"));
 }
@@ -161,11 +168,7 @@ export async function renderPassportCard(cells: { stamped: boolean; gold: boolea
   cv.height = 630;
   const c = cv.getContext("2d");
   if (!c) return null;
-  const g = c.createLinearGradient(0, 0, 1200, 630);
-  g.addColorStop(0, "#1c2233");
-  g.addColorStop(0.7, BG);
-  c.fillStyle = g;
-  c.fillRect(0, 0, 1200, 630);
+  background(c);
   c.textBaseline = "alphabetic";
   c.textAlign = "left";
   c.fillStyle = TEAL;
@@ -193,19 +196,40 @@ export async function renderPassportCard(cells: { stamped: boolean; gold: boolea
     c.stroke();
     c.setLineDash([]);
   });
+  callToAction(c);
+  return new Promise((resolve) => cv.toBlob((b) => resolve(b), "image/png"));
+}
+
+// "Your 2026" share card (1200×630): the same numbers as on the Stats screen, three to a row.
+export async function renderYearCard(name: string, cells: { value: string; label: string }[]): Promise<Blob | null> {
+  const cv = document.createElement("canvas");
+  cv.width = 1200;
+  cv.height = 630;
+  const c = cv.getContext("2d");
+  if (!c) return null;
+  background(c);
+  c.textBaseline = "alphabetic";
   c.textAlign = "left";
-  c.font = `800 28px ${FONT}`;
-  const cta = "Play it free";
-  const bw = c.measureText(cta).width + 56;
   c.fillStyle = TEAL;
-  roundRect(c, 64, 516, bw, 58, 14);
-  c.fill();
-  c.fillStyle = BG;
-  c.textBaseline = "middle";
-  c.fillText(cta, 92, 546);
-  c.font = `24px ${FONT}`;
-  c.fillStyle = MUTED;
-  c.fillText("discgolfarcade.com", 64 + bw + 22, 546);
+  c.font = `bold 26px ${FONT}`;
+  c.fillText("DISC GOLF ARCADE", 64, 92);
+  c.fillStyle = "#fff";
+  const title = name ? `${name}'s 2026` : "My 2026";
+  fit(c, title, "900", 64, 36, 1072);
+  c.fillText(ellipsize(c, title, 1072), 64, 160);
+  cells.forEach((cell, i) => {
+    const x = 64 + (i % 3) * 364, y = 200 + Math.floor(i / 3) * 144;
+    c.fillStyle = "rgba(255,255,255,0.06)";
+    roundRect(c, x, y, 344, 128, 14);
+    c.fill();
+    c.fillStyle = i === 0 ? TEAL : "#fff";
+    fit(c, cell.value, "800", 56, 36, 304);
+    c.fillText(cell.value, x + 20, y + 66);
+    c.font = `bold 24px ${FONT}`;
+    c.fillStyle = MUTED;
+    c.fillText(cell.label, x + 20, y + 104);
+  });
+  callToAction(c);
   return new Promise((resolve) => cv.toBlob((b) => resolve(b), "image/png"));
 }
 
