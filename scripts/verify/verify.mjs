@@ -506,6 +506,80 @@ groups.pause = async size => {
   return p;
 };
 
+// The Game Drawer link: on the home screen, in a round and on the results, over no other
+// control. In a round it asks first; elsewhere it goes straight there.
+groups.games = async size => {
+  const host = "game-drawer-ae1cf530.vercel.app";
+  const shown = (p, where) => p.waitForFunction(() => document.querySelector('[data-testid="games"]'), { timeout: 5000 }).then(() => p.evaluate(() => {
+    const all = [...document.querySelectorAll('[data-testid="games"]')].map(el => ({ el, r: el.getBoundingClientRect() }));
+    const top = all.filter(({ el, r }) => el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)));
+    if (top.length !== 1) return { visible: top.length };
+    const { el, r } = top[0], after = getComputedStyle(el, "::after"), abs = after.position === "absolute";
+    const layer = el.closest(".z-50, .z-30") ?? document;
+    const hits = [...layer.querySelectorAll("button, h1, h2, canvas:not([data-attract])")].filter(b => { const q = b.getBoundingClientRect();
+      if (b.matches("h1, h2")) { const g = document.createRange(); g.selectNodeContents(b); return [...g.getClientRects()].some(t => t.left < r.right && t.right > r.left && t.top < r.bottom && t.bottom > r.top); }
+      return q.width && (layer !== document || !b.closest(".z-50, .z-30")) && !(layer !== document && b.matches("canvas")) && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top; }).map(b => b.textContent.trim() || b.tagName);
+    return { visible: 1, w: abs ? parseFloat(after.width) : r.width, h: abs ? parseFloat(after.height) : r.height, inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, hits };
+  })).then(async g => { check(g.visible === 1 && g.inside && g.w >= 44 && g.h >= 44 && !g.hits.length, `${where}: Games is on screen, >= 44 px, covers nothing (${JSON.stringify(g)})`); await p.screenshot({ path: path.join(OUT, `${size.width}-games-${where}.png`) }); });
+  // The top one: the results lie over the home screen's.
+  const tap = p => p.evaluate(() => [...document.querySelectorAll('[data-testid="games"]')].find(el => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }).click());
+  const goes = async (p, act) => { const asked = p.waitForRequest(r => new URL(r.url()).host === host && r.isNavigationRequest(), { timeout: 5000 }).then(() => true, () => false); await act(); return asked; };
+
+  let p = await open("/", size);
+  await waitText(p, "^Single Player$");
+  await shown(p, "home");
+  check(await goes(p, () => tap(p)), "home: goes to the Game Drawer without asking");
+  await p.ctx.close();
+
+  p = await open(CHALLENGE, size);
+  await startChallenge(p);
+  await shown(p, "round");
+  await tap(p);
+  check(await waitDialog(p, "Leave this game?", true).then(() => true, () => false), "round: asks before leaving");
+  await p.screenshot({ path: path.join(OUT, `${size.width}-games-ask.png`) });
+  await clickText(p, "^Keep playing$");
+  check(await waitDialog(p, "Leave this game?", false).then(async () => (await nextState(p)) === "aim" && (await planAndThrow(p)).flew, () => false), "Keep playing: the round goes on");
+  await tap(p);
+  await waitDialog(p, "Leave this game?", true);
+  await p.keyboard.press("Escape");
+  check(await waitDialog(p, "Leave this game?", false).then(() => true, () => false), "Esc keeps playing too");
+  if (size.width < 500) {
+    for (const [width, height] of [[390, 664], [360, 640], [844, 390]]) {
+      await p.setViewport({ width, height, isMobile: true });
+      await p.waitForFunction((w, h) => innerWidth === w && innerHeight === h && document.querySelector("canvas:not([data-attract])").getBoundingClientRect().height <= h, { timeout: 5000, polling: 50 }, width, height);
+      await new Promise(r => setTimeout(r, 300)); // the board resizes on the next frames
+      await shown(p, `round-${width}x${height}`);
+    }
+    await p.setViewport({ ...size, isMobile: true });
+  }
+  await tap(p);
+  await waitDialog(p, "Leave this game?", true);
+  check(await goes(p, () => clickText(p, "^Leave$")), "Leave: goes to the Game Drawer");
+  await p.ctx.close();
+
+  p = await open(CHALLENGE, size);
+  await startChallenge(p);
+  await p.evaluate(() => window.__dga.finish());
+  await p.waitForFunction(() => window.__dga.screen() === "gameComplete", { timeout: T, polling: 50 });
+  for (let i = 0; i < 5 && await p.evaluate(() => { const b = [...document.querySelectorAll("button")].find(b => /^Skip$/.test(b.textContent.trim())) ?? document.querySelector('[aria-label*="evel"][role="dialog"] button'); b?.click(); return !!b; }); i++) await new Promise(r => setTimeout(r, 200));
+  await shown(p, "results");
+  check(await goes(p, () => tap(p)), "results: goes to the Game Drawer without asking");
+  await p.ctx.close();
+
+  // Between two tournament rounds the event is still on (leaving gives it up).
+  p = await open("/", size);
+  for (const t of ["^Single Player$", "^Tournaments", "^Play$"]) { await waitText(p, t); await clickText(p, t); }
+  await nextState(p);
+  await p.evaluate(() => window.__dga.finish());
+  await waitText(p, "Quit tournament$");
+  await p.evaluate(() => [...document.querySelectorAll('[data-testid="games"]')].at(-1).click());
+  check(await waitDialog(p, "Leave this game?", true).then(() => true, () => false), "between tournament rounds: asks before leaving");
+  await p.keyboard.press("Escape");
+  check(await waitDialog(p, "Leave this game?", false).then(() => p.evaluate(() => window.__dga.screen() === "gameComplete"), () => false), "Esc stays in the tournament");
+  check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.slice(0, 3).join(" | ") : ""}`);
+  return p;
+};
+
 // Desktop round menu: every ☰ action is a one-click button in the left column, and the
 // icon stays on phones. Real mouse clicks, because a click must not leave Space on Restart.
 groups.menu = async size => {

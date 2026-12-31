@@ -5,7 +5,7 @@ import type { Mode } from "@/lib/discgolf/engine";
 import { titleCardSm, titleCard, btn, StyledDropdown } from "./ui";
 import type { LobbyPlayer } from "../game/online";
 import { challengeKey, type CourseInfo } from "../game/courses";
-
+import { GamesLink } from "../GamesLink";
 
 // Challenge Friends entry point: Create an online lobby or Join one
 // with a code.
@@ -77,6 +77,7 @@ export function LobbyPanel({ lobby, players, onHole, hostLeft, error, courses, o
         <div className="flex items-center justify-between">
           <h2 className="text-white font-black text-xl">Lobby</h2>
           <button type="button" onClick={onLeave} aria-label="Leave lobby" className="w-11 h-11 -my-2 -mr-3 text-gray-400 hover:text-white text-2xl leading-none">×</button>
+          <GamesLink className="order-first w-11 h-11 -my-2" />
         </div>
         <button type="button" onClick={copy} aria-label={`Copy the join code ${lobby.code}`} className="w-full rounded-xl bg-[#1a1d23] border border-white/10 hover:border-[#36D7B7]/50 p-4 text-center transition">
           <span className="block text-gray-500 text-[10px] uppercase tracking-[0.2em]">Join code</span>

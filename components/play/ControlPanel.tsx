@@ -1,5 +1,7 @@
 "use client";
 
+import type { MouseEventHandler } from "react";
+import { GamesLink } from "../GamesLink";
 import { ADV_DISCS, BAG_MAX, discByKey, discIndexByKey, type Release } from "@/lib/discgolf/engine";
 
 // The in-round control panel: the disc rack (your bag), release angle, stance
@@ -7,7 +9,7 @@ import { ADV_DISCS, BAG_MAX, discByKey, discIndexByKey, type Release } from "@/l
 // desktop layout (`side` = the column's width, see lib/discgolf/layout) it's the
 // right-hand column, with a legend of the keyboard shortcuts the game supports
 // (`desktop`); on a phone held sideways that column keeps the ☰ icon instead.
-export function ControlPanel({ side, desktop, activeBag, discIndex, onSelectDisc, release, onRelease, throwStyle, onThrowStyle, onMenu }: {
+export function ControlPanel({ side, desktop, activeBag, discIndex, onSelectDisc, release, onRelease, throwStyle, onThrowStyle, onMenu, onGames }: {
   side?: number;
   desktop: boolean;
   activeBag: string[];
@@ -18,6 +20,7 @@ export function ControlPanel({ side, desktop, activeBag, discIndex, onSelectDisc
   throwStyle: "BH" | "FH";
   onThrowStyle: (s: "BH" | "FH") => void;
   onMenu: () => void;
+  onGames?: MouseEventHandler;
 }) {
   // Taller tap areas without a taller panel: the board above keeps every pixel.
   const tall = "relative after:absolute after:inset-x-0 after:-inset-y-2 after:content-['']";
@@ -29,6 +32,8 @@ export function ControlPanel({ side, desktop, activeBag, discIndex, onSelectDisc
     >
       {/* m-auto, not justify-center on the column: that clips the top (the bag) out of scroll reach when the window is too short. */}
       <div className="m-auto w-full max-w-[480px] px-3 pt-2 pb-[max(calc(env(safe-area-inset-bottom)+0.4rem),1.25rem)] flex flex-col gap-2">
+        {/* A phone held sideways: the column has the height for its own row (upright it sits above the ☰; desktop has it in RoundSidebar). */}
+        {side && !desktop && <GamesLink onClick={onGames} className="min-h-11 self-start px-3 flex-row" />}
         {/* Disc selector — only the discs in your bag (no bag-editing or
             shopping mid-round; both live on the home screen between rounds). */}
         <div className="flex items-center justify-between">
@@ -81,6 +86,7 @@ export function ControlPanel({ side, desktop, activeBag, discIndex, onSelectDisc
               </button>
             ))}
           </div>
+          {!side && <GamesLink onClick={onGames} className="relative after:absolute after:-inset-x-[3px] after:-inset-y-1.5 after:content-[''] w-10 h-[34px]" />}
         </div>
 
         {/* Stance + menu */}

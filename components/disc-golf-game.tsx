@@ -89,6 +89,7 @@ import { GoalToast } from "./menu/NextGoal";
 import { useNextGoal } from "./menu/useNextGoal";
 import { BoardNamePrompt } from "./menu/BoardNamePrompt";
 import { ControlPanel } from "./play/ControlPanel";
+import { GAMES_URL, GamesLink } from "./GamesLink";
 import { RoundSidebar } from "./play/RoundSidebar";
 import { roundLayout, type RoundLayout } from "@/lib/discgolf/layout";
 import { simFrame, FAST_FORWARD } from "@/lib/discgolf/sim";
@@ -455,6 +456,7 @@ export function DiscGolfGame() {
     return { canRestart: !!g && !g.online && !g.mini && !tournamentPlayRef.current && !careerPlayRef.current, isCareer: careerPlayRef.current };
   }, []);
   const openPauseMenu = useCallback(() => setPauseMenu(roundMenu()), [roundMenu]);
+  const askLeave = (e: React.MouseEvent) => { e.preventDefault(); setPauseMenu({ ...roundMenu(), leave: true }); };
 
   const discIndexRef = useRef(1);
   useEffect(() => {
@@ -2861,6 +2863,7 @@ export function DiscGolfGame() {
   // Back on Android closes the top panel or the replay, or pauses the round; from the Paused screen it
   // leaves (the round resumes later), so Back never traps anyone here.
   useBackButton(() => {
+    if (pauseMenu?.leave) return () => setPauseMenu(null);
     if (screen === "playing" || screen === "holeComplete") return replayView ? endReplay : pauseMenu ? null : openPauseMenu;
     const close = topClose();
     return close ? () => close.click() : null;
@@ -4164,6 +4167,7 @@ export function DiscGolfGame() {
   // board than one (lib/discgolf/layout), the desktop layout applies.
   const inRoundLayout = (screen === "playing" || screen === "holeComplete") && !replayView;
   const sideLayout = inRoundLayout && viewportLayout?.sides ? viewportLayout : null;
+  const onGames = shotPlay?.result ? undefined : askLeave; // a finished One Shot has nothing left to lose
   const controlsBeside = sideLayout ?? (inRoundLayout && viewportLayout?.beside ? viewportLayout : null); // also a phone held sideways
 
   // Replay HUD text (derived during render; only shown while watching a replay)
@@ -4191,6 +4195,7 @@ export function DiscGolfGame() {
           hud={hud} width={sideLayout.left} paused={!!pauseMenu}
           onPause={pauseMenu ? () => setPauseMenu(null) : openPauseMenu}
           onSim={simCurrentCareerRound} onRestart={restartRound} onExit={exitToHome}
+          onGames={onGames}
         />
       )}
       {/* Play area — canvas fills the available space, keeping its aspect ratio.
@@ -4282,6 +4287,7 @@ export function DiscGolfGame() {
           >
             ⚙
           </button>
+          <GamesLink />
           <div className="absolute inset-0 overflow-y-auto rounded-lg bg-gradient-to-b from-[#1c2233] via-[#141926] to-[#0f1117]">
             <div
               className="relative min-h-full flex items-start lg:items-center justify-center px-5 lg:px-10"
@@ -4927,7 +4933,19 @@ export function DiscGolfGame() {
         )}
 
         {/* In-round pause menu */}
-        {pauseMenu && (screen === "playing" || screen === "holeComplete") && (
+        {pauseMenu?.leave && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0f1117]/80 backdrop-blur-sm px-6">
+            <div ref={pauseRef} role="dialog" aria-modal="true" aria-labelledby="leave-title" className="w-full max-w-[240px] flex flex-col gap-2.5">
+              <h2 id="leave-title" className="text-white font-black text-2xl text-center mb-1">Leave this game?</h2>
+              <button type="button" autoFocus onClick={() => setPauseMenu(null)} className={`${btn} w-full !mt-0`}>Keep playing</button>
+              <button type="button" onClick={() => { window.location.href = GAMES_URL; }}
+                className="w-full bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white font-bold py-3 rounded-lg transition">
+                Leave
+              </button>
+            </div>
+          </div>
+        )}
+        {pauseMenu && !pauseMenu.leave && (screen === "playing" || screen === "holeComplete") && (
           <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#0f1117]/80 backdrop-blur-sm rounded-lg px-6">
             <div ref={pauseRef} role="dialog" aria-modal="true" aria-labelledby="pause-title" className="w-full max-w-[240px] flex flex-col gap-2.5">
               <h2 id="pause-title" className="text-white font-black text-2xl text-center mb-1">Paused</h2>
@@ -4957,12 +4975,17 @@ export function DiscGolfGame() {
       {screen === "playing" && replayView && (
         <div className="shrink-0 w-full border-t border-white/10 bg-[#13161b]">
           <div className="mx-auto w-full max-w-[480px] px-3 pt-2.5 pb-[max(calc(env(safe-area-inset-bottom)+0.4rem),1.25rem)] flex flex-col gap-2">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#36D7B7]">▶ Replay</span>
-              <span className="text-[11px] text-gray-400 text-right min-w-0">{replayView.data.name} · {replayCap?.course} · {replayCap?.score}</span>
-            </div>
-            <div className="text-white text-sm font-bold">
-              {replayView.ended ? "Round complete" : `Hole ${hud.hole} of ${hud.holes} · par ${hud.par}${replayOnHole ? ` · scored ${replayOnHole}` : ""}`}
+            <div className="flex items-center gap-3">
+              <GamesLink className="w-11 h-11" />
+              <div className="min-w-0 flex-1 flex flex-col gap-2">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#36D7B7]">▶ Replay</span>
+                  <span className="text-[11px] text-gray-400 text-right min-w-0">{replayView.data.name} · {replayCap?.course} · {replayCap?.score}</span>
+                </div>
+                <div className="text-white text-sm font-bold">
+                  {replayView.ended ? "Round complete" : `Hole ${hud.hole} of ${hud.holes} · par ${hud.par}${replayOnHole ? ` · scored ${replayOnHole}` : ""}`}
+                </div>
+              </div>
             </div>
             <div className="flex gap-2">
               {clip && !clip.file && !clip.note ? (<>
@@ -5044,6 +5067,7 @@ export function DiscGolfGame() {
           throwStyle={throwStyle}
           onThrowStyle={(st) => { setThrowStyle(st); tutUsed("stance"); }}
           onMenu={openPauseMenu}
+          onGames={onGames}
         />
       )}
 
@@ -5124,6 +5148,7 @@ export function DiscGolfGame() {
               <button type="button" onClick={() => { audioRef.current?.stopMusic(); setMiniResult(null); }} className="w-full bg-[#1a1d23] border border-white/15 hover:border-white/35 text-white font-bold py-3 rounded-lg transition">🏠 Done</button>
             </div>
           </div>
+          <GamesLink />
         </div>
       )}
 
@@ -5133,7 +5158,7 @@ export function DiscGolfGame() {
           <div className="w-full max-w-lg lg:max-w-[1120px] space-y-3 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-8 lg:items-start my-auto">
             <div className="space-y-3">
             <div className="text-center">
-              <p className="text-gray-400 text-[11px] lg:text-xs font-semibold uppercase tracking-wide">
+              <p className="px-12 text-gray-400 text-[11px] lg:text-xs font-semibold uppercase tracking-wide">
                 {finalPracticeHole != null
                   ? `${finalMode === "winthrop" ? "Winthrop Lake" : finalMode === "olympus" ? "Olympus" : finalMode === "tour" ? tourVenue(finalSeed) : "Glendoveer East"} · hole ${finalPracticeHole} · par ${finalParTotal}`
                   : finalIsDaily
@@ -5144,7 +5169,7 @@ export function DiscGolfGame() {
                         ? `${tourVenue(finalSeed)} · ${finalPars.length} holes · par ${finalParTotal}`
                         : `${finalMode === "winthrop" ? "Winthrop Lake" : finalMode === "olympus" ? "Olympus" : "Glendoveer East"} · 18 holes · par ${finalParTotal}`}
               </p>
-              <h2 className="text-white font-black text-2xl mt-0.5">
+              <h2 className="px-12 text-white font-black text-2xl mt-0.5">
                 {finalOnline ? "Match complete!" : finalPracticeHole != null ? "Practice complete!" : finalIsDaily ? "Daily Challenge complete!" : "Round complete!"}
               </h2>
               {/* Personal headline only for solo rounds — in Pass & Play / online
@@ -5518,6 +5543,8 @@ export function DiscGolfGame() {
             </div>
             </div>
           </div>
+          {/* Between tournament rounds, leaving gives up the event. */}
+          <GamesLink onClick={finalTournament && tournament && !tournament.finished ? askLeave : undefined} />
         </div>
       )}
     </div>

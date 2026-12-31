@@ -114,4 +114,4 @@ export type HudInfo = {
   menu?: RoundMenu;
 };
 // Which optional in-round menu actions this round allows (Continue and Exit always show).
-export type RoundMenu = { canRestart: boolean; isCareer: boolean };
+export type RoundMenu = { canRestart: boolean; isCareer: boolean; leave?: boolean }; // leave: ask before going to the Game Drawer

@@ -1,5 +1,7 @@
 "use client";
 
+import type { MouseEventHandler } from "react";
+import { GamesLink } from "../GamesLink";
 import type { HudInfo } from "../game/state";
 import { Kbd } from "./ControlPanel";
 
@@ -10,17 +12,18 @@ const item = "min-h-11 w-full rounded-lg border border-white/15 bg-[#1a1d23] px-
 // Desktop left column during a round (three-column layout only): the live scorecard,
 // the wind and the round menu (one click each; phones keep the ☰ icon), so the wide
 // screen isn't empty space either side of the board.
-export function RoundSidebar({ hud, width, paused, onPause, onSim, onRestart, onExit }: {
+export function RoundSidebar({ hud, width, paused, onPause, onSim, onRestart, onExit, onGames }: {
   hud: HudInfo; width: number; paused: boolean;
-  onPause: () => void; onSim: () => void; onRestart: () => void; onExit: () => void;
+  onPause: () => void; onSim: () => void; onRestart: () => void; onExit: () => void; onGames?: MouseEventHandler;
 }) {
   const played = hud.scores.filter((s): s is number => s != null).length;
   const toPar = hud.scores.reduce<number>((sum, s, i) => (s == null ? sum : sum + s - (hud.pars[i] ?? 0)), 0);
   const rows = hud.pars.length > 9 ? [[0, 9], [9, hud.pars.length]] : [[0, hud.pars.length]];
   return (
-    <aside style={{ width }} className="flex shrink-0 flex-col justify-center gap-3 border-r border-white/10 bg-[#13161b] px-4 py-4 text-left" aria-label="Round scorecard and menu">
+    <aside style={{ width }} className="flex shrink-0 flex-col gap-3 border-r border-white/10 bg-[#13161b] px-4 py-4 text-left" aria-label="Round scorecard and menu">
+      <GamesLink tabIndex={-1} onClick={onGames} className="min-h-11 self-start px-3 flex-row" />
       {/* Short windows scroll the cards; the menu below stays on screen. */}
-      <div className="flex min-h-0 flex-col gap-3 overflow-y-auto *:shrink-0">
+      <div className="mt-auto flex min-h-0 flex-col gap-3 overflow-y-auto *:shrink-0">
         <div className="rounded-xl border border-white/10 bg-[#0f1117] px-3 py-3">
           <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">{hud.course ? `${hud.course} · ` : ""}{hud.practiceHole ? `Hole ${hud.practiceHole} · Practice` : `Hole ${hud.hole} of ${hud.holes}`}</p>
           <p className="mt-1 text-white text-2xl font-black leading-none">
@@ -85,7 +88,7 @@ export function RoundSidebar({ hud, width, paused, onPause, onSim, onRestart, on
       <div
         role="group" aria-label="Round menu" data-testid="round-menu"
         onMouseDown={(e) => e.preventDefault()}
-        className="flex shrink-0 flex-col gap-2 rounded-xl border border-white/10 bg-[#0f1117] px-3 py-3"
+        className="mb-auto flex shrink-0 flex-col gap-2 rounded-xl border border-white/10 bg-[#0f1117] px-3 py-3"
       >
         <button type="button" tabIndex={-1} onClick={onPause} aria-keyshortcuts="P" className={`${item} flex items-center justify-center gap-2`}>
           {paused ? "Continue" : "Pause"} <span aria-hidden><Kbd>P</Kbd></span>
