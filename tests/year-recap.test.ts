@@ -23,6 +23,12 @@ describe("Your 2026", () => {
   it("counts 11 PM on Dec 31 Central as 2026", () => {
     expect(yearRecap(jan1, { ...save, hist: [{ date: Date.UTC(2027, 0, 1, 5) }] })?.rounds).toBe(140);
   });
+  it("goes away once January fills the 100-round history", () => {
+    const january = Array.from({ length: 100 }, (_, i) => ({ date: jan1 + i, scores: [3] }));
+    const life = { rounds: 239, aces: 4 }; // 140 in 2026, 99 in January
+    expect(yearRecap(jan1, { ...save, life, hist: [{ date: dec31 }, ...january.slice(1)] })?.rounds).toBe(140);
+    expect(yearRecap(jan1, { ...save, life: { rounds: 260, aces: 4 }, hist: january })).toBeNull(); // 20 January rounds already dropped
+  });
   it("waits for five rounds, and works without the all-time counters", () => {
     expect(yearRecap(dec31, { ...save, life: null })).toBeNull();
     expect(yearRecap(dec31, { ...save, life: null, hist: Array(5).fill({ date: dec31, scores: [1] }) })?.aces).toBe(5);
