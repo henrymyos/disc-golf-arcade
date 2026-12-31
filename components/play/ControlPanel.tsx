@@ -5,9 +5,11 @@ import { ADV_DISCS, BAG_MAX, discByKey, discIndexByKey, type Release } from "@/l
 // The in-round control panel: the disc rack (your bag), release angle, stance
 // and the round menu icon. Normally a bar under the board; in the three-column
 // desktop layout (`side` = the column's width, see lib/discgolf/layout) it's the
-// right-hand column, with a legend of the keyboard shortcuts the game supports.
-export function ControlPanel({ side, activeBag, discIndex, onSelectDisc, release, onRelease, throwStyle, onThrowStyle, onMenu }: {
+// right-hand column, with a legend of the keyboard shortcuts the game supports
+// (`desktop`); on a phone held sideways that column keeps the ☰ icon instead.
+export function ControlPanel({ side, desktop, activeBag, discIndex, onSelectDisc, release, onRelease, throwStyle, onThrowStyle, onMenu }: {
   side?: number;
+  desktop: boolean;
   activeBag: string[];
   discIndex: number;
   onSelectDisc: (i: number) => void;
@@ -23,7 +25,7 @@ export function ControlPanel({ side, activeBag, discIndex, onSelectDisc, release
   return (
     <div
       className={`shrink-0 bg-[#13161b] ${side ? "border-l border-white/10 flex flex-col justify-center overflow-y-auto" : "w-full border-t border-white/10"}`}
-      style={side ? { width: side } : undefined}
+      style={side ? { width: `calc(${side}px + env(safe-area-inset-right))`, paddingRight: "env(safe-area-inset-right)" } : undefined}
     >
       <div className="mx-auto w-full max-w-[480px] px-3 pt-2 pb-[max(calc(env(safe-area-inset-bottom)+0.4rem),1.25rem)] flex flex-col gap-2">
         {/* Disc selector — only the discs in your bag (no bag-editing or
@@ -102,7 +104,7 @@ export function ControlPanel({ side, activeBag, discIndex, onSelectDisc, release
             ))}
           </div>
           {/* Desktop: the menu's buttons are always on screen in RoundSidebar instead. */}
-          {!side && <button
+          {!desktop && <button
             type="button"
             onClick={onMenu}
             aria-label="Menu"
@@ -113,7 +115,7 @@ export function ControlPanel({ side, activeBag, discIndex, onSelectDisc, release
         </div>
 
         {/* Keyboard shortcuts (desktop column only). Only keys the game handles. */}
-        {side && <div className="mt-3 rounded-lg border border-white/10 bg-[#0f1117] px-3 py-2.5">
+        {desktop && <div className="mt-3 rounded-lg border border-white/10 bg-[#0f1117] px-3 py-2.5">
           <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500 mb-1.5">Keyboard</p>
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
             <dt><Kbd>1</Kbd>–<Kbd>{Math.max(1, Math.min(9, activeBag.length))}</Kbd> <Kbd>[</Kbd><Kbd>]</Kbd></dt><dd className="text-gray-300">Pick a disc from your bag</dd>

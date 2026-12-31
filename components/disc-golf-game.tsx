@@ -162,7 +162,7 @@ export function DiscGolfGame() {
   const [viewportLayout, setViewportLayout] = useState<RoundLayout | null>(null);
   useEffect(() => {
     const forceSingle = process.env.NODE_ENV !== "production" && new URLSearchParams(location.search).get("layout") === "single";
-    const update = () => { const l = roundLayout(window.innerWidth, window.innerHeight); setViewportLayout(forceSingle ? { ...l, sides: false } : l); };
+    const update = () => { const l = roundLayout(window.innerWidth, window.innerHeight); setViewportLayout(forceSingle ? { ...l, sides: false, beside: false } : l); };
     update();
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);
@@ -4132,6 +4132,7 @@ export function DiscGolfGame() {
   // board than one (lib/discgolf/layout), the desktop layout applies.
   const inRoundLayout = (screen === "playing" || screen === "holeComplete") && !replayView;
   const sideLayout = inRoundLayout && viewportLayout?.sides ? viewportLayout : null;
+  const controlsBeside = sideLayout ?? (inRoundLayout && viewportLayout?.beside ? viewportLayout : null); // also a phone held sideways
 
   // Replay HUD text (derived during render; only shown while watching a replay)
   const replayCap = replayView ? replayCaption(replayView.data) : null;
@@ -4151,7 +4152,7 @@ export function DiscGolfGame() {
   );
   if (HoleSheet && holeSheetId) return <HoleSheet courseId={holeSheetId} />;
   return (
-    <div className={`app-root w-full bg-[#0f1117] flex select-none overflow-hidden ${sideLayout ? "flex-row" : "flex-col"}`}>
+    <div className={`app-root w-full bg-[#0f1117] flex select-none overflow-hidden ${controlsBeside ? "flex-row" : "flex-col"}`}>
       {/* Desktop: live scorecard, wind and the round menu in a left column during a round */}
       {sideLayout && (
         <RoundSidebar
@@ -4166,7 +4167,7 @@ export function DiscGolfGame() {
           from the render loop), not the page background. */}
       <div
         ref={playAreaRef}
-        className={`relative flex-1 min-h-0 min-w-0 flex justify-center ${sideLayout ? "items-center p-2" : "items-end"}`}
+        className={`relative flex-1 min-h-0 min-w-0 flex justify-center ${controlsBeside ? "items-center p-2" : "items-end"}`}
         // Keep the board (and its top status pill) clear of the notch / Dynamic
         // Island in a home-screen PWA — pad down past the top safe area.
         style={{ paddingTop: "max(env(safe-area-inset-top), 0.5rem)" }}
@@ -4178,7 +4179,7 @@ export function DiscGolfGame() {
           width={W}
           height={H}
           onPointerDown={onCanvasDown}
-          className={`max-h-full max-w-full bg-[#4a8a3a] ${sideLayout ? "rounded-lg border border-white/10" : ""}`}
+          className={`max-h-full max-w-full bg-[#4a8a3a] ${controlsBeside ? "rounded-lg border border-white/10" : ""}`}
           style={{ imageRendering: "pixelated", touchAction: "none" }}
         />
 
@@ -4990,7 +4991,8 @@ export function DiscGolfGame() {
       {/* Control panel: disc rack + flight/stance/mute — only while in a round */}
       {(screen === "playing" || screen === "holeComplete") && !replayView && (
         <ControlPanel
-          side={sideLayout?.right}
+          side={controlsBeside?.right}
+          desktop={!!sideLayout}
           activeBag={activeBag}
           discIndex={discIndex}
           onSelectDisc={(i) => { selectDisc(i); tutUsed("disc"); }}
