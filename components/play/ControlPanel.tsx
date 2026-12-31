@@ -24,10 +24,11 @@ export function ControlPanel({ side, desktop, activeBag, discIndex, onSelectDisc
   const selectDisc = onSelectDisc, setRelease = onRelease, setThrowStyle = onThrowStyle;
   return (
     <div
-      className={`shrink-0 bg-[#13161b] ${side ? "border-l border-white/10 flex flex-col justify-center overflow-y-auto" : "w-full border-t border-white/10"}`}
+      className={`shrink-0 bg-[#13161b] ${side ? "border-l border-white/10 flex flex-col overflow-y-auto" : "w-full border-t border-white/10"}`}
       style={side ? { width: `calc(${side}px + env(safe-area-inset-right))`, paddingRight: "env(safe-area-inset-right)" } : undefined}
     >
-      <div className="mx-auto w-full max-w-[480px] px-3 pt-2 pb-[max(calc(env(safe-area-inset-bottom)+0.4rem),1.25rem)] flex flex-col gap-2">
+      {/* m-auto, not justify-center on the column: that clips the top (the bag) out of scroll reach when the window is too short. */}
+      <div className="m-auto w-full max-w-[480px] px-3 pt-2 pb-[max(calc(env(safe-area-inset-bottom)+0.4rem),1.25rem)] flex flex-col gap-2">
         {/* Disc selector — only the discs in your bag (no bag-editing or
             shopping mid-round; both live on the home screen between rounds). */}
         <div className="flex items-center justify-between">

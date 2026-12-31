@@ -493,6 +493,14 @@ groups.menu = async size => {
       check(ok && b.beside, `${width}x${height} (sideways): board ${b.w} px wide, all controls and ☰ beside it`);
       await p.screenshot({ path: path.join(OUT, `${width}x${height}-menu-round.png`) });
     }
+    // Too short for the controls (browser bars on a small phone): the column scrolls to its very top and bottom.
+    await p.setViewport({ width: 568, height: 200, isMobile: true });
+    await p.waitForFunction(() => innerHeight === 200 && document.querySelector("canvas:not([data-attract])").getBoundingClientRect().height <= 200, { timeout: 5000, polling: 50 });
+    const ends = await p.evaluate(() => { const inner = document.querySelector('[data-tut="disc"]').parentElement, col = inner.parentElement, c = col.getBoundingClientRect();
+      col.scrollTop = 0; const top = Math.round(inner.getBoundingClientRect().top - c.top);
+      col.scrollTop = col.scrollHeight; const bottom = Math.round(c.bottom - inner.getBoundingClientRect().bottom);
+      return { over: col.scrollHeight - col.clientHeight, top, bottom, discs: document.querySelectorAll('[data-tut="disc"] button').length }; });
+    check(ends.over > 0 && ends.top >= 0 && ends.bottom >= 0, `568x200 (sideways): the controls scroll from the bag to ☰ (${JSON.stringify(ends)})`);
     await p.setViewport({ ...size, isMobile: true });
     await p.waitForFunction(w => innerWidth === w && document.querySelector("canvas:not([data-attract])").getBoundingClientRect().width === w, { timeout: 5000, polling: 50 }, size.width);
     check(!(await board()).beside, "upright again: controls under a full-width board");
