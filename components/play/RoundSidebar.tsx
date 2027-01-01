@@ -3,6 +3,7 @@
 import type { MouseEventHandler } from "react";
 import { GamesLink } from "../GamesLink";
 import type { HudInfo } from "../game/state";
+import { scoreColor } from "@/lib/discgolf/contrast";
 import { Kbd } from "./ControlPanel";
 
 const fmtToPar = (n: number) => (n === 0 ? "E" : n > 0 ? `+${n}` : `${n}`);
@@ -50,7 +51,7 @@ export function RoundSidebar({ hud, width, paused, onPause, onSim, onRestart, on
                   const i = from + k;
                   const s = hud.scores[i];
                   const d = s == null ? null : s - p;
-                  const color = d == null ? "#5b6270" : d < 0 ? "#36D7B7" : d === 0 ? "#e5e7eb" : "#e23b3b";
+                  const color = scoreColor(d);
                   return (
                     <div key={i} className={`flex flex-col items-center rounded py-0.5 ${i === hud.hole - 1 ? "bg-white/10" : ""}`}>
                       <span className="text-[9px] text-gray-500 leading-none">{hud.practiceHole ?? i + 1}</span>

@@ -38,3 +38,19 @@ export function discOutline(bodyHex: string, groundHexes: string | string[]): Di
     ? { inner: OUTLINE_DARK_HEX, outer: OUTLINE_LIGHT_HEX }
     : { inner: OUTLINE_LIGHT_HEX, outer: OUTLINE_DARK_HEX };
 }
+
+/**
+ * A hole score's colour by strokes against par (null = not played). Under par climbs
+ * green → cyan → blue; over par goes light red → red → brown. Each score reads at
+ * 4.5:1 on both card backgrounds.
+ */
+export function scoreColor(diff: number | null): string {
+  if (diff == null) return "#5b6270";
+  if (diff <= -3) return "#4d7fff"; // albatross or better
+  if (diff === -2) return "#20b8d8";
+  if (diff === -1) return "#36D7B7";
+  if (diff === 0) return "#e5e7eb";
+  if (diff === 1) return "#f87171";
+  if (diff === 2) return "#ef5350";
+  return "#c47a5a"; // triple or worse
+}
