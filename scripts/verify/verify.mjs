@@ -235,6 +235,8 @@ groups.mastery = async size => {
   await clickText(p, "^🥏");
   const prof = await waitText(p, "^Discs mastered:", 5000).then(() => p.evaluate(() => document.body.innerText), () => "");
   check(/Discs mastered: 2 of 20 \(Gold\+\)/.test(prof), "profile: \"Discs mastered: 2 of 20 (Gold+)\"");
+  const discs = prof.match(/(\d+)\s+Discs\b/i)?.[1];
+  check(discs === "5", `profile: the disc count includes the starters (${discs} = 5)`);
   check(/💠 Aviar Master/.test(prof), "profile: Diamond title \"Aviar Master\"");
   await tallButtons(p, "Profile");
   const badge = await p.evaluate(() => {

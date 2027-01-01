@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { contrastRatio, discOutline, MIN_EDGE_CONTRAST } from "../lib/discgolf/contrast";
+import { contrastRatio, scoreColor, discOutline, MIN_EDGE_CONTRAST } from "../lib/discgolf/contrast";
 import { DISC_SKINS, GROUND_THEMES } from "../lib/discgolf/cosmetics";
 
 describe("disc edge contrast", () => {
@@ -43,4 +43,12 @@ describe("UI text greys", () => {
       }
     });
   }
+});
+
+describe("scoreColor", () => {
+  it("every score reads at 4.5:1 on the card backgrounds", () => {
+    for (const diff of [-3, -2, -1, 0, 1, 2, 3, 7]) {
+      for (const bg of ["#1a1d23", "#0f1117"]) expect(contrastRatio(scoreColor(diff), bg)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
 });

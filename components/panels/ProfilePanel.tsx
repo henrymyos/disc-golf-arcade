@@ -7,7 +7,7 @@ import {
   AVATARS, DEFAULT_AVATAR, avatarUnlocked, playerXp, levelFromXp, type PlayerProfile,
 } from "@/lib/discgolf/profile";
 import {
-  TOTAL_PAR, WINTHROP_PAR, OLYMPUS_PAR, ACHIEVEMENTS, BAG_MAX, ADV_DISCS, discByKey, type Achievement,
+  TOTAL_PAR, WINTHROP_PAR, OLYMPUS_PAR, ACHIEVEMENTS, BAG_MAX, ADV_DISCS, discByKey, unlockedDiscKeys, type Achievement,
 } from "@/lib/discgolf/engine";
 import { Coin } from "./ui";
 import { useArm } from "./useArm";
@@ -44,8 +44,10 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
   onSignOut: () => void;
   onClose: () => void;
 }) {
-  const discsOwned = owned.filter((k) => !k.includes(":")).length; // exclude avatar:/event: cosmetics
+  const discsOwned = owned.filter((k) => !k.includes(":")).length; // bought discs only: this is the XP count
   const lvl = levelFromXp(playerXp(roundsPlayed, unlocked.length, discsOwned));
+  // What the player can throw: starter and earned discs count too.
+  const discsUsable = unlockedDiscKeys(unlocked, owned, lvl.level).length;
   const pct = lvl.need ? Math.round((lvl.into / lvl.need) * 100) : 100;
   const over = (n: number) => (n === 0 ? "E" : n > 0 ? `+${n}` : `${n}`);
   // Diamond discs earn a "<Disc> Master" title; the most-thrown one shows.
@@ -100,7 +102,7 @@ export function ProfilePanel({ profile, coins, owned, unlocked, roundsPlayed, be
             { v: bestScore != null ? over(bestScore - TOTAL_PAR) : "–", l: "GE Best" },
             { v: winthropBest != null ? over(winthropBest - WINTHROP_PAR) : "–", l: "WL Best" },
             { v: olympusBest != null ? over(olympusBest - OLYMPUS_PAR) : "–", l: "OLY Best" },
-            { v: discsOwned, l: "Discs" },
+            { v: discsUsable, l: "Discs" },
           ].map((s) => (
             <div key={s.l} className="rounded-lg bg-white/5 border border-white/10 px-1 py-1.5">
               <p className="text-white font-bold text-sm leading-none">{s.v}</p>

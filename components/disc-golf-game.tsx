@@ -85,6 +85,7 @@ import { DailyBoardPreview, WeeklyBoardPreview, useWideMenu } from "./menu/Weekl
 import { SupportLink, SupportNudge } from "./support/Support";
 import { UtilityRow } from "./menu/UtilityRow";
 import { nudgeEligible } from "@/lib/support";
+import { scoreColor } from "@/lib/discgolf/contrast";
 import { GoalToast } from "./menu/NextGoal";
 import { useNextGoal } from "./menu/useNextGoal";
 import { BoardNamePrompt } from "./menu/BoardNamePrompt";
@@ -3691,6 +3692,7 @@ export function DiscGolfGame() {
 
       // ── Mini-map (screen-fixed) — sits on the side AWAY from the hole's
       // upper half, so a dogleg toward one corner is never hidden under it. ──
+      let labelX = 6; // the course name starts right of a map on the left side
       {
         const ww = hole.worldW ?? W;
         const s = Math.min(60 / ww, (H - 90) / hole.worldH);
@@ -3700,6 +3702,7 @@ export function DiscGolfGame() {
         const leanX = [...upper, hole.basket].reduce((sum, p) => sum + p.x, 0) / (upper.length + 1);
         const ox = leanX > ww / 2 ? 7 : W - 7 - mw;
         const oy = 25; // below the HUD pill
+        if (ox === 7) labelX = ox + mw + 6;
         ctx.fillStyle = "rgba(0,0,0,0.5)";
         ctx.fillRect(ox - 3, oy - 3, mw + 6, mh + 6);
         ctx.fillStyle = ground.rough; // rough (themed)
@@ -3904,10 +3907,10 @@ export function DiscGolfGame() {
         const lw = ctx.measureText(label).width + 8;
         ctx.fillStyle = "rgba(13,15,20,0.72)";
         ctx.beginPath();
-        ctx.roundRect(6, 4 + hudH + 3, lw, 11, 3);
+        ctx.roundRect(labelX, 4 + hudH + 3, lw, 11, 3);
         ctx.fill();
         ctx.fillStyle = "#f5d24a";
-        ctx.fillText(label, 10, 4 + hudH + 3 + 6);
+        ctx.fillText(label, labelX + 4, 4 + hudH + 3 + 6);
       }
       if (g.mode === "daily") {
         ctx.font = "bold 7px ui-monospace, monospace";
@@ -4103,6 +4106,7 @@ export function DiscGolfGame() {
     if (g?.phase === "fly" && !g.replay) { fastRef.current = true; return; } // tap mid-flight: fast-forward
     if (!g || g.phase !== "aim" || g.replay) return;
     fastRef.current = false; // every throw starts at 1x (throws only begin with this drag)
+    setTip(null); // the pull handle can reach down under it
     const p = clientToCanvas(e.clientX, e.clientY);
     dragRef.current = { active: true, ax: p.x, ay: p.y, cx: p.x, cy: p.y };
     applyDrag(g, p.x, p.y);
@@ -4235,9 +4239,9 @@ export function DiscGolfGame() {
           </p>
         ))}
 
-        {/* Disc golf 101 tip: never blocks a throw (no pointer events), fades on its own. */}
+        {/* Disc golf 101 tip: never blocks a throw (no pointer events), fades on its own. At the bottom: the top has the map, the wind and the basket. */}
         {screen === "playing" && tip && !undo && (
-          <div className="pointer-events-none absolute inset-x-0 top-12 z-10 flex justify-center px-3" role="status">
+          <div className="pointer-events-none absolute inset-x-0 bottom-2 z-10 flex justify-center px-3" role="status">
             <p className="max-w-xs rounded-lg border border-[#36D7B7]/40 bg-[#0f1117]/90 px-3 py-2 text-[12px] leading-snug text-gray-100 shadow-lg">
               <span className="font-bold text-[#36D7B7]">Tip · </span>{TIPS[tip]}
             </p>
@@ -4642,17 +4646,7 @@ export function DiscGolfGame() {
                           const s = hud.scores[idx];
                           const diff = s == null ? null : s - p;
                           const boxed = diff != null && diff !== 0;
-                          // Under par climbs green → cyan → blue (birdie, eagle, albatross+);
-                          // over par deepens red → dark red → brown (bogey, double, triple+).
-                          const color =
-                            diff == null ? "#5b6270" :
-                            diff <= -3 ? "#4d7fff" :   // albatross or better — blue
-                            diff === -2 ? "#20b8d8" :  // eagle — green-blue
-                            diff === -1 ? "#36D7B7" :  // birdie — green
-                            diff === 0 ? "#e5e7eb" :   // par
-                            diff === 1 ? "#e23b3b" :   // bogey — red
-                            diff === 2 ? "#b02525" :   // double bogey — darker red
-                            "#7d2b1e";                 // triple or worse — dark red / brown
+                          const color = scoreColor(diff);
                           return (
                             <span
                               key={`s${idx}`}
@@ -5356,16 +5350,7 @@ export function DiscGolfGame() {
                         const s = scorecard[from + i];
                         const diff = s == null ? null : s - p;
                         const boxed = diff != null && diff !== 0;
-                        // Under par climbs green → cyan → blue; over par deepens red → dark red → brown.
-                        const color =
-                          diff == null ? "#5b6270" :
-                          diff <= -3 ? "#4d7fff" :
-                          diff === -2 ? "#20b8d8" :
-                          diff === -1 ? "#36D7B7" :
-                          diff === 0 ? "#e5e7eb" :
-                          diff === 1 ? "#e23b3b" :
-                          diff === 2 ? "#b02525" :
-                          "#7d2b1e";
+                        const color = scoreColor(diff);
                         return (
                           <span key={`s${from + i}`} className={`w-6 h-6 flex items-center justify-center text-[11px] lg:text-xs font-mono font-bold leading-none border ${boxed ? "rounded-md" : ""}`} style={{ color, borderColor: boxed ? color : "transparent" }}>{s ?? "–"}</span>
                         );
