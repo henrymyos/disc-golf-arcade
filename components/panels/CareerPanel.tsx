@@ -158,7 +158,7 @@ export function CareerPanel({ career, lastResult, lastCoins, notes, onClose, onS
           <button type="button" onClick={onClose} aria-label="Close" className="w-11 h-11 -my-2 -mr-3 text-gray-400 hover:text-white text-2xl leading-none">×</button>
         </div>
         <ul className="text-gray-300 text-sm space-y-2">
-          <li className="flex gap-2"><span className="text-[#36D7B7]">▸</span><span>Start as a <span className="text-white">14-year-old</span> with two discs and $1,000 — separate from your main account.</span></li>
+          <li className="flex gap-2"><span className="text-[#36D7B7]">▸</span><span>Start as a <span className="text-white">14-year-old</span> with {CAREER_CORE_DISCS.length} discs and $1,000 — separate from your main account.</span></li>
           <li className="flex gap-2"><span className="text-[#36D7B7]">▸</span><span>Finish events well to earn <span className="text-white">training points</span> — spend them on Power, Control, Putting and <span className="text-[#f5d24a]">Stamina</span>.</span></li>
           <li className="flex gap-2"><span className="text-[#36D7B7]">▸</span><span>Each season, spend <span className="text-[#f5d24a]">energy</span> to pick your events — bigger ones cost more and pay more.</span></li>
           <li className="flex gap-2"><span className="text-[#36D7B7]">▸</span><span>Climb from high school to the pro tour and chase <span className="text-[#f5d24a]">World #1</span> — coins you earn go to your account.</span></li>
@@ -198,7 +198,7 @@ export function CareerPanel({ career, lastResult, lastCoins, notes, onClose, onS
           <h2 className="text-white font-black text-xl">{career.name}</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="w-11 h-11 -my-2 -mr-3 text-gray-400 hover:text-white text-2xl leading-none">×</button>
         </div>
-        <p className="text-gray-400 text-xs -mt-2">Retired at age {career.age} · {career.season} seasons · Rating {career.pdgaRating} · earned {fmtCash(career.cash)}</p>
+        <p className="text-gray-400 text-xs -mt-2">Retired at age {career.age} · {career.season} seasons · Rating {career.pdgaRating} · {fmtCash(career.cash)} in the bank</p>
         <div className="grid grid-cols-2 gap-2 text-center">
           <CareerStat label="Titles" v={career.titles.length} />
           <CareerStat label="Majors" v={career.majors} />

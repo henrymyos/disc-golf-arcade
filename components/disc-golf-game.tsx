@@ -2165,7 +2165,9 @@ export function DiscGolfGame() {
       const ev = careerEventRef.current;
       if (c && ev && !c.done.includes(ev.id)) {
         // Use the same conditions-aware field the live leaderboard was built from.
-        const { career: nc, result } = recordResult(c, ev, total, true, careerFieldRef.current ?? undefined);
+        // Against this course's own par: a 9-hole school event is listed at 27, the holes drawn for it average 31.
+        const par = g.roundHoles.reduce((s, h) => s + h.par, 0);
+        const { career: nc, result } = recordResult(c, { ...ev, par }, total, true, careerFieldRef.current ?? undefined);
         saveCareer(nc);
         setCareerLastResult(result);
         // Career progress stays sandboxed inside the Career object — no bests,

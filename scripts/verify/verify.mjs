@@ -671,6 +671,16 @@ groups.menu = async size => {
   await p.screenshot({ path: path.join(OUT, `${size.width}-menu-career.png`) });
   await press(p, "Sim");
   check(await p.waitForFunction(() => window.__dga.screen() === "title" && !document.querySelector('[data-testid="round-menu"]'), { timeout: 5000, polling: 50 }).then(() => true, () => false), "Sim: one click ends the event and opens the Career hub");
+  // School events are listed at par 27; the nine holes drawn for one are mostly more.
+  await clickText(p, "^Events$"); await waitText(p, "^Play$");
+  await p.evaluate(() => { // a 9-hole one: the 18-hole courses always had their own par
+    const rowOf = b => { let n = b; while (n && !/9-hole|Glendoveer|Winthrop/.test(n.innerText)) n = n.parentElement; return n?.innerText ?? ""; };
+    [...document.querySelectorAll("button")].find(b => b.textContent === "Play" && /9-hole/.test(rowOf(b))).click();
+  });
+  await nextState(p);
+  await p.evaluate(() => window.__dga.finish(0));
+  const evenPar = await p.waitForFunction(() => document.body.innerText.match(/ of \d+ · (E|[+-]\d+) \((\d+)\)/)?.slice(1).join(" "), { timeout: 5000, polling: 50 }).then(h => h.jsonValue(), () => "no result");
+  check(/^E /.test(evenPar), `a played Career event counts to par against its own holes (even par shows ${evenPar})`);
   // A quiet season has no wrap-up card, so a double tap lands on Advance twice.
   await clickText(p, "^Advance to next season"); await clickText(p, "^Advance to next season");
   await new Promise(r => setTimeout(r, 200));
