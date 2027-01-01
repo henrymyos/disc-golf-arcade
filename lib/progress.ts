@@ -8,7 +8,7 @@ import type { RoundStats } from "./discgolf/stats";
 import { mergeMastery, cleanMastery, type DiscMastery } from "./discgolf/mastery";
 import { mergeStreak, normalizeStreak, type StreakState } from "./discgolf/streak";
 import { cleanDayShot, cleanShotStars, type DayShot } from "./discgolf/shots";
-import { SEASON_HISTORY_MAX, type RankedState, type SeasonRecord } from "./discgolf/ranked";
+import { rolloverSeason, SEASON_HISTORY_MAX, type RankedState, type SeasonRecord } from "./discgolf/ranked";
 import { finishedDailyDays } from "./discgolf/goals";
 import { centralDay, centralWeek } from "./discgolf/time";
 import { countersAtStart, yearOf, type Counters } from "./discgolf/yearRecap";
@@ -410,40 +410,40 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
 
   // Ranked ladder: keep the most progress — highest lifetime RP, best (lowest)
   // to-par, and most rounds — so nothing is lost across devices. Ranked runs in
-  // monthly seasons, so a NEWER season wins the live ladder outright (last season's
-  // data is stale); within the same season we field-wise merge as before. Past-
-  // season history is always UNIONED so no device ever loses an earned badge.
+  // monthly seasons, so an OLDER season is closed first, as its own device would: its
+  // finish joins the history and its live ladder is empty. Past-season history is
+  // always UNIONED so no device ever loses an earned badge.
   // A never-played ladder counts as none: a new device opens on an empty one for
   // THIS month, which would beat last month's cloud season and lose its payout.
-  const ra = playedLadder(a.ranked), rb = playedLadder(b.ranked);
+  let ra = playedLadder(a.ranked), rb = playedLadder(b.ranked);
   let ranked: RankedState | null;
   if (!ra) ranked = rb ?? a.ranked ?? b.ranked ?? null;
   else if (!rb) ranked = ra;
   else {
+    const season = Math.max(ra.season ?? 0, rb.season ?? 0);
+    ra = rolloverSeason(ra, season).state;
+    rb = rolloverSeason(rb, season).state;
     // Union finished-season records, newest first. One season finished on two devices
     // keeps the higher finish, or each device would keep writing back its own.
     const histMap = new Map<number, SeasonRecord>();
     for (const h of [...(rb.history ?? []), ...(ra.history ?? [])]) if (h && typeof h.season === "number" && (histMap.get(h.season)?.rp ?? -1) < (h.rp ?? 0)) histMap.set(h.season, h);
     const history = [...histMap.values()].sort((x, y) => y.season - x.season).slice(0, SEASON_HISTORY_MAX);
-    const sa = ra.season ?? 0, sb = rb.season ?? 0;
-    ranked = sa !== sb
-      ? { ...(sa > sb ? ra : rb), history } // newer live ladder wins, but keep all history
-      : {
-          rp: Math.max(ra.rp ?? 0, rb.rp ?? 0),
-          bestToPar: ra.bestToPar == null ? rb.bestToPar : rb.bestToPar == null ? ra.bestToPar : Math.min(ra.bestToPar, rb.bestToPar),
-          rounds: Math.max(ra.rounds ?? 0, rb.rounds ?? 0),
-          streak: Math.max(ra.streak ?? 0, rb.streak ?? 0),
-          bestStreak: Math.max(ra.bestStreak ?? 0, rb.bestStreak ?? 0),
-          wins: Math.max(ra.wins ?? 0, rb.wins ?? 0),
-          podiums: Math.max(ra.podiums ?? 0, rb.podiums ?? 0),
-          // Placement: once placed on either device, stay placed; otherwise keep the
-          // further-along placement progress (more calibration rounds banked).
-          placed: !!(ra.placed || rb.placed),
-          placeEstimates: (ra.placeEstimates?.length ?? 0) >= (rb.placeEstimates?.length ?? 0) ? (ra.placeEstimates ?? []) : (rb.placeEstimates ?? []),
-          season: sa,
-          lastSeasonRp: ra.lastSeasonRp ?? rb.lastSeasonRp ?? null,
-          history,
-        };
+    ranked = {
+      rp: Math.max(ra.rp, rb.rp),
+      bestToPar: minDefined(ra.bestToPar, rb.bestToPar),
+      rounds: Math.max(ra.rounds, rb.rounds),
+      streak: Math.max(ra.streak, rb.streak),
+      bestStreak: Math.max(ra.bestStreak, rb.bestStreak),
+      wins: Math.max(ra.wins, rb.wins),
+      podiums: Math.max(ra.podiums, rb.podiums),
+      // Placement: once placed on either device, stay placed; otherwise keep the
+      // further-along placement progress (more calibration rounds banked).
+      placed: ra.placed || rb.placed,
+      placeEstimates: ra.placeEstimates.length >= rb.placeEstimates.length ? ra.placeEstimates : rb.placeEstimates,
+      season,
+      lastSeasonRp: history[0]?.rp ?? ra.lastSeasonRp ?? rb.lastSeasonRp,
+      history,
+    };
   }
 
   // Coins as a loss-free CRDT: reconcile monotonic earned + spent totals (each

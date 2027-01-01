@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { mergeProgress, dropOldClaims, courseHoleBestKey, nextLifetime, type Progress } from "../lib/progress";
+import { rolloverSeason } from "../lib/discgolf/ranked";
 import { centralWeek } from "../lib/discgolf/time";
 
 const base: Progress = { best: null, winthropBest: null, holeBest: [], achievements: [], history: [], settings: null, career: null, coins: 0, daily: null, owned: [], profile: null, ranked: null, bag: [], bagSeen: [], levelRewarded: null };
@@ -156,18 +157,29 @@ describe("mergeProgress", () => {
     expect(mergeProgress(b, a).career).toBe(b.career);
   });
   it("keeps the most ranked progress across every field", () => {
-    const a: Progress = { ...base, ranked: { rp: 500, bestToPar: -2, rounds: 4, streak: 3, bestStreak: 3, wins: 2, podiums: 4, placed: false, placeEstimates: [200], season: 7, lastSeasonRp: 100, history: [{ season: 6, rp: 1500, tierKey: "gold", coins: 350 }] } };
+    const a: Progress = { ...base, ranked: { rp: 500, bestToPar: -2, rounds: 4, streak: 3, bestStreak: 3, wins: 2, podiums: 4, placed: false, placeEstimates: [200], season: 7, lastSeasonRp: 1500, history: [{ season: 6, rp: 1500, tierKey: "gold", coins: 350 }] } };
     const b: Progress = { ...base, ranked: { rp: 300, bestToPar: -7, rounds: 6, streak: 0, bestStreak: 5, wins: 1, podiums: 6, placed: false, placeEstimates: [700, 1500], season: 7, lastSeasonRp: null, history: [{ season: 5, rp: 700, tierKey: "silver", coins: 200 }] } };
     const m = mergeProgress(a, b);
     // Same season, so merge field-by-field; not placed on either, so keep the further-along progress (b's 2 estimates).
     // History is unioned across devices (newest first) so no earned badge is lost.
-    expect(m.ranked).toEqual({ rp: 500, bestToPar: -7, rounds: 6, streak: 3, bestStreak: 5, wins: 2, podiums: 6, placed: false, placeEstimates: [700, 1500], season: 7, lastSeasonRp: 100, history: [{ season: 6, rp: 1500, tierKey: "gold", coins: 350 }, { season: 5, rp: 700, tierKey: "silver", coins: 200 }] });
+    expect(m.ranked).toEqual({ rp: 500, bestToPar: -7, rounds: 6, streak: 3, bestStreak: 5, wins: 2, podiums: 6, placed: false, placeEstimates: [700, 1500], season: 7, lastSeasonRp: 1500, history: [{ season: 6, rp: 1500, tierKey: "gold", coins: 350 }, { season: 5, rp: 700, tierKey: "silver", coins: 200 }] });
   });
   it("keeps the higher finish when both devices closed the same season", () => {
     const at = (rp: number, tierKey: string): Progress => ({ ...base, ranked: { rp: 0, bestToPar: null, rounds: 0, streak: 0, bestStreak: 0, wins: 0, podiums: 0, placed: false, placeEstimates: [], season: 7, lastSeasonRp: rp, history: [{ season: 6, rp, tierKey, coins: 0 }] } });
     const laptop = at(700, "silver"), phone = at(1600, "gold");
     for (const m of [mergeProgress(laptop, phone), mergeProgress(phone, laptop)]) expect(m.ranked!.history.map((h) => h.tierKey)).toEqual(["gold"]);
   });
+  it("a better season finished on the other device counts, though this one started the new season first", () => {
+    const live = { bestToPar: -2, rounds: 9, streak: 1, bestStreak: 3, wins: 2, podiums: 4, placed: true, placeEstimates: [300, 500, 500], lastSeasonRp: null, history: [] };
+    const stale = rolloverSeason({ ...live, rp: 500, season: 6 }, 7).state;
+    const other = { ...live, rp: 1500, season: 6 };
+    for (const [x, y] of [[stale, other], [other, stale]]) {
+      const { ranked } = mergeProgress({ ...base, ranked: x }, { ...base, ranked: y });
+      expect(ranked).toMatchObject({ season: 7, rp: 0, rounds: 0, placed: false, lastSeasonRp: 1500 });
+      expect(ranked!.history).toEqual([{ season: 6, rp: 1500, tierKey: "gold", coins: 350 }]);
+    }
+  });
+
   it("takes whichever ranked state exists when only one is present", () => {
     const only = { rp: 120, bestToPar: 1, rounds: 1, streak: 1, bestStreak: 1, wins: 0, podiums: 1, placed: true, placeEstimates: [], season: 678, lastSeasonRp: null, history: [] };
     expect(mergeProgress({ ...base, ranked: only }, base).ranked).toBe(only);
