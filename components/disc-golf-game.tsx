@@ -1764,8 +1764,10 @@ export function DiscGolfGame() {
       })
       .on("broadcast", { event: "hello" }, ({ payload }) => {
         // Everyone here is done: a new friend waits for the next round instead of going out alone on this one.
-        const { id, back } = payload as { id: string; back?: boolean };
-        if (onlineStartedRef.current && !back && !Object.keys(stillPlaying(roster().filter((p) => p.id !== id), onlineScoresRef.current, onlineHolesRef.current)).length) {
+        // So does one back from a reload whose card is from an older round (`back` is its start signal).
+        const { id, back } = payload as { id: string; back?: StartSignal };
+        const started = onlineStartedRef.current;
+        if (started && !(back && isRepeatStart(back, started)) && !Object.keys(stillPlaying(roster().filter((p) => p.id !== id), onlineScoresRef.current, onlineHolesRef.current)).length) {
           waitingRef.current.add(id);
           setLobbyPlayers(roster());
           return;
@@ -1816,7 +1818,7 @@ export function DiscGolfGame() {
         if (status === "SUBSCRIBED") {
           void channel.track({ id: myId, name: myName, host: isHost, mode: m, courseLabel });
           // Ask whoever's already here whether a round is in progress.
-          void channel.send({ type: "broadcast", event: "hello", payload: { id: myId, back: !!readLobbySession()?.card } });
+          void channel.send({ type: "broadcast", event: "hello", payload: { id: myId, back: readLobbySession()?.card?.start } });
           // Joiner: if no host shows up shortly, the code was wrong or the game is
           // gone — surface that instead of leaving them on "Connecting…" forever.
           if (!isHost) {
@@ -1861,7 +1863,8 @@ export function DiscGolfGame() {
     o.seed = c.seed;
     void o.channel.track({ id: o.myId, name: o.myName, host: true, mode: c.mode, courseLabel: c.name });
     setLobby((lb) => (lb ? { ...lb, mode: c.mode, seed: c.seed, courseKey: challengeKey(c), courseLabel: c.name } : lb));
-    writeLobbySession({ code: o.code, name: o.myName, isHost: true, mode: c.mode, seed: c.seed, courseKey: challengeKey(c), courseLabel: c.name });
+    // The last round's card stays: friends may still be on it, and a reload must not send the host out again.
+    writeLobbySession({ code: o.code, name: o.myName, isHost: true, mode: c.mode, seed: c.seed, courseKey: challengeKey(c), courseLabel: c.name, card: readLobbySession()?.card });
   }, []);
 
   const startOnlineHost = useCallback(() => {

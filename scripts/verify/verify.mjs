@@ -1360,8 +1360,13 @@ groups.online = async size => {
   };
   const between = await hello();
   check(!between.sent.some(m => m.includes("start")) && !/On hole|Starting now ends/.test(between.text), "a friend who joins between rounds waits in the lobby for the next one");
-  const back1 = await hello(true);
+  const round = await p.evaluate(() => JSON.parse(localStorage.getItem("discgolf.lobby.v1")).card.start);
+  const older = await hello({ ...round, at: round.at - 60000 });
+  check(!older.sent.some(m => m.includes("start")), "a friend back with an older round's card waits too: they missed this one");
+  const back1 = await hello(round);
   check(/start/.test(back1.sent[0]), "a friend whose phone reloaded gets the round back, even when everyone else is done");
+  await p.click('[aria-label^="Choose course"]'); await p.evaluate(() => [...document.querySelectorAll("[role=option]")].at(-1).click());
+  check(await p.evaluate(() => JSON.parse(localStorage.getItem("discgolf.lobby.v1")).card != null), "picking the next course keeps the host's card of the last round");
   await card(4); const during = await hello();
   check(/start/.test(during.sent[0]), "a friend who joins while someone plays on is let into the round");
   await tap("^Start round$");
@@ -1394,7 +1399,7 @@ groups.online = async size => {
   const kept = () => p.evaluate(() => JSON.parse(localStorage.getItem("discgolf.lobby.v1")).card?.scores ?? []);
   const back = async () => { await p.goto(`${BASE}/`); await p.waitForFunction(() => window.__peer && /Join code/i.test(document.body.innerText)); await roster(["Hosty", "Sam"]); await start(0x2026c001, 3000); };
   const before = await kept(); await back(); await playing();
-  check(await p.evaluate(() => (window.__sent ?? []).some(m => /hello.*"back":true/s.test(m))), "after a reload it asks for the round it was in");
+  check(await p.evaluate(() => (window.__sent ?? []).some(m => /hello.*"back":\{[^}]*"at":3000/s.test(m))), "after a reload it asks for the round it was in");
   check(before.length === 1 && before[0] > 0 && (await lie(p)).hole === 1 && await p.evaluate(() => (window.__sent ?? []).some(m => m.includes("score"))), "a reload in an online round goes on at the next hole, and the others get the card again");
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem("discgolf.lobby.v1")); s.card.scores = Array(18).fill(3); localStorage.setItem("discgolf.lobby.v1", JSON.stringify(s)); });
   await back(); await waitText(p, "On hole 1", 5000).catch(() => {});
