@@ -114,6 +114,28 @@ export function drawTrail(ctx: CanvasRenderingContext2D, pts: Vec[], cam: number
   ctx.restore();
 }
 
+// The aim line: the first `shown` points of the predicted flight, fading from solid to gone.
+export function drawAimLine(ctx: CanvasRenderingContext2D, pts: Vec[], cam: number, shown: number, style: { color: string; dash?: [number, number]; glow?: boolean }) {
+  ctx.save();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = style.color;
+  if (style.dash) ctx.setLineDash(style.dash);
+  if (style.glow) { ctx.shadowBlur = 6; ctx.shadowColor = style.color; }
+  let run = 0;
+  for (let i = 0; i < shown - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    ctx.globalAlpha = Math.max(0.04, 0.95 * (1 - Math.pow(i / (shown - 1), 1.4)));
+    // Each segment is its own stroke: without this every one starts with a full dash and the gaps vanish.
+    if (style.dash) ctx.lineDashOffset = run;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y - cam);
+    ctx.lineTo(b.x, b.y - cam);
+    ctx.stroke();
+    run += Math.hypot(b.x - a.x, b.y - a.y);
+  }
+  ctx.restore();
+}
+
 // Per-course tree palettes so foliage matches the biome — autumn golds, a snowy
 // flocked evergreen (winter trees), dry desert scrub, etc. Keyed by GROUND_THEMES.
 export type TreeStyle = { trunk: string; base: string; mid: string; hi: string; cap?: string };
