@@ -1,4 +1,5 @@
 import { isProTourSeed, type Mode, type Vec } from "@/lib/discgolf/engine";
+import type { StartSignal } from "./online";
 import { GHOST_PREFIX, courseHoleBestKey } from "@/lib/progress";
 
 // ── Resume an interrupted round. A plain solo round (not practice /
@@ -60,7 +61,7 @@ export function readResume(): ResumeSnap | null {
 // only honored for a couple of hours, and cleared the moment you leave.
 export const LOBBY_KEY = "discgolf.lobby.v1";
 export const LOBBY_TTL = 2 * 60 * 60 * 1000; // 2h — don't reopen a stale lobby
-export type LobbySnap = { code: string; name: string; isHost: boolean; mode: Mode; seed?: number; courseKey: string; courseLabel: string; ts: number };
+export type LobbySnap = { code: string; name: string; isHost: boolean; mode: Mode; seed?: number; courseKey: string; courseLabel: string; ts: number; card?: { start: StartSignal; scores: number[] } };
 export function readLobbySession(): LobbySnap | null {
   try {
     const s = JSON.parse(localStorage.getItem(LOBBY_KEY) || "null");
@@ -71,6 +72,15 @@ export function readLobbySession(): LobbySnap | null {
 }
 export function writeLobbySession(s: Omit<LobbySnap, "ts">) {
   try { localStorage.setItem(LOBBY_KEY, JSON.stringify({ ...s, ts: Date.now() })); } catch { /* ignore */ }
+}
+// Your card in the online round being played, so a reload goes on from there instead of hole 1.
+export function saveLobbyCard(start: StartSignal, scores: number[]) {
+  const s = readLobbySession();
+  if (s) writeLobbySession({ ...s, card: { start, scores } });
+}
+export function lobbyCard(start: StartSignal): number[] {
+  const c = readLobbySession()?.card;
+  return c?.start.seed === start.seed && c.start.mode === start.mode && c.start.at === start.at && Array.isArray(c.scores) ? c.scores : [];
 }
 export function clearLobbySession() {
   try { localStorage.removeItem(LOBBY_KEY); } catch { /* ignore */ }

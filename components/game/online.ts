@@ -45,12 +45,6 @@ export function stillPlaying(players: LobbyPlayer[], scores: Record<string, Onli
   return Object.fromEntries(players.filter((p) => p.id !== "self" && !p.waiting && (scores[p.id]?.thru ?? 0) < holes).map((p) => [p.id, (scores[p.id]?.thru ?? 0) + 1]));
 }
 
-/** Everyone's card is full. A friend who joins now waits for the next round instead of being sent out alone on
- *  this one. A card left unfinished keeps the round open: that player may be the one coming back. */
-export function roundOver(players: LobbyPlayer[], scores: Record<string, OnlineScore>, holes: number): boolean {
-  return Object.values(scores).every((s) => s.thru >= holes) && !Object.keys(stillPlaying(players, scores, holes)).length;
-}
-
 // What an in-round player sends a peer who just joined: the start signal, then
 // their own card. Cards otherwise go out only when a hole ends, so a joiner never
 // saw anyone who had already finished. Start goes first: it clears the joiner's scores.
