@@ -62,7 +62,7 @@ import {
 import {
   CHALLENGE_COURSES, challengeKey, FIXED_COURSES, TOUR_COURSE_INFOS, type CourseInfo,
 } from "./game/courses";
-import { themeInk, treeStyleFor, drawBasket, drawTree, drawTrail, drawWeather, drawPowerRing, drawRough, drawHoleFeatures } from "./game/draw";
+import { themeInk, treeStyleFor, drawBasket, drawTree, drawAimLine, drawTrail, drawWeather, drawPowerRing, drawRough, drawHoleFeatures } from "./game/draw";
 import { Coin, hubCard, titleCardSm, GoalStar, Overlay, btn, ordinal, boardNote, type BoardRows } from "./panels/ui";
 import { HolePracticePicker } from "./panels/HolePracticePicker";
 import { DayShotCard, OneShotPicker, ShotResultCard, type ShotResult } from "./panels/OneShotPanels";
@@ -3238,6 +3238,7 @@ export function DiscGolfGame() {
       }
     }
 
+    let windAt = 0; // when the wind was last drawn
     function draw() {
       const g = stateRef.current;
       if (!g) return;
@@ -3532,21 +3533,7 @@ export function DiscGolfGame() {
           // course's fairway (e.g. white on snow); only then fall back to the dark
           // ink that matches the basket ring. A darker, well-contrasting pick stays.
           const aimColor = ink.onLight && contrastRatio(aimStyle.color, ground.fairway) < 3 ? ink.line : aimStyle.color;
-          ctx.lineWidth = 2;
-          ctx.strokeStyle = aimColor;
-          if (aimStyle.dash) ctx.setLineDash(aimStyle.dash);
-          if (aimStyle.glow && aimColor === aimStyle.color) { ctx.shadowBlur = 6; ctx.shadowColor = aimStyle.color; }
-          for (let i = 0; i < shown - 1; i++) {
-            const t = i / (shown - 1);
-            ctx.globalAlpha = Math.max(0.04, 0.95 * (1 - Math.pow(t, 1.4)));
-            ctx.beginPath();
-            ctx.moveTo(pts[i].x, pts[i].y - cam);
-            ctx.lineTo(pts[i + 1].x, pts[i + 1].y - cam);
-            ctx.stroke();
-          }
-          ctx.globalAlpha = 1;
-          ctx.setLineDash([]);
-          ctx.shadowBlur = 0;
+          drawAimLine(ctx, pts, cam, shown, { color: aimColor, dash: aimStyle.dash, glow: aimStyle.glow && aimColor === aimStyle.color });
         }
 
         // Slider track + knob (the pull-back handle). Neutral white so it never
@@ -3641,7 +3628,12 @@ export function DiscGolfGame() {
 
       // Weather (screen space, over the world but under the HUD) gives each course
       // its own atmosphere — light rain or drifting snow per the hole's scene.
-      drawWeather(ctx, hole.weather, performance.now());
+      // Reduced motion: the rain, snow and wind stand still.
+      const now = performance.now();
+      drawWeather(ctx, hole.weather, reduceMotion ? 0 : now);
+      // In 60 Hz frames, so aiming on a 120 Hz screen doesn't blow the wind twice as fast.
+      const windStep = reduceMotion ? 0 : Math.min(3, (now - windAt) * 0.06);
+      windAt = now;
 
       // ── Ambient wind (screen-fixed) — faint streaks blowing across the whole
       // viewport in the wind's direction. Density and speed scale with strength,
@@ -3657,7 +3649,7 @@ export function DiscGolfGame() {
           const streaks = windStreaksRef.current;
           const margin = 36;
           const target = Math.min(48, 5 + Math.round(wmph * 2.2)); // more wind → more streaks
-          const baseSpeed = 0.7 + wmph * 0.24; // px/frame at the slowest layer
+          const baseSpeed = 0.7 + wmph * 0.24; // px per 60 Hz frame at the slowest layer
           while (streaks.length < target) {
             streaks.push({
               x: Math.random() * (W + margin * 2) - margin,
@@ -3673,7 +3665,7 @@ export function DiscGolfGame() {
           ctx.lineCap = "round";
           ctx.lineWidth = 1;
           for (const st of streaks) {
-            const v = baseSpeed * st.sp;
+            const v = baseSpeed * st.sp * windStep;
             st.x += dx * v;
             st.y += dy * v;
             if (st.x < -margin) st.x = W + margin;
