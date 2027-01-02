@@ -43,4 +43,7 @@ describe("who is still playing, seen from the lobby", () => {
     expect(stillPlaying(players, { me: done, sam: done, new: done }, 18)).toEqual({});
     expect(stillPlaying(players, {}, 18)).toEqual({});
   });
+  it("doesn't count a friend who came in after it was over", () => {
+    expect(stillPlaying([players[0], { ...players[2], waiting: true }], { me: done }, 18)).toEqual({});
+  });
 });

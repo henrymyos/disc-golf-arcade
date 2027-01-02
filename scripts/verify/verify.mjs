@@ -1317,7 +1317,7 @@ groups.online = async size => {
       constructor(url, protocols) { if (!String(url).includes("/realtime/")) return new Real(url, protocols); setTimeout(() => { this.readyState = 1; this.onopen?.({}); }, 0); }
       close() { this.readyState = 3; this.onclose?.({ code: 1000 }); }
       send(raw) {
-        if (typeof raw !== "string") return;
+        if (typeof raw !== "string") { (window.__sent ??= []).push(new TextDecoder().decode(raw)); return; } // broadcasts go out as bytes
         const m = JSON.parse(raw), [join, ref, topic, event] = Array.isArray(m) ? m : [m.join_ref, m.ref, m.topic, m.event];
         const say = (event, payload, ref = null) => this.onmessage?.({ data: JSON.stringify(Array.isArray(m) ? [join, ref, topic, event, payload] : { topic, event, payload, ref, join_ref: join }) });
         if (event === "phx_join") window.__peer = say;
@@ -1353,6 +1353,17 @@ groups.online = async size => {
   await card(18);
   const allIn = await p.waitForFunction(() => !/still playing/.test(document.body.innerText), { timeout: 5000 }).then(() => true, () => false);
   check(/On hole 5/.test(slow) && !/On hole [^5]/.test(slow) && allIn, "the lobby says who is still on the last round, until they finish");
+  const hello = async back => {
+    await p.evaluate(back => { window.__sent = []; window.__peer("broadcast", { type: "broadcast", event: "hello", payload: { id: "New", back } }); }, back);
+    await roster(["Hosty", "Sam", "New"]); await p.waitForFunction(() => /^New$/m.test(document.body.innerText), { timeout: 5000 });
+    return p.evaluate(() => ({ sent: window.__sent, text: document.body.innerText }));
+  };
+  const between = await hello();
+  check(!between.sent.some(m => m.includes("start")) && !/On hole|Starting now ends/.test(between.text), "a friend who joins between rounds waits in the lobby for the next one");
+  const back1 = await hello(true);
+  check(/start/.test(back1.sent[0]), "a friend whose phone reloaded gets the round back, even when everyone else is done");
+  await card(4); const during = await hello();
+  check(/start/.test(during.sent[0]), "a friend who joins while someone plays on is let into the round");
   await tap("^Start round$");
   check(await playing(), `the host can start a second round on the same course (${venue})`);
 
@@ -1367,6 +1378,27 @@ groups.online = async size => {
   check(await playing(), "a friend is pulled into the second round on the same course");
   await roster(["Sam"]); await backToLobby();
   check(await waitText(p, "^The host left the lobby", 5000).then(() => true, () => false), "after a round, the lobby says when the host has left");
+
+  // The last lobby is still remembered: a new invite wins over it, the same one goes straight back in.
+  await p.goto(`${BASE}/?join=ABCD`);
+  await waitText(p, "join game ABCD");
+  check(await p.waitForFunction(() => /Join code/i.test(document.body.innerText), { timeout: 2000 }).then(() => false, () => true), "an invite to a new game isn't covered by the last lobby");
+  // Back after a reload: the running round's start gets here before the idle preload has the Pro Tour holes.
+  await p.evaluateOnNewDocument(() => { window.requestIdleCallback = () => 0; });
+  await p.goto(`${BASE}/?join=K7QX`); await p.waitForFunction(() => window.__peer && /Join code/i.test(document.body.innerText));
+  check(!await p.evaluate(() => /join game/.test(document.body.innerText)), "an invite to the lobby you are back in is gone");
+  await roster(["Hosty", "Sam"]); await start(0x2026c001, 3000);
+  check(await playing(), "a Pro Tour round starts even when its holes haven't loaded yet");
+  // A reload in the middle of the round: on from the next hole, with the card.
+  for (let i = 0; i < 40 && await nextState(p) === "aim"; i++) { const from = (await lie(p)).disc; await planAndThrow(p); await discMoved(p, from); }
+  const kept = () => p.evaluate(() => JSON.parse(localStorage.getItem("discgolf.lobby.v1")).card?.scores ?? []);
+  const back = async () => { await p.goto(`${BASE}/`); await p.waitForFunction(() => window.__peer && /Join code/i.test(document.body.innerText)); await roster(["Hosty", "Sam"]); await start(0x2026c001, 3000); };
+  const before = await kept(); await back(); await playing();
+  check(await p.evaluate(() => (window.__sent ?? []).some(m => /hello.*"back":true/s.test(m))), "after a reload it asks for the round it was in");
+  check(before.length === 1 && before[0] > 0 && (await lie(p)).hole === 1 && await p.evaluate(() => (window.__sent ?? []).some(m => m.includes("score"))), "a reload in an online round goes on at the next hole, and the others get the card again");
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem("discgolf.lobby.v1")); s.card.scores = Array(18).fill(3); localStorage.setItem("discgolf.lobby.v1", JSON.stringify(s)); });
+  await back(); await waitText(p, "On hole 1", 5000).catch(() => {});
+  check(await p.evaluate(() => window.__dga.screen() === "title" && /On hole 1/.test(document.body.innerText)), "a reload after your last hole waits in the lobby while the others finish");
   check(p.errors.length === 0, `0 console errors${p.errors.length ? ": " + p.errors.slice(0, 3).join(" | ") : ""}`);
   return p;
 };

@@ -10,7 +10,8 @@ import type { Replay } from "@/lib/discgolf/replay";
 // ── Online Friendly Challenge: ephemeral lobbies over Supabase Realtime
 // (broadcast + presence, no database). A short shareable code names the
 // channel; everyone with the code plays the same seed and scores sync live. ──
-export type LobbyPlayer = { id: string; name: string; host: boolean; mode?: Mode; courseLabel?: string };
+export type LobbyPlayer = { id: string; name: string; host: boolean; mode?: Mode; courseLabel?: string;
+  waiting?: boolean }; // came in after the last round was over: not in it (set here, never sent)
 export type OnlineScore = { name: string; scores: number[]; total: number; thru: number };
 // 4-char codes, omitting easily-confused characters (0/O, 1/I, etc.).
 const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -41,7 +42,7 @@ export function isRepeatStart(started: StartSignal | null, next: StartSignal): b
 /** Back in the lobby after a round of `holes`: the hole each friend is still on, by player id. */
 export function stillPlaying(players: LobbyPlayer[], scores: Record<string, OnlineScore>, holes: number): Record<string, number> {
   if (!Object.keys(scores).length) return {}; // no round yet in this lobby
-  return Object.fromEntries(players.filter((p) => p.id !== "self" && (scores[p.id]?.thru ?? 0) < holes).map((p) => [p.id, (scores[p.id]?.thru ?? 0) + 1]));
+  return Object.fromEntries(players.filter((p) => p.id !== "self" && !p.waiting && (scores[p.id]?.thru ?? 0) < holes).map((p) => [p.id, (scores[p.id]?.thru ?? 0) + 1]));
 }
 
 // What an in-round player sends a peer who just joined: the start signal, then

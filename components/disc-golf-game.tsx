@@ -53,7 +53,7 @@ import {
   freshHole, puttHole, targetHole, puttFeet, targetRadiusPx, type GameState, type Screen, type HudInfo, type RoundMenu,
 } from "./game/state";
 import {
-  readResume, writeResume, readGhost, saveGhost, readPlaceMarks, PLACEMARKS_KEY, TOURNBEST_KEY, RESUME_KEY, ENTRY_KEY, PLACEMENT_START_RP, writeLobbySession, clearLobbySession, readLobbySession, type ResumeSnap,
+  readResume, writeResume, readGhost, saveGhost, readPlaceMarks, PLACEMARKS_KEY, TOURNBEST_KEY, RESUME_KEY, ENTRY_KEY, PLACEMENT_START_RP, writeLobbySession, clearLobbySession, readLobbySession, saveLobbyCard, lobbyCard, type ResumeSnap,
 } from "./game/storage";
 import {
   catchUpMessages,
@@ -356,6 +356,8 @@ export function DiscGolfGame() {
   // ignores a "start" for a seed it has already begun (so a resend aimed at the
   // late joiner doesn't yank everyone else back to hole 1).
   const onlineStartedRef = useRef<StartSignal | null>(null);
+  const onlineHolesRef = useRef(0); // holes in that round
+  const waitingRef = useRef(new Set<string>()); // friends who came in after it was over
   const saveTournament = useCallback((t: Tournament | null) => {
     setTournament(t);
     try {
@@ -1683,14 +1685,22 @@ export function DiscGolfGame() {
     const discIndex = validDiscIndex(discIndexRef.current, bagRef.current);
     discIndexRef.current = discIndex;
     setDiscIndex(discIndex);
-    onlineScoresRef.current = { [o.myId]: { name: o.myName, scores: [], total: 0, thru: 0 } };
+    const scores = lobbyCard(start); // back after a reload
+    saveLobbyCard(start, scores);
+    const mine: OnlineScore = { name: o.myName, scores, total: scores.reduce((a, b) => a + b, 0), thru: scores.length };
+    if (mine.thru) void o.channel.send({ type: "broadcast", event: "score", payload: { id: o.myId, ...mine } });
+    onlineScoresRef.current = { [o.myId]: mine };
+    onlineHolesRef.current = roundHoles.length;
+    waitingRef.current.clear();
+    setLobbyPlayers((ps) => ps.map((p) => ({ ...p, waiting: false })));
     onlineGhostsRef.current = {}; // fresh round → clear any prior ghosts
     onlineGhostHoleRef.current = -1;
     setOnlineScores(onlineScoresRef.current);
+    if (mine.thru >= roundHoles.length) return; // your round is in: wait in the lobby
     stateRef.current = {
-      holeIndex: 0, scores: [], discIndex, roundPaths: [], roundDiscs: [],
+      holeIndex: mine.thru, scores: [...scores], discIndex, roundPaths: [], roundDiscs: [],
       mode: m, skill: IDENTITY_MODS, seed, roundHoles, online: true,
-      ...freshHole(roundHoles[0]),
+      ...freshHole(roundHoles[mine.thru]),
     };
     ghostRef.current = null;
     setSaved(false); setPostStatus(null);
@@ -1712,12 +1722,12 @@ export function DiscGolfGame() {
     const channel = supa.channel(`dga-lobby-${code}`, {
       config: { presence: { key: myId }, broadcast: { self: false } },
     });
+    const roster = (): LobbyPlayer[] => Object.values(channel.presenceState() as unknown as Record<string, LobbyPlayer[]>).map((arr) => arr[0]).filter(Boolean)
+      // Peers are untrusted clients: same name cleanup as the public boards.
+      .map((p) => ({ ...p, name: cleanName(typeof p.name === "string" ? p.name : "", "Player"), waiting: waitingRef.current.has(p.id) }));
     channel
       .on("presence", { event: "sync" }, () => {
-        const st = channel.presenceState() as unknown as Record<string, LobbyPlayer[]>;
-        // Peers are untrusted clients: same name cleanup as the public boards.
-        const players = Object.values(st).map((arr) => arr[0]).filter(Boolean)
-          .map((p) => ({ ...p, name: cleanName(typeof p.name === "string" ? p.name : "", "Player") }));
+        const players = roster();
         setLobbyPlayers(players);
         // Prune the abandoned scorecard/ghosts of a player who left and rejoined
         // under a new client id: an entry whose id has left presence while a
@@ -1749,9 +1759,17 @@ export function DiscGolfGame() {
         }
       })
       .on("broadcast", { event: "start" }, ({ payload }) => {
-        beginOnlineRound(payload as StartSignal);
+        const s = payload as StartSignal; // after a reload it can get here before the Pro Tour holes
+        runWithProTour(s.mode, s.seed, () => beginOnlineRound(s), setLobbyError);
       })
-      .on("broadcast", { event: "hello" }, () => {
+      .on("broadcast", { event: "hello" }, ({ payload }) => {
+        // Everyone here is done: a new friend waits for the next round instead of going out alone on this one.
+        const { id, back } = payload as { id: string; back?: boolean };
+        if (onlineStartedRef.current && !back && !Object.keys(stillPlaying(roster().filter((p) => p.id !== id), onlineScoresRef.current, onlineHolesRef.current)).length) {
+          waitingRef.current.add(id);
+          setLobbyPlayers(roster());
+          return;
+        }
         // A peer just joined. If a round is already underway, ANY in-round peer
         // re-sends the start signal so the joiner catches up — not just the host,
         // because a player who left mid-round (including the host themselves) and
@@ -1798,7 +1816,7 @@ export function DiscGolfGame() {
         if (status === "SUBSCRIBED") {
           void channel.track({ id: myId, name: myName, host: isHost, mode: m, courseLabel });
           // Ask whoever's already here whether a round is in progress.
-          void channel.send({ type: "broadcast", event: "hello", payload: { id: myId } });
+          void channel.send({ type: "broadcast", event: "hello", payload: { id: myId, back: !!readLobbySession()?.card } });
           // Joiner: if no host shows up shortly, the code was wrong or the game is
           // gone — surface that instead of leaving them on "Connecting…" forever.
           if (!isHost) {
@@ -1854,7 +1872,7 @@ export function DiscGolfGame() {
     const seed = o.seed ?? ((Math.random() * 1e9) | 0);
     const start: StartSignal = { seed, mode: o.mode, at: Date.now() };
     void o.channel.send({ type: "broadcast", event: "start", payload: start });
-    beginOnlineRound(start);
+    runWithProTour(start.mode, start.seed, () => beginOnlineRound(start), setLobbyError);
   }, [beginOnlineRound]);
 
   const leaveLobby = useCallback(() => {
@@ -1866,6 +1884,7 @@ export function DiscGolfGame() {
     onlineGhostsRef.current = {};
     onlineGhostHoleRef.current = -1;
     onlineStartedRef.current = null;
+    waitingRef.current.clear();
     sawHostRef.current = false;
     if (lobbyTimerRef.current) { clearTimeout(lobbyTimerRef.current); lobbyTimerRef.current = null; }
     setLobbyError(null);
@@ -1890,9 +1909,12 @@ export function DiscGolfGame() {
     if (reconnectedRef.current || !supa || onlineRef.current) return;
     reconnectedRef.current = true;
     const s = readLobbySession();
-    if (!s || !connectLobby(s.code, s.name, s.isHost, s.mode, s.seed, s.courseLabel)) return;
+    const invited = inviteCode(location.search);
+    if (!s || (invited && invited !== s.code)) return; // invited to a new game: its banner, not the old lobby
+    if (!connectLobby(s.code, s.name, s.isHost, s.mode, s.seed, s.courseLabel)) return;
     setLobby({ code: s.code, isHost: s.isHost, mode: s.mode, seed: s.seed, courseKey: s.courseKey, courseLabel: s.courseLabel });
     setLobbyPlayers([{ id: "self", name: s.name, host: s.isHost, mode: s.mode, courseLabel: s.courseLabel }]);
+    setInvite(null); // already in it: joining the same channel again throws
     setScreen("title"); // the lobby panel only renders on the title screen
   }, [supa, connectLobby]);
   /* eslint-enable react-hooks/set-state-in-effect */
@@ -2453,7 +2475,14 @@ export function DiscGolfGame() {
   // Dev-only (verify): end the round now, every hole scored par + delta.
   useEffect(() => {
     const dga = (window as unknown as { __dga?: Record<string, unknown> }).__dga;
-    if (dga) dga.finish = (delta = 0) => { const g = stateRef.current; if (g) finishGame(g.roundHoles.map((h) => h.par + delta)); };
+    if (dga) dga.finish = (delta = 0) => {
+      const g = stateRef.current, o = onlineRef.current;
+      if (!g) return;
+      const scores = g.roundHoles.map((h) => h.par + delta);
+      if (g.online && o) onlineScoresRef.current = { ...onlineScoresRef.current, [o.myId]: { name: o.myName, scores, total: scores.reduce((a, b) => a + b, 0), thru: scores.length } };
+      if (g.online) setOnlineScores(onlineScoresRef.current);
+      finishGame(scores);
+    };
   }, [finishGame]);
 
   // Bail out of a played Career round already in progress and let it sim from
@@ -3195,6 +3224,7 @@ export function DiscGolfGame() {
             const thru = g.holeIndex + 1;
             onlineScoresRef.current = { ...onlineScoresRef.current, [o.myId]: { name: o.myName, scores, total, thru } };
             setOnlineScores(onlineScoresRef.current);
+            if (onlineStartedRef.current) saveLobbyCard(onlineStartedRef.current, scores);
             void o.channel.send({ type: "broadcast", event: "score", payload: { id: o.myId, name: o.myName, scores, total, thru } });
             setOnlineView({ hole: g.holeIndex, par: g.roundHoles[g.holeIndex].par, myId: o.myId });
             setScreen("holeComplete");
