@@ -1071,10 +1071,13 @@ groups.weekly = async size => {
 groups.tutorial = async size => {
   const p = await open("/", { ...size, firstVisit: true });
   const coach = (re, timeout = T) => p.waitForFunction(r => new RegExp(r).test(document.querySelector('[data-testid="tutorial"] h2')?.textContent ?? ""), { timeout, polling: 50 }, re).then(() => true, () => false);
+  // The card takes focus just after its text shows; a key pressed before that is lost.
+  const focused = () => p.waitForFunction(() => !!document.activeElement?.closest('[data-testid="tutorial"]'), { timeout: 5000, polling: 50 }).then(() => true, () => false);
   if (!check(await coach("^Welcome"), "fresh visitor lands in the lesson")) return p;
+  check(await focused(), "the first card's button has focus");
   await p.keyboard.press("Enter");
   check(await coach("^Pick a disc"), "Enter on the focused card button moves on");
-  check(await p.evaluate(() => !!document.activeElement?.closest('[data-testid="tutorial"]')), "the card's Next has focus");
+  check(await focused(), "the card's Next has focus");
   await p.keyboard.press("p");
   check(await waitDialog(p, "Paused", true).then(() => true, () => false), "P pauses even with the card focused");
   await p.keyboard.press("Escape");
